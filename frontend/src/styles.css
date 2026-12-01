@@ -1,1 +1,160 @@
 @import 'tailwindcss';
+@import '@fontsource-variable/plus-jakarta-sans/wght.css';
+
+/*
+ * Sistema de diseño Zelunko, tokens de Nítido (Zelunko/docs/sistema-de-diseno.md).
+ * Mismos roles que zelunko.com, Inkify, RentaFácil y MyColumn; solo cambian los valores de
+ * color. Son los mismos valores de la app (mobile/src/app/shared/theme/colors.ts).
+ */
+@theme {
+  --font-sans: 'Plus Jakarta Sans Variable', ui-sans-serif, system-ui, sans-serif;
+
+  --color-brand: #33207a;
+  --color-brand-strong: #1a1040;
+  --color-accent: #ffc233;
+  --color-accent-hover: #f5b51f;
+  /* Variante de texto del acento con contraste AA sobre blanco y `surface`. */
+  --color-accent-strong: #8a5b00;
+  --color-on-accent: #1a1040;
+  --color-accent-soft: #fff5d9;
+  --color-brand-fg: #33207a;
+  --color-bg: #ffffff;
+  --color-card: #ffffff;
+  --color-surface: #f7f6fb;
+  --color-sunken: #eeecf6;
+  --color-line: #e6e3f0;
+  --color-line-strong: #d2cde3;
+  --color-fg: #15102b;
+  --color-muted: #5e5878;
+  --color-subtle: #8f89a8;
+  --color-success: #18a874;
+  --color-success-strong: #0f7a54;
+  --color-success-soft: #e7f6f0;
+  --color-warning: #e7a72b;
+  --color-warning-strong: #8f6106;
+  --color-warning-soft: #fdf5e4;
+  --color-danger: #d9534f;
+  --color-danger-strong: #b83a36;
+  --color-danger-soft: #fcedec;
+  --color-info: #3787d6;
+  --color-info-strong: #22649f;
+  --color-info-soft: #eaf3fb;
+
+  --shadow-card: 0 1px 2px rgb(16 24 40 / 0.04), 0 8px 24px -12px rgb(16 24 40 / 0.08);
+  --shadow-card-hover: 0 1px 2px rgb(16 24 40 / 0.05), 0 16px 32px -14px rgb(16 24 40 / 0.14);
+  --shadow-pop: 0 4px 8px rgb(16 24 40 / 0.04), 0 24px 48px -16px rgb(16 24 40 / 0.18);
+
+  --radius-card: 16px;
+  --radius-control: 12px;
+
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+
+  --animate-fade-up: fade-up 0.35s var(--ease-out-expo) both;
+
+  @keyframes fade-up {
+    from {
+      opacity: 0;
+      transform: translateY(12px);
+    }
+  }
+}
+
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: 88px;
+}
+
+body {
+  background: var(--color-bg);
+  color: var(--color-fg);
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  color: inherit;
+  text-wrap: balance;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+::selection {
+  background: var(--color-accent-soft);
+  color: var(--color-fg);
+}
+
+@layer components {
+  .container-z {
+    @apply mx-auto w-full max-w-[1248px] px-4 sm:px-6;
+  }
+  .section {
+    @apply py-[72px] lg:py-[112px];
+  }
+  .eyebrow {
+    @apply text-[13px] leading-none font-semibold tracking-[0.08em] text-accent-strong uppercase;
+  }
+  .display {
+    @apply text-[40px] leading-[1.05] font-extrabold tracking-[-0.03em] lg:text-[64px];
+  }
+  .h2 {
+    @apply text-[28px] leading-[1.15] font-bold tracking-[-0.02em] lg:text-[36px];
+  }
+  .h3 {
+    @apply text-[20px] leading-[1.3] font-semibold tracking-[-0.01em] lg:text-[22px];
+  }
+  .lead {
+    @apply text-[17px] leading-[1.6] text-muted lg:text-[19px];
+  }
+  .section-head {
+    @apply max-w-[640px];
+    & > .h2 {
+      @apply mt-3;
+    }
+    & > p:not(.eyebrow) {
+      @apply mt-4 text-[17px] leading-[1.6] text-muted;
+    }
+  }
+
+  .btn {
+    @apply inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-xl px-5 text-[15px] leading-tight font-semibold whitespace-nowrap transition duration-150 ease-out select-none hover:-translate-y-px active:translate-y-0 active:scale-[0.98];
+  }
+  .btn-primary {
+    @apply bg-accent text-on-accent hover:bg-accent-hover;
+  }
+  /* Secundario sobre fondos oscuros (héroe, footer). */
+  .btn-on-dark {
+    @apply border border-white/20 bg-white/5 text-white hover:border-white/40 hover:bg-white/10;
+  }
+
+  .card {
+    @apply rounded-2xl border border-line bg-card shadow-card;
+  }
+  .badge {
+    @apply inline-flex items-center gap-1 rounded-full bg-accent-soft px-2.5 py-1 text-[12px] leading-none font-semibold text-brand-fg;
+  }
+  .badge-success {
+    @apply bg-success-soft text-success-strong;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

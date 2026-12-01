@@ -1,0 +1,51 @@
+# Nítido
+
+Sistema SaaS para ópticas (pacientes, examen de la vista, punto de venta, órdenes de laboratorio,
+inventario, seguimiento de clientes, caja y facturación). La meta es ser el más completo del
+mercado. Un producto de Zelunko: misma forma de trabajo, sistema de diseño y despliegue que
+MyColumn, Inkify y RentaFácil. Queda en `https://nitido.zelunko.com`.
+
+## Reglas que aplican a todo el proyecto
+
+### 1. La web y la app van de la mano
+
+Ninguna función se da por terminada si solo existe en `frontend/` o solo en `mobile/`.
+
+- Cada pantalla de la web tiene su par en la app, con los mismos textos, los mismos datos y las
+  mismas llamadas al API: `frontend/src/app/<área>/<pantalla>/` corresponde a
+  `mobile/src/app/pages/<pantalla>/`.
+- Lo que no tiene interfaz (`core/product`, `core/models`, `core/utils`) es copia idéntica en los
+  dos lados: si cambias uno, cambia el otro en el mismo cambio. `npm run check:parity` lo verifica
+  y corre dentro de `npm test`; al agregar un archivo compartido, agrégalo a ese script.
+- Los tokens de color son los mismos valores en `frontend/src/styles.css` y
+  `mobile/src/app/shared/theme/colors.ts`.
+- El API es uno solo para los dos; nada de rutas pensadas solo para la web o solo para la app.
+
+### 2. Alcance nacional (todo México)
+
+Nada se diseña para una sola ciudad, estado u óptica.
+
+- Idioma es-MX, moneda MXN, IVA, y facturación CFDI 4.0 con catálogos del SAT (RFC, régimen
+  fiscal, uso de CFDI, código postal).
+- Domicilios con los 32 estados y código postal. Fechas guardadas en UTC y mostradas en la zona
+  horaria de cada sucursal (México tiene cuatro); nunca asumir `America/Mexico_City`.
+- Multiempresa y multisucursal desde el modelo de datos: toda tabla de negocio pertenece a una
+  óptica (cuenta) y, cuando aplica, a una sucursal.
+- Los datos de graduación y salud visual son datos personales sensibles (LFPDPPP): aviso de
+  privacidad, consentimiento y acceso por rol.
+- Teléfonos en formato de México (+52, 10 dígitos); WhatsApp es el canal principal con el paciente.
+
+### 3. Sistema de diseño
+
+Es el de Zelunko (`~/Desktop/mobile-dev/propios/Zelunko/docs/sistema-de-diseno.md`); de Nítido
+solo son propios los colores (violeta `#33207A` / `#1A1040` y acento ámbar `#FFC233`) y el logo.
+Voz directa, sin emojis, sin cifras inventadas.
+
+## Comandos
+
+```sh
+npm run dev      # API :3000, web :4200 y Metro
+npm test         # paridad web/app + pruebas de API, web y app
+npm run lint
+npm run build
+```

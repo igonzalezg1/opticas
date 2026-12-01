@@ -1,6 +1,6 @@
-# Despliegue completo de Ópticas en un solo servidor. Desde esta carpeta:
+# Despliegue completo de Nítido en un solo servidor. Desde esta carpeta:
 #   docker compose up -d --build
-name: opticas
+name: nitido
 
 # Sin límite, los registros de un contenedor pueden llenar el disco.
 x-logging: &logging
@@ -11,7 +11,7 @@ x-logging: &logging
 
 services:
   api:
-    image: opticas-api
+    image: nitido-api
     logging: *logging
     build:
       context: ..
@@ -25,7 +25,7 @@ services:
       replicas: ${API_REPLICAS:-2}
 
   web:
-    image: opticas-web
+    image: nitido-web
     logging: *logging
     build:
       context: ..
@@ -37,7 +37,7 @@ services:
       default:
       zelunko:
         aliases:
-          - opticas-web
+          - nitido-web
     volumes:
       - caddy-data:/data
       - caddy-config:/config

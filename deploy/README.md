@@ -1,4 +1,4 @@
-# Desplegar Ópticas en un servidor
+# Desplegar Nítido en un servidor
 
 Todo corre con Docker Compose en el mismo servidor que los demás productos de Zelunko, detrás
 del proxy `zelunko-edge`:
@@ -11,21 +11,21 @@ del proxy `zelunko-edge`:
 ## 1. Antes de empezar
 
 - El servidor ya tiene Docker y el proxy `zelunko-edge` levantado (con la red `zelunko`).
-- Un registro DNS tipo `A` de `opticas.zelunko.com` apuntando a la IP del servidor.
+- Un registro DNS tipo `A` de `nitido.zelunko.com` apuntando a la IP del servidor.
 - En el `Caddyfile` de `zelunko-edge`, el bloque del subdominio (y recargar el proxy):
 
   ```
-  opticas.zelunko.com {
-  	import product opticas-web
+  nitido.zelunko.com {
+  	import product nitido-web
   }
   ```
 
 ## 2. Bajar el código
 
 ```sh
-sudo mkdir -p /opt/opticas && sudo chown $USER:$USER /opt/opticas
-git clone <URL-DEL-REPOSITORIO> /opt/opticas
-cd /opt/opticas/deploy
+sudo mkdir -p /opt/nitido && sudo chown $USER:$USER /opt/nitido
+git clone <URL-DEL-REPOSITORIO> /opt/nitido
+cd /opt/nitido/deploy
 cp .env.example .env
 ```
 
@@ -39,7 +39,7 @@ docker compose exec web wget -qO- http://localhost/api/health      # {"status":"
 
 ## Operación
 
-| Para | Comando (desde `/opt/opticas/deploy`) |
+| Para | Comando (desde `/opt/nitido/deploy`) |
 | --- | --- |
 | Ver el estado | `docker compose ps` |
 | Ver registros del API | `docker compose logs -f api` |
@@ -54,5 +54,5 @@ La red `zelunko` la crea el proxy; en local créala a mano y consulta la web des
 ```sh
 docker network create zelunko
 docker compose up -d --build
-docker run --rm --network zelunko alpine wget -qO- http://opticas-web/api/health
+docker run --rm --network zelunko alpine wget -qO- http://nitido-web/api/health
 ```

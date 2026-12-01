@@ -1,7 +1,7 @@
 {
-  "name": "opticas",
+  "name": "nitido",
   "private": true,
-  "description": "Sistema para ópticas: API en NestJS, web en Angular y app en React Native",
+  "description": "Nítido, el sistema para ópticas: API en NestJS, web en Angular y app en React Native",
   "scripts": {
     "postinstall": "npm --prefix backend install && npm --prefix frontend install && npm --prefix mobile install",
     "dev": "concurrently -k -n api,web,app -c yellow,cyan,magenta \"npm run dev:api\" \"npm run dev:web\" \"npm run dev:mobile\"",
@@ -11,8 +11,9 @@
     "ios": "npm --prefix mobile run ios",
     "android": "npm --prefix mobile run android",
     "build": "npm --prefix backend run build && npm --prefix frontend run build",
-    "test": "npm --prefix backend test && npm --prefix backend run test:e2e && npm --prefix frontend test -- --watch=false && npm --prefix mobile test",
-    "lint": "npm --prefix backend run lint && npm --prefix mobile run lint"
+    "test": "npm run check:parity && npm --prefix backend test && npm --prefix backend run test:e2e && npm --prefix frontend test -- --watch=false && npm --prefix mobile test",
+    "lint": "npm --prefix backend run lint && npm --prefix mobile run lint",
+    "check:parity": "diff frontend/src/app/core/product/product.ts mobile/src/app/core/product/product.ts"
   },
   "devDependencies": {
     "concurrently": "^9.2.1"
