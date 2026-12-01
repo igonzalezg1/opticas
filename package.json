@@ -1,0 +1,20 @@
+{
+  "name": "opticas",
+  "private": true,
+  "description": "Sistema para ópticas: API en NestJS, web en Angular y app en React Native",
+  "scripts": {
+    "postinstall": "npm --prefix backend install && npm --prefix frontend install && npm --prefix mobile install",
+    "dev": "concurrently -k -n api,web,app -c yellow,cyan,magenta \"npm run dev:api\" \"npm run dev:web\" \"npm run dev:mobile\"",
+    "dev:api": "npm --prefix backend run start:dev",
+    "dev:web": "npm --prefix frontend start",
+    "dev:mobile": "npm --prefix mobile start",
+    "ios": "npm --prefix mobile run ios",
+    "android": "npm --prefix mobile run android",
+    "build": "npm --prefix backend run build && npm --prefix frontend run build",
+    "test": "npm --prefix backend test && npm --prefix backend run test:e2e && npm --prefix frontend test -- --watch=false && npm --prefix mobile test",
+    "lint": "npm --prefix backend run lint && npm --prefix mobile run lint"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.1"
+  }
+}

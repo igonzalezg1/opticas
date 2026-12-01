@@ -1,0 +1,53 @@
+# Despliegue completo de Ópticas en un solo servidor. Desde esta carpeta:
+#   docker compose up -d --build
+name: opticas
+
+# Sin límite, los registros de un contenedor pueden llenar el disco.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "5"
+
+services:
+  api:
+    image: opticas-api
+    logging: *logging
+    build:
+      context: ..
+      dockerfile: backend/Dockerfile
+    restart: always
+    init: true
+    environment:
+      PORT: 3000
+      TZ: ${TZ:-America/Mexico_City}
+    deploy:
+      replicas: ${API_REPLICAS:-2}
+
+  web:
+    image: opticas-web
+    logging: *logging
+    build:
+      context: ..
+      dockerfile: deploy/web.Dockerfile
+    restart: always
+    # Sin puertos propios: el HTTPS y los puertos 80/443 los atiende el proxy de Zelunko
+    # (repositorio zelunko-edge), que llega aquí por la red `zelunko` con este alias.
+    networks:
+      default:
+      zelunko:
+        aliases:
+          - opticas-web
+    volumes:
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - api
+
+networks:
+  zelunko:
+    external: true
+
+volumes:
+  caddy-data:
+  caddy-config:

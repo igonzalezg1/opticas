@@ -1,0 +1,13 @@
+node_modules/
+dist/
+.angular/
+coverage/
+
+# Variables de entorno (.env.example es la plantilla)
+.env
+.env.*
+!.env.example
+
+.DS_Store
+.idea/
+*.log
