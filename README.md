@@ -40,7 +40,8 @@ esta base.
 2. **Alcance nacional.** Pesos, IVA, CFDI 4.0, los 32 estados, zona horaria por sucursal y
    multisucursal desde el modelo de datos.
 
-El detalle está en [`CLAUDE.md`](CLAUDE.md).
+El detalle está en [`CLAUDE.md`](CLAUDE.md), y de qué va el producto completo (el portal público
+y el sistema de la óptica) en [`docs/producto.md`](docs/producto.md).
 
 ## Arrancar en local
 

@@ -5,6 +5,20 @@ inventario, seguimiento de clientes, caja y facturación). La meta es ser el má
 mercado. Un producto de Zelunko: misma forma de trabajo, sistema de diseño y despliegue que
 MyColumn, Inkify y RentaFácil. Queda en `https://nitido.zelunko.com`.
 
+## Las dos caras del producto
+
+- **Portal público (la gente):** un catálogo tipo ecommerce. La gente entra a buscar su óptica, ve
+  los modelos y el stock que cada una tiene, aparta y deja sus datos de contacto. Por ahora no hay
+  cobro en línea: la venta, el cobro y la entrega los hace la óptica. Es la raíz pública del sitio.
+- **Sistema operativo (dueños y personal de la óptica):** pacientes, examen, agenda, punto de
+  venta, laboratorio, inventario, seguimiento, caja, facturación, sucursales y reportes.
+
+Las dos comparten datos: lo que se publica en el portal sale del inventario de la óptica (no se
+captura dos veces) y un pedido en línea cae en el mismo punto de venta y órdenes de laboratorio.
+
+El detalle (módulos, flujo del apartado y lo que hay que cuidar) está en
+[`docs/producto.md`](docs/producto.md): léelo antes de diseñar cualquier módulo.
+
 ## Reglas que aplican a todo el proyecto
 
 ### 1. La web y la app van de la mano
