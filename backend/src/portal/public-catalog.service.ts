@@ -70,7 +70,11 @@ export interface PublicProduct {
     branchId: number;
     branchName: string;
     status: AvailabilityStatus;
+    /** Piezas libres en la sucursal; `null` si el producto no lleva existencias. */
+    available: number | null;
   }[];
+  /** Suma de `available`; `null` si el producto no lleva existencias. */
+  totalAvailable: number | null;
 }
 
 export interface PublicLocation {
@@ -325,6 +329,21 @@ export class PublicCatalogService {
     ]);
     return products.map((product) => {
       const optica = opticas.find((item) => item.id === product.opticaId)!;
+      const availability = branches
+        .filter((branch) => branch.opticaId === product.opticaId)
+        .map((branch) => {
+          const row = stocks.find(
+            (item) =>
+              item.productId === product.id && item.branchId === branch.id,
+          );
+          const free = Math.max(0, (row?.quantity ?? 0) - (row?.reserved ?? 0));
+          return {
+            branchId: branch.id,
+            branchName: branch.name,
+            status: availabilityOf(free, product.tracksStock),
+            available: product.tracksStock ? free : null,
+          };
+        });
       return {
         id: product.id,
         kind: product.kind,
@@ -341,22 +360,10 @@ export class PublicCatalogService {
         images: product.imageIds.map((id) => ({ id, url: imageUrl(id) })),
         reservable: product.tracksStock,
         optica: { slug: optica.slug, name: optica.name },
-        availability: branches
-          .filter((branch) => branch.opticaId === product.opticaId)
-          .map((branch) => {
-            const row = stocks.find(
-              (item) =>
-                item.productId === product.id && item.branchId === branch.id,
-            );
-            return {
-              branchId: branch.id,
-              branchName: branch.name,
-              status: availabilityOf(
-                (row?.quantity ?? 0) - (row?.reserved ?? 0),
-                product.tracksStock,
-              ),
-            };
-          }),
+        availability,
+        totalAvailable: product.tracksStock
+          ? availability.reduce((sum, item) => sum + (item.available ?? 0), 0)
+          : null,
       };
     });
   }

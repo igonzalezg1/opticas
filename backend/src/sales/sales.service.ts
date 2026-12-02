@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, In, IsNull, Repository } from 'typeorm';
+import { completePickups } from '../appointments/pickup';
 import { Branch } from '../branches/branch.entity';
 import { BranchesService } from '../branches/branches.service';
 import { CashSession } from '../cash/cash-session.entity';
@@ -847,6 +848,7 @@ export class SalesService {
           resolvedByUserId: user.id,
         },
       );
+      await completePickups(manager, reservation.id);
       await this.prospects.closeFollowUps(
         manager,
         opticaId,

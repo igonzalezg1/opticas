@@ -22,7 +22,7 @@ export class PortalHomePage {
   private readonly router = inject(Router);
   protected readonly t = t;
   protected readonly kinds = PRODUCT_KINDS.filter((kind) => kind !== 'service');
-  protected readonly stepKeys = ['search', 'reserve', 'visit'] as const;
+  protected readonly stepKeys = ['search', 'account', 'reserve', 'visit'] as const;
 
   protected q = '';
   protected kind = '';

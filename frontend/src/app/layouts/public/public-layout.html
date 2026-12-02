@@ -34,21 +34,60 @@
     </nav>
 
     <div class="hidden items-center gap-2 lg:flex">
+      <a
+        [routerLink]="auth.isLoggedIn() ? '/panel' : '/para-opticas'"
+        class="px-2 text-[14px] font-medium opacity-70 transition-opacity duration-150 hover:opacity-100"
+      >
+        {{ t(auth.isLoggedIn() ? 'nav.goToOptica' : 'nav.forOpticas') }}
+      </a>
       <app-theme-toggle [onDark]="overHero()" />
-      @if (auth.isLoggedIn()) {
-        <a routerLink="/panel" class="btn btn-primary">
-          {{ t('nav.goToOptica') }}
-          <app-icon name="arrow-right" class="size-5" />
-        </a>
+      @if (customer.isLoggedIn()) {
+        <div class="relative" data-account-menu>
+          <button
+            type="button"
+            class="btn btn-secondary"
+            aria-haspopup="true"
+            [attr.aria-expanded]="accountOpen()"
+            [attr.aria-label]="t('nav.accountMenu')"
+            (click)="accountOpen.set(!accountOpen())"
+          >
+            <app-icon name="user-circle" class="size-5" />
+            <span class="max-w-32 truncate">{{ displayName() }}</span>
+            @if (unread.count() > 0) {
+              <span class="size-2 rounded-full bg-accent" aria-hidden="true"></span>
+            }
+            <app-icon name="chevron-down" class="size-4" />
+          </button>
+          @if (accountOpen()) {
+            <div
+              class="absolute top-full right-0 z-50 mt-2 w-64 rounded-2xl border border-line bg-card p-1.5 text-fg shadow-pop"
+              animate.enter="menu-in"
+            >
+              <a routerLink="/mis-apartados" class="row-link rounded-xl">
+                <span class="flex-1">{{ t('nav.myReservations') }}</span>
+                @if (unread.count() > 0) {
+                  <span class="badge badge-dark tabular-nums">{{ unread.count() }}</span>
+                  <span class="sr-only">{{ tCount('nav.unread', unread.count()) }}</span>
+                }
+              </a>
+              <a routerLink="/cuenta/perfil" class="row-link rounded-xl">{{
+                t('nav.myAccount')
+              }}</a>
+              <button type="button" class="row-link rounded-xl" (click)="logout()">
+                {{ t('nav.customerLogout') }}
+              </button>
+            </div>
+          }
+        </div>
       } @else {
         <a
-          routerLink="/panel/login"
+          routerLink="/cuenta/entrar"
           class="btn"
           [class]="overHero() ? 'text-white hover:bg-white/10' : 'text-fg hover:bg-surface'"
         >
-          {{ t('nav.login') }}
+          {{ t('nav.customerLogin') }}
         </a>
-        <a routerLink="/panel/register" class="btn btn-primary">{{ t('nav.freeTrial') }}</a>
+        <a routerLink="/cuenta/registro" class="btn btn-primary">{{ t('nav.customerRegister') }}</a>
       }
     </div>
 
@@ -84,30 +123,63 @@
             </a>
           </li>
         }
+        @if (customer.isLoggedIn()) {
+          <li>
+            <a
+              routerLink="/mis-apartados"
+              class="flex min-h-12 items-center gap-2 text-[17px] font-medium"
+              (click)="mobileOpen.set(false)"
+            >
+              {{ t('nav.myReservations') }}
+              @if (unread.count() > 0) {
+                <span class="badge badge-dark tabular-nums">{{ unread.count() }}</span>
+                <span class="sr-only">{{ tCount('nav.unread', unread.count()) }}</span>
+              }
+            </a>
+          </li>
+          <li>
+            <a
+              routerLink="/cuenta/perfil"
+              class="flex min-h-12 items-center text-[17px] font-medium"
+              (click)="mobileOpen.set(false)"
+            >
+              {{ t('nav.myAccount') }}
+            </a>
+          </li>
+        }
         <li class="mt-2 flex items-center justify-between border-t border-line pt-3">
           <app-theme-toggle />
         </li>
         <li class="mt-2 flex flex-col gap-2 border-t border-line pt-4">
-          @if (auth.isLoggedIn()) {
-            <a routerLink="/panel" class="btn btn-primary w-full" (click)="mobileOpen.set(false)">
-              {{ t('nav.goToOptica') }}
-            </a>
+          @if (customer.isLoggedIn()) {
+            <button type="button" class="btn btn-secondary w-full" (click)="logout()">
+              {{ t('nav.customerLogout') }}
+            </button>
           } @else {
             <a
-              routerLink="/panel/login"
-              class="btn btn-secondary w-full"
-              (click)="mobileOpen.set(false)"
-            >
-              {{ t('nav.login') }}
-            </a>
-            <a
-              routerLink="/panel/register"
+              routerLink="/cuenta/registro"
               class="btn btn-primary w-full"
               (click)="mobileOpen.set(false)"
             >
-              {{ t('nav.freeTrial') }}
+              {{ t('nav.customerRegister') }}
+            </a>
+            <a
+              routerLink="/cuenta/entrar"
+              class="btn btn-secondary w-full"
+              (click)="mobileOpen.set(false)"
+            >
+              {{ t('nav.customerLogin') }}
             </a>
           }
+        </li>
+        <li class="mt-1 border-t border-line pt-1">
+          <a
+            [routerLink]="auth.isLoggedIn() ? '/panel' : '/para-opticas'"
+            class="flex min-h-12 items-center text-[15px] text-muted"
+            (click)="mobileOpen.set(false)"
+          >
+            {{ t(auth.isLoggedIn() ? 'nav.goToOptica' : 'nav.forOpticas') }}
+          </a>
         </li>
       </ul>
     </nav>
@@ -137,18 +209,23 @@
           }}</a>
         </li>
         <li>
+          <a routerLink="/mis-apartados" class="transition-colors hover:text-white">{{
+            t('nav.myReservations')
+          }}</a>
+        </li>
+        <li>
+          <a routerLink="/cuenta/registro" class="transition-colors hover:text-white">{{
+            t('nav.customerRegister')
+          }}</a>
+        </li>
+        <li>
           <a routerLink="/para-opticas" class="transition-colors hover:text-white">{{
             t('nav.forOpticas')
           }}</a>
         </li>
         <li>
           <a routerLink="/panel/login" class="transition-colors hover:text-white">{{
-            t('nav.login')
-          }}</a>
-        </li>
-        <li>
-          <a routerLink="/panel/register" class="transition-colors hover:text-white">{{
-            t('nav.createAccount')
+            t('nav.footer.staffAccess')
           }}</a>
         </li>
       </ul>

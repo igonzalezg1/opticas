@@ -27,7 +27,7 @@ import {
 
 /**
  * Alta y baja de ópticas: solo el administrador de la plataforma. El listado y el detalle están
- * en `AdminController`.
+ * en `AdminController` (`src/admin`).
  */
 @ApiTags('admin')
 @ApiBearerAuth()

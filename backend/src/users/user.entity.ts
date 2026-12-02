@@ -21,6 +21,8 @@ export enum UserRole {
   Cashier = 'cashier',
   /** Trabaja las órdenes de laboratorio. */
   Lab = 'lab',
+  /** Cliente final del portal: no pertenece a ninguna óptica. */
+  Customer = 'customer',
 }
 
 /** Roles que se pueden dar al personal de una óptica. */
@@ -56,7 +58,7 @@ export class User {
   @Column({ type: 'varchar', default: UserRole.Seller })
   role: UserRole;
 
-  /** `null` solo para el administrador de la plataforma. */
+  /** `null` para el administrador de la plataforma y los clientes del portal. */
   @Column({ type: 'int', nullable: true })
   opticaId: number | null;
 
@@ -112,14 +114,17 @@ export class User {
 }
 
 /**
- * La cuenta está activa y, salvo el administrador de la plataforma, pertenece a una óptica
- * activa. Requiere la relación `optica` cargada.
+ * La cuenta está activa y, salvo el administrador de la plataforma y los clientes, pertenece a
+ * una óptica activa. Requiere la relación `optica` cargada.
  */
 export function isEnabled(
   user: Pick<User, 'active' | 'role' | 'optica'>,
 ): boolean {
   if (!user.active) return false;
-  return user.role === UserRole.Admin || !!user.optica?.active;
+  if (user.role === UserRole.Admin || user.role === UserRole.Customer) {
+    return true;
+  }
+  return !!user.optica?.active;
 }
 
 /** Puede entrar: habilitada, con el correo confirmado y aprobada por su óptica. */

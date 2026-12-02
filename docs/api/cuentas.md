@@ -1,0 +1,91 @@
+# API de cuentas: registro, sesiones y tipos de usuario
+
+Prefijo `/api`. Hay tres tipos de usuario:
+
+| Rol (`role`) | Quién es | `optica` | Entra por |
+| --- | --- | --- | --- |
+| `customer` | Cliente final del portal | `null` (sin óptica ni sucursal) | portal (`X-Session: portal`) |
+| `owner`, `seller`, `cashier`, `optometrist`, `lab` | Personal de una óptica | su óptica | panel (`X-Session: panel`) y la app móvil (sin encabezado) |
+| `admin` | Administrador de la plataforma | `null` | consola (`X-Session: admin`) |
+
+Errores: `{ statusCode, message, code?, ...extras }`. `400` validación, `401` credenciales o sesión no válidas, `403` cuenta bloqueada o cliente equivocado, `409` correo repetido, `429` demasiados intentos.
+
+```ts
+type Role = 'customer' | 'owner' | 'seller' | 'cashier' | 'optometrist' | 'lab' | 'admin';
+
+interface PublicUser {
+  id: number; name: string; email: string; role: Role;
+  phone: string | null;        // 10 dígitos
+  branchId: number | null;     // null para clientes y administradores
+  optica: { id: number; name: string; slug: string } | null; // null para clientes y administradores
+}
+```
+
+## Sesiones por cliente web: `X-Session`
+
+Las webs mandan en **cada** petición el encabezado `X-Session` con su nombre; la sesión viaja en una cookie `HttpOnly` y el token no sale en el cuerpo. La app móvil no manda el encabezado y usa `Authorization: Bearer <accessToken>`.
+
+| `X-Session` | Cookie | Quién entra |
+| --- | --- | --- |
+| `portal` | `nitido_portal_session` | solo clientes |
+| `panel` | `nitido_session` | solo personal de óptica |
+| `admin` | `nitido_admin_session` | solo el administrador de la plataforma |
+| (sin encabezado) | — | solo personal de óptica (app móvil, Bearer) |
+
+Las cookies son de ruta `/api`, `SameSite=Strict`, `Secure` en producción; sin "Recuérdame" son de sesión del navegador. Una cookie solo se acepta si la petición trae el encabezado de su cliente.
+
+### `WRONG_PORTAL`
+Al iniciar sesión (`POST /auth/login`, `POST /auth/verify-email` cuando abre sesión, `POST /auth/biometric/login`) y en `GET /auth/me` con encabezado, si el rol no corresponde al cliente: `403`
+```ts
+{ statusCode: 403; code: 'WRONG_PORTAL'; message: string; portal: 'portal' | 'panel' | 'admin' } // `portal`: a dónde debe entrar
+```
+Los cuatro casos: cliente en `panel`/`admin`/sin encabezado; personal en `portal`/`admin`; administrador en `portal`/`panel`/sin encabezado. En `login` se revisa después de validar la contraseña (un `401` no revela de qué tipo es la cuenta) y antes de pedir el correo verificado. En `verify-email` el código ya se consumió: el correo queda verificado y la persona debe iniciar sesión en su cliente.
+
+Un token de cliente no sirve en rutas del personal ni al revés: las rutas de cada rol responden `403` al rol equivocado.
+
+## Registro
+
+### POST /auth/register
+Límite 5/min. Respuesta `201` `{ email: string; pendingApproval: boolean }`; manda por correo el código de verificación (con servicios simulados es `000000`). No inicia sesión. `409` si el correo ya tiene cuenta.
+
+Body común: `mode`, `name` (2-80), `email`, `password` (8-72), `acceptTerms: true`.
+
+- `mode: 'customer'`: además `phone` obligatorio (10 dígitos; acepta `+52`, espacios y guiones; `400` si no es válido). Crea la cuenta con `role: 'customer'`, sin óptica. `pendingApproval` siempre `false`.
+- `mode: 'create_optica'`: `opticaName` (2-120), `state?`, `city?`. Abre una óptica y queda como su dueño.
+- `mode: 'join_optica'`: `opticaCode` (4-12). Se une como vendedor; el dueño debe aprobarlo (`pendingApproval: true`).
+
+### POST /auth/verify-email
+Límite 10/min. Body `{ email: string; code: string /* 6 dígitos */; remember?: boolean }`. Respuesta `200`:
+- Cliente con cliente web correcto: `{ user: PublicUser }` y la cookie de sesión (en la app, `{ accessToken, user }`).
+- Personal que espera aprobación: `{ pendingApproval: true }`.
+
+Errores: `400` código incorrecto o vencido (al 5.º intento se invalida), `403 ACCOUNT_DISABLED`, `403 WRONG_PORTAL`.
+
+### POST /auth/resend-verification
+Body `{ email }`. `204` exista o no la cuenta. Espera de 60 s entre códigos.
+
+### POST /auth/login
+Límite 10/min. Body `{ email; password; remember?: boolean }`. Respuesta `200` `{ user: PublicUser }` + cookie (web) o `{ accessToken, user }` (app). Errores: `401` credenciales; `429` tras 10 fallos seguidos (bloqueo de 15 min); `403` con `code`: `WRONG_PORTAL`, `ACCOUNT_DISABLED`, `EMAIL_NOT_VERIFIED` (manda un código nuevo), `PENDING_APPROVAL` (personal sin aprobar).
+
+### POST /auth/forgot-password · POST /auth/reset-password
+`forgot-password` body `{ email }` → `204` siempre. `reset-password` body `{ email; code; password }` → `204`; cierra todas las sesiones y también verifica el correo. Igual para clientes y personal.
+
+### POST /auth/logout
+`204`. Borra la cookie del cliente que manda `X-Session`; sin encabezado no hace nada (la app olvida su token).
+
+### GET /auth/me
+Con sesión. Regresa `PublicUser`. Con `X-Session`, `403 WRONG_PORTAL` si el rol no corresponde.
+
+## Cuenta propia
+
+### PATCH /users/me
+Cualquier rol con sesión. Body (todo opcional):
+```ts
+{
+  name?: string;                  // 2-80
+  phone?: string | null;          // se normaliza a 10 dígitos; '' o null lo borra; 400 si no es válido
+  password?: string;              // 8-72; exige currentPassword
+  currentPassword?: string;
+}
+```
+Respuesta `200` `PublicUser`. `400 WRONG_PASSWORD` si `currentPassword` no coincide. Cambiar la contraseña cierra todas las sesiones, la actual incluida: hay que iniciar sesión de nuevo. Un cliente sin teléfono no puede apartar (`PHONE_REQUIRED`).

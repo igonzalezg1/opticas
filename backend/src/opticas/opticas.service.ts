@@ -108,6 +108,7 @@ export class OpticasService {
     if (!optica) throw new NotFoundException('Óptica no encontrada');
     if (dto.name !== undefined) optica.name = dto.name.trim();
     if (dto.active !== undefined) optica.active = dto.active;
+    if (dto.published !== undefined) optica.published = dto.published;
     return this.opticas.save(optica);
   }
 

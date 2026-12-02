@@ -9,7 +9,7 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
-import { t } from '../../core/i18n/i18n';
+import { t, tCount } from '../../core/i18n/i18n';
 import { Branch } from '../../core/models/models';
 import { ReservationStatus, ReservationSummary, StaffReservation } from '../../core/models/portal';
 import { Api } from '../../core/services/api';
@@ -21,6 +21,8 @@ import { Toasts } from '../../core/services/toast';
 import { apiErrorCode, apiErrorMessage } from '../../core/utils/format';
 import { formatPhone, pesos } from '../../core/utils/mexico';
 import { isActiveReservation, timeLeft } from '../../core/utils/portal';
+import { INBOX_POLL_MS, previewMessage, sortByAttention } from '../../core/utils/reservation-chat';
+import { sessionWhen } from '../../core/utils/dates';
 import { ErrorNote } from '../../shared/components/error-note/error-note';
 import { Icon } from '../../shared/components/icon/icon';
 import { Segmented, SegmentedOption } from '../../shared/components/segmented/segmented';
@@ -40,6 +42,7 @@ export class ReservationsInboxPage {
   private readonly auth = inject(Auth);
   private readonly toasts = inject(Toasts);
   protected readonly t = t;
+  protected readonly tCount = tCount;
   protected readonly pesos = pesos;
   protected readonly formatPhone = formatPhone;
   protected readonly closed = CLOSED;
@@ -56,6 +59,7 @@ export class ReservationsInboxPage {
   protected readonly now = signal(Date.now());
   protected readonly confirmingId = signal<number | null>(null);
   protected readonly list = new Paged<StaffReservation>();
+  private settled = false;
   protected readonly lockedBranch = computed(() => this.auth.user()?.branchId != null);
 
   protected readonly tabs = computed<SegmentedOption<Tab>[]>(() => {
@@ -81,12 +85,7 @@ export class ReservationsInboxPage {
     CLOSED.includes(this.status() as ReservationStatus) ? this.status() : '',
   );
 
-  protected readonly items = computed(() => {
-    const items = this.list.items();
-    if (this.status() !== '') return items;
-    const rank = (item: StaffReservation) => (item.status === 'pending' ? 0 : 1);
-    return [...items].sort((a, b) => rank(a) - rank(b));
-  });
+  protected readonly items = computed(() => sortByAttention(this.list.items()));
   protected readonly timezones = computed(
     () => new Map(this.branches().map((branch) => [branch.id, branch.timezone])),
   );
@@ -94,7 +93,14 @@ export class ReservationsInboxPage {
   constructor() {
     void this.init();
     const tick = setInterval(() => this.now.set(Date.now()), 30_000);
-    inject(DestroyRef).onDestroy(() => clearInterval(tick));
+    const refresh = setInterval(() => this.refreshVisible(), INBOX_POLL_MS);
+    const onVisible = () => this.refreshVisible();
+    document.addEventListener('visibilitychange', onVisible);
+    inject(DestroyRef).onDestroy(() => {
+      clearInterval(tick);
+      clearInterval(refresh);
+      document.removeEventListener('visibilitychange', onVisible);
+    });
     effect(() => {
       const query = {
         status: this.status() || undefined,
@@ -122,9 +128,28 @@ export class ReservationsInboxPage {
     ]);
   }
 
+  private refreshVisible(): void {
+    if (document.hidden) return;
+    void this.refreshSummary();
+    if (!this.list.loading() && !this.list.loadingMore() && this.list.items().length <= 20) {
+      void this.list.refresh();
+    }
+  }
+
   private async refreshSummary(): Promise<void> {
     try {
-      this.summary.set(await this.portal.reservationSummary());
+      const summary = await this.portal.reservationSummary();
+      this.summary.set(summary);
+      if (!this.settled) {
+        this.settled = true;
+        if (
+          summary.counts.pending === 0 &&
+          summary.counts.confirmed > 0 &&
+          this.status() === 'pending'
+        ) {
+          this.status.set('confirmed');
+        }
+      }
     } catch {
       this.summary.set(null);
     }
@@ -132,10 +157,16 @@ export class ReservationsInboxPage {
 
   protected setTab(tab: Tab | null): void {
     if (tab === null) return;
+    this.settled = true;
     this.status.set(tab === 'all' ? '' : tab);
   }
 
+  protected showConfirmed(): void {
+    this.setTab('confirmed');
+  }
+
   protected setClosed(value: string): void {
+    this.settled = true;
     this.status.set(value ? (value as ReservationStatus) : 'pending');
   }
 
@@ -145,6 +176,16 @@ export class ReservationsInboxPage {
 
   protected onSearch(event: Event): void {
     this.search.set((event.target as HTMLInputElement).value.trim());
+  }
+
+  protected lastMessage(item: StaffReservation): string {
+    return item.lastMessage ? previewMessage(item.lastMessage.body, 100) : '';
+  }
+
+  protected pickup(item: StaffReservation): string {
+    if (!item.appointment) return '';
+    const zone = this.timezones().get(item.branch.id) ?? 'America/Mexico_City';
+    return t('reservations.pickup', { when: sessionWhen(item.appointment.startsAt, zone) });
   }
 
   protected image(item: StaffReservation): string | null {

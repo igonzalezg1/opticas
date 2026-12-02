@@ -1,0 +1,63 @@
+<app-modal
+  [open]="open()"
+  [title]="t(changing() ? 'portal.pickup.changeTitle' : 'portal.pickup.title')"
+  (closed)="closed.emit()"
+>
+  <p class="text-[15px] text-muted">
+    {{ t('portal.pickup.lead', { name: reservation().product.name, date: limit() }) }}
+  </p>
+
+  <p class="over-label mt-5">{{ t('portal.pickup.day') }}</p>
+  <ul
+    class="mt-2 flex gap-2 overflow-x-auto pb-1"
+    role="group"
+    [attr.aria-label]="t('portal.pickup.day')"
+  >
+    @for (item of days(); track item) {
+      <li class="shrink-0">
+        <button
+          type="button"
+          class="chip min-h-11 first-letter:uppercase"
+          [attr.aria-pressed]="day() === item"
+          (click)="choose(item)"
+        >
+          {{ dayLabel(item) }}
+        </button>
+      </li>
+    }
+  </ul>
+
+  <p class="over-label mt-5">{{ t('portal.pickup.slots') }}</p>
+  <app-error-note class="mt-2" [message]="error()" />
+  @if (loading()) {
+    <div class="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-4">
+      @for (n of [1, 2, 3, 4, 5, 6, 7, 8]; track n) {
+        <div class="skeleton h-11 rounded-xl"></div>
+      }
+    </div>
+  } @else if (slots().length === 0) {
+    <p class="mt-2 text-[15px] text-muted">{{ t('portal.pickup.noSlots') }}</p>
+  } @else {
+    <ul class="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-4">
+      @for (slot of slots(); track slot.startsAt) {
+        <li>
+          <button
+            type="button"
+            class="btn btn-secondary w-full tabular-nums"
+            [disabled]="booking() !== null"
+            (click)="book(slot)"
+          >
+            @if (booking() === slot.startsAt) {
+              <span class="spinner"></span>
+            } @else {
+              {{ slot.time }}
+            }
+          </button>
+        </li>
+      }
+    </ul>
+  }
+  <p class="text-small mt-3 text-muted">
+    {{ t('portal.pickup.zone') }}
+  </p>
+</app-modal>

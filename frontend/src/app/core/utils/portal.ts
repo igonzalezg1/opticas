@@ -4,9 +4,12 @@ import {
   AvailabilityStatus,
   CatalogFilters,
   CatalogQuery,
+  ChatMessage,
+  ProductBranchAvailability,
   ProductSort,
   PublicBranch,
   PublicProduct,
+  PublicReservation,
   ReservationStatus,
 } from '../models/portal';
 
@@ -128,6 +131,30 @@ export function branchesWithStock(product: PublicProduct): PublicProduct['availa
   return product.availability.filter((item) => item.status !== 'out');
 }
 
+export type StockLabelKey = 'out' | 'last' | 'left' | 'count' | 'plain';
+
+export interface StockLabel {
+  key: StockLabelKey;
+  count: number | null;
+}
+
+/** Cómo decir cuántas piezas hay; sin cantidad (producto sin existencias) cae en el estado. */
+export function stockLabel(status: AvailabilityStatus, available: number | null): StockLabel {
+  if (status === 'out' || available === 0) return { key: 'out', count: null };
+  if (available === null) return { key: 'plain', count: null };
+  if (available === 1) return { key: 'last', count: 1 };
+  if (status === 'low') return { key: 'left', count: available };
+  return { key: 'count', count: available };
+}
+
+export function productStockLabel(product: PublicProduct): StockLabel {
+  return stockLabel(productAvailability(product), product.totalAvailable);
+}
+
+export function branchStockLabel(item: ProductBranchAvailability): StockLabel {
+  return stockLabel(item.status, item.available);
+}
+
 export function productTitle(product: {
   brand: string | null;
   model: string | null;
@@ -188,36 +215,6 @@ export function timeLeft(expiresAt: string, now: number): TimeLeft {
 
 export function reservationDeadline(hours: number, now: number): Date {
   return new Date(now + hours * 3_600_000);
-}
-
-const PHONE_TOKEN_MINUTES = 29;
-
-export interface PhoneSession {
-  phone: string;
-  token: string;
-  expiresAt: number;
-}
-
-export function newPhoneSession(phone: string, token: string, now: number): PhoneSession {
-  return { phone, token, expiresAt: now + PHONE_TOKEN_MINUTES * 60_000 };
-}
-
-export function parsePhoneSession(raw: string | null, now: number): PhoneSession | null {
-  if (!raw) return null;
-  try {
-    const value = JSON.parse(raw) as Partial<PhoneSession>;
-    if (
-      typeof value.phone === 'string' &&
-      typeof value.token === 'string' &&
-      typeof value.expiresAt === 'number' &&
-      value.expiresAt > now
-    ) {
-      return { phone: value.phone, token: value.token, expiresAt: value.expiresAt };
-    }
-  } catch {
-    return null;
-  }
-  return null;
 }
 
 export const isValidCode = (code: string) => /^\d{6}$/.test(code);
@@ -284,4 +281,93 @@ export function branchAddress(
     ...branch,
     state: branch.state ? (STATE_NAMES[branch.state] ?? branch.state) : null,
   });
+}
+
+const AUTH_PATHS = ['/cuenta/entrar', '/cuenta/registro', '/cuenta/verificar', '/cuenta/recuperar'];
+
+export const DEFAULT_CUSTOMER_URL = '/mis-apartados';
+
+/** Solo rutas internas del portal; el panel, la consola y las pantallas de acceso no cuentan. */
+export function safeCustomerReturnUrl(url: string | null | undefined): string {
+  if (!url || !url.startsWith('/') || url.startsWith('//') || url.includes('\\')) {
+    return DEFAULT_CUSTOMER_URL;
+  }
+  const path = url.split(/[?#]/)[0];
+  const blocked = ['/panel', '/admin', ...AUTH_PATHS];
+  if (blocked.some((item) => path === item || path.startsWith(`${item}/`))) {
+    return DEFAULT_CUSTOMER_URL;
+  }
+  return url;
+}
+
+/** Dirección del lente que pide reabrir la hoja de apartar al volver de entrar. */
+export function reserveReturnUrl(productId: number): string {
+  return `/lentes/${productId}?apartar=1`;
+}
+
+export function sumUnread(reservations: Pick<PublicReservation, 'unreadMessages'>[]): number {
+  return reservations.reduce((total, item) => total + item.unreadMessages, 0);
+}
+
+export function lastMessageId(messages: ChatMessage[]): number {
+  return messages.reduce((last, item) => (item.id > last ? item.id : last), 0);
+}
+
+/** Junta mensajes nuevos con los que ya había, sin repetir ids y en orden. */
+export function mergeMessages(current: ChatMessage[], incoming: ChatMessage[]): ChatMessage[] {
+  const byId = new Map<number, ChatMessage>();
+  for (const item of [...current, ...incoming]) byId.set(item.id, item);
+  return [...byId.values()].sort((a, b) => a.id - b.id);
+}
+
+function localDate(date: Date, timeZone: string): string {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(date);
+  const pick = (type: string) => parts.find((part) => part.type === type)?.value ?? '';
+  return `${pick('year')}-${pick('month')}-${pick('day')}`;
+}
+
+export function addDays(date: string, days: number): string {
+  const value = new Date(`${date}T12:00:00Z`);
+  value.setUTCDate(value.getUTCDate() + days);
+  return value.toISOString().slice(0, 10);
+}
+
+/** Días (`YYYY-MM-DD`) en que se puede pasar: de hoy al día del vencimiento, en la zona de la sucursal. */
+export function pickupDays(now: number, expiresAt: string, timeZone: string): string[] {
+  const first = localDate(new Date(now), timeZone);
+  const last = localDate(new Date(expiresAt), timeZone);
+  const days: string[] = [];
+  for (let day = first; day <= last && days.length < 31; day = addDays(day, 1)) days.push(day);
+  return days;
+}
+
+/** "mié 3 dic" de un `YYYY-MM-DD`. */
+export function pickupDayLabel(date: string): string {
+  return new Intl.DateTimeFormat('es-MX', {
+    timeZone: 'UTC',
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+  })
+    .format(new Date(`${date}T12:00:00Z`))
+    .replace(/\./g, '');
+}
+
+/** Hora de un mensaje: hoy solo la hora; antes, con el día. */
+export function messageTime(iso: string, now: number, timeZone: string): string {
+  const date = new Date(iso);
+  const sameDay = localDate(date, timeZone) === localDate(new Date(now), timeZone);
+  const options: Intl.DateTimeFormatOptions = sameDay
+    ? { hour: 'numeric', minute: '2-digit' }
+    : { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' };
+  try {
+    return new Intl.DateTimeFormat('es-MX', { ...options, timeZone }).format(date);
+  } catch {
+    return new Intl.DateTimeFormat('es-MX', options).format(date);
+  }
 }

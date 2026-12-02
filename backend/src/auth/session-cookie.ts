@@ -6,10 +6,12 @@ import type { CookieOptions, Request, Response } from 'express';
  */
 export const SESSION_HEADER = 'x-session';
 
-// `/panel` y `/admin` viven en el mismo dominio: cada una con su cookie para no mezclar sesiones.
+// El portal, `/panel` y `/admin` viven en el mismo dominio: cada uno con su cookie para no
+// mezclar sesiones.
 const COOKIE_NAMES = {
   panel: 'nitido_session',
   admin: 'nitido_admin_session',
+  portal: 'nitido_portal_session',
 } as const;
 
 export type WebClient = keyof typeof COOKIE_NAMES;

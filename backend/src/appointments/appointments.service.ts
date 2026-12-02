@@ -12,6 +12,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import {
   Between,
   FindOptionsWhere,
+  EntityManager,
   In,
   LessThan,
   MoreThan,
@@ -257,8 +258,44 @@ export class AppointmentsService implements OnModuleInit, OnModuleDestroy {
       query.optometristId,
     );
     const duration = query.durationMinutes ?? DEFAULT_DURATION;
-    const dayStart = zonedInstant(query.date, 0, branch.timezone);
-    const dayEnd = zonedInstant(addDays(query.date, 1), 0, branch.timezone);
+    return {
+      branchId: branch.id,
+      timezone: branch.timezone,
+      date: query.date,
+      durationMinutes: duration,
+      slots: await this.freeSlots(
+        opticaId,
+        branch,
+        query.date,
+        optometristId,
+        duration,
+      ),
+    };
+  }
+
+  /** Horarios de la rejilla del día (de 9:00 a 19:00, cada 30 min), libres o no. */
+  gridSlots(day: string, duration: number, timezone: string): Date[] {
+    const slots: Date[] = [];
+    for (
+      let minutes = DAY_START_MINUTES;
+      minutes + duration <= DAY_END_MINUTES;
+      minutes += SLOT_STEP_MINUTES
+    ) {
+      slots.push(zonedInstant(day, minutes, timezone));
+    }
+    return slots;
+  }
+
+  /** Los horarios libres de la sucursal ese día, ya sin los pasados. */
+  async freeSlots(
+    opticaId: number,
+    branch: Branch,
+    day: string,
+    optometristId: number | null,
+    duration = DEFAULT_DURATION,
+  ): Promise<{ startsAt: Date; time: string }[]> {
+    const dayStart = zonedInstant(day, 0, branch.timezone);
+    const dayEnd = zonedInstant(addDays(day, 1), 0, branch.timezone);
     const busy = await this.appointments.find({
       where: {
         opticaId,
@@ -269,32 +306,18 @@ export class AppointmentsService implements OnModuleInit, OnModuleDestroy {
       },
     });
     const now = Date.now();
-    const slots: { startsAt: Date; time: string }[] = [];
-    for (
-      let minutes = DAY_START_MINUTES;
-      minutes + duration <= DAY_END_MINUTES;
-      minutes += SLOT_STEP_MINUTES
-    ) {
-      const startsAt = zonedInstant(query.date, minutes, branch.timezone);
-      if (startsAt.getTime() <= now) continue;
-      const endsAt = new Date(startsAt.getTime() + duration * MINUTE);
-      const taken = busy.some((other) =>
-        this.collides(other, optometristId, startsAt, endsAt),
-      );
-      if (!taken) {
-        slots.push({
-          startsAt,
-          time: formatLocalTime(startsAt, branch.timezone),
-        });
-      }
-    }
-    return {
-      branchId: branch.id,
-      timezone: branch.timezone,
-      date: query.date,
-      durationMinutes: duration,
-      slots,
-    };
+    return this.gridSlots(day, duration, branch.timezone)
+      .filter((startsAt) => startsAt.getTime() > now)
+      .filter((startsAt) => {
+        const endsAt = new Date(startsAt.getTime() + duration * MINUTE);
+        return !busy.some((other) =>
+          this.collides(other, optometristId, startsAt, endsAt),
+        );
+      })
+      .map((startsAt) => ({
+        startsAt,
+        time: formatLocalTime(startsAt, branch.timezone),
+      }));
   }
 
   async remind(user: AuthUser, id: number) {
@@ -510,20 +533,24 @@ export class AppointmentsService implements OnModuleInit, OnModuleDestroy {
     return other.startsAt.getTime() === startsAt.getTime();
   }
 
-  private async assertFree(
+  async assertFree(
     opticaId: number,
     branchId: number,
     optometristId: number | null,
     startsAt: Date,
     endsAt: Date,
     exceptId?: number,
+    manager?: EntityManager,
   ): Promise<void> {
     const base: FindOptionsWhere<Appointment> = {
       opticaId,
       status: Not('cancelled'),
       ...(exceptId ? { id: Not(exceptId) } : {}),
     };
-    const conflict = await this.appointments.findOne({
+    const repository = manager
+      ? manager.getRepository(Appointment)
+      : this.appointments;
+    const conflict = await repository.findOne({
       where: optometristId
         ? {
             ...base,

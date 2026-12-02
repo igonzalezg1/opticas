@@ -99,6 +99,15 @@
     </div>
 
     <app-error-note class="mb-4" [message]="error()" />
+    @if (wrongPortal(); as portal) {
+      <a
+        [routerLink]="portal === 'admin' ? '/admin/login' : '/cuenta/entrar'"
+        class="link -mt-2 mb-4 inline-flex items-center gap-1 text-[15px]"
+      >
+        {{ t('admin.login.wrongPortal.' + portal) }}
+        <app-icon name="arrow-right" class="size-4" />
+      </a>
+    }
     <button type="submit" class="btn btn-dark w-full" [disabled]="loading()">
       @if (loading()) {
         {{ t('auth.login.submitting') }}

@@ -4,220 +4,212 @@
     <p class="mt-3 text-[17px] text-muted">{{ t('portal.mine.lead') }}</p>
   </div>
 
-  @switch (phase()) {
-    @case ('phone') {
-      <form class="card max-w-[480px] p-6" (ngSubmit)="requestCode()" novalidate>
-        <label class="field-label" for="mine-phone">{{ t('portal.mine.phone') }}</label>
-        <input
-          id="mine-phone"
-          class="field"
-          name="phone"
-          type="tel"
-          inputmode="tel"
-          autocomplete="tel-national"
-          maxlength="18"
-          [ngModel]="phone()"
-          (ngModelChange)="phone.set($event)"
-          [attr.aria-invalid]="submitted() && !phoneDigits()"
-        />
-        @if (submitted() && !phoneDigits()) {
-          <p class="field-error">{{ t('portal.mine.phoneError') }}</p>
-        } @else {
-          <p class="field-hint">{{ t('portal.mine.phoneHint') }}</p>
-        }
-        <app-error-note class="mt-4" [message]="error()" />
-        <button type="submit" class="btn btn-primary mt-5 w-full" [disabled]="busy()">
-          @if (busy()) {
-            <span class="spinner"></span>
-          }
-          {{ t('portal.mine.sendCode') }}
-        </button>
-      </form>
-    }
+  <app-error-note class="mb-5" [message]="error()" />
 
-    @case ('code') {
-      <form class="card max-w-[480px] p-6" (ngSubmit)="verify()" novalidate>
-        <p class="text-[15px] text-muted">
-          {{ t('portal.mine.codeLead', { phone: formatPhone(phone()) }) }}
-        </p>
-        @if (simulated()) {
-          <p class="note note-info mt-4">{{ t('portal.reserve.simulated') }}</p>
-        }
-        <label class="field-label mt-5" for="mine-code">{{ t('portal.reserve.codeLabel') }}</label>
-        <input
-          id="mine-code"
-          class="field text-center text-[28px] font-bold tracking-[0.4em] tabular-nums"
-          name="code"
-          inputmode="numeric"
-          autocomplete="one-time-code"
-          maxlength="6"
-          [(ngModel)]="code"
-          (ngModelChange)="onCodeInput()"
-        />
-        <app-error-note class="mt-3" [message]="error()" />
-        <div class="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-[15px]">
-          @if (cooldown() > 0) {
-            <span class="text-muted">{{
-              t('portal.reserve.resendIn', { seconds: cooldown() })
-            }}</span>
-          } @else {
-            <button
-              type="button"
-              class="link cursor-pointer"
-              [disabled]="busy()"
-              (click)="requestCode()"
-            >
-              {{ t('portal.reserve.resend') }}
-            </button>
-          }
-          <button type="button" class="link cursor-pointer" (click)="leave()">
-            {{ t('portal.reserve.wrongPhone') }}
-          </button>
-        </div>
-        <button
-          type="submit"
-          class="btn btn-primary mt-5 w-full"
-          [disabled]="busy() || code.length !== 6"
-        >
-          @if (busy()) {
-            <span class="spinner"></span>
-          }
-          {{ t('portal.mine.see') }}
-        </button>
-      </form>
-    }
-
-    @case ('list') {
-      <div class="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <p class="text-[15px] text-muted">
-          {{ t('portal.mine.showingFor', { phone: formatPhone(phone()) }) }}
-        </p>
-        <button type="button" class="btn btn-secondary btn-sm" (click)="leave()">
-          {{ t('portal.mine.leave') }}
-        </button>
-      </div>
-      <app-error-note class="mb-5" [message]="error()" />
-
-      @if (loading()) {
-        <div class="space-y-4">
-          @for (n of [1, 2]; track n) {
-            <div class="skeleton h-44 rounded-2xl"></div>
-          }
-        </div>
-      } @else if (reservations().length === 0 && !error()) {
-        <div class="card max-w-[640px] p-8">
-          <h2 class="h-app-3">{{ t('portal.mine.empty') }}</h2>
-          <p class="mt-2 text-muted">{{ t('portal.mine.emptyText') }}</p>
-          <a routerLink="/lentes" class="btn btn-dark mt-5">{{ t('portal.mine.browse') }}</a>
-        </div>
-      } @else {
-        @if (active().length > 0) {
-          <h2 class="h-app-3 mb-4">{{ t('portal.mine.activeTitle') }}</h2>
-          <ul class="space-y-4">
-            @for (item of active(); track item.code) {
-              <li>
-                <ng-container
-                  [ngTemplateOutlet]="card"
-                  [ngTemplateOutletContext]="{ $implicit: item }"
-                />
-              </li>
-            }
-          </ul>
-        }
-        @if (past().length > 0) {
-          <h2 class="h-app-3 mt-10 mb-4">{{ t('portal.mine.pastTitle') }}</h2>
-          <ul class="space-y-4">
-            @for (item of past(); track item.code) {
-              <li>
-                <ng-container
-                  [ngTemplateOutlet]="card"
-                  [ngTemplateOutletContext]="{ $implicit: item }"
-                />
-              </li>
-            }
-          </ul>
-        }
+  @if (loading()) {
+    <div class="space-y-4">
+      @for (n of [1, 2]; track n) {
+        <div class="skeleton h-44 rounded-2xl"></div>
       }
+    </div>
+  } @else if (error() && reservations().length === 0) {
+    <button type="button" class="btn btn-secondary" (click)="reload()">
+      {{ t('portal.chat.retryLoad') }}
+    </button>
+  } @else if (reservations().length === 0) {
+    <div class="card max-w-[640px] p-8">
+      <h2 class="h-app-3">{{ t('portal.mine.empty') }}</h2>
+      <p class="mt-2 text-muted">{{ t('portal.mine.emptyText') }}</p>
+      <a routerLink="/lentes" class="btn btn-dark mt-5">{{ t('portal.mine.browse') }}</a>
+    </div>
+  } @else {
+    <h2 class="h-app-3 mb-4">{{ t('portal.mine.activeTitle') }}</h2>
+    @if (active().length > 0) {
+      <ul class="space-y-4">
+        @for (item of active(); track item.code) {
+          <li>
+            <ng-container
+              [ngTemplateOutlet]="card"
+              [ngTemplateOutletContext]="{ $implicit: item }"
+            />
+          </li>
+        }
+      </ul>
+    } @else {
+      <div class="card max-w-[640px] p-6">
+        <p class="font-semibold">{{ t('portal.mine.emptyActive') }}</p>
+        <p class="mt-1 text-[15px] text-muted">{{ t('portal.mine.emptyActiveText') }}</p>
+        <a routerLink="/lentes" class="btn btn-dark mt-4">{{ t('portal.mine.browse') }}</a>
+      </div>
+    }
+    @if (past().length > 0) {
+      <h2 class="h-app-3 mt-10 mb-4">{{ t('portal.mine.pastTitle') }}</h2>
+      <ul class="space-y-4">
+        @for (item of past(); track item.code) {
+          <li>
+            <ng-container
+              [ngTemplateOutlet]="card"
+              [ngTemplateOutletContext]="{ $implicit: item }"
+            />
+          </li>
+        }
+      </ul>
     }
   }
 </div>
 
 <ng-template #card let-item>
-  <article class="card flex flex-col gap-5 p-5 sm:flex-row">
-    <div class="size-24 shrink-0 overflow-hidden rounded-xl bg-surface">
-      @if (image(item); as src) {
-        <img
-          [src]="src"
-          [alt]="t('portal.mine.photoAlt', { name: item.product.name })"
-          class="size-full object-cover"
-          loading="lazy"
-        />
-      } @else {
-        <div class="flex size-full items-center justify-center text-subtle">
-          <app-icon name="photo" class="size-8" />
-        </div>
-      }
-    </div>
-    <div class="min-w-0 flex-1">
-      <div class="flex flex-wrap items-center gap-2">
-        <span class="badge badge-dark tabular-nums">{{ item.code }}</span>
-        <span
-          class="badge"
-          [class.badge-warning]="item.status === 'pending'"
-          [class.badge-success]="item.status === 'confirmed' || item.status === 'fulfilled'"
-          [class.badge-neutral]="item.status === 'cancelled' || item.status === 'expired'"
-          [class.badge-danger]="item.status === 'rejected'"
-        >
-          {{ t('portal.status.' + item.status) }}
-        </span>
+  <article class="card p-5">
+    <div class="flex flex-col gap-5 sm:flex-row">
+      <div class="size-24 shrink-0 overflow-hidden rounded-xl bg-surface">
+        @if (image(item); as src) {
+          <img
+            [src]="src"
+            [alt]="t('portal.mine.photoAlt', { name: item.product.name })"
+            class="size-full object-cover"
+            loading="lazy"
+          />
+        } @else {
+          <div class="flex size-full items-center justify-center text-subtle">
+            <app-icon name="photo" class="size-8" />
+          </div>
+        }
       </div>
-      <h3 class="h-app-3 mt-2">
-        <a [routerLink]="['/lentes', item.product.id]" class="hover:underline">{{
-          item.product.name
-        }}</a>
-      </h3>
-      <p class="text-small text-muted">
-        <a [routerLink]="['/opticas', item.optica.slug]" class="hover:underline">{{
-          item.optica.name
-        }}</a>
-        · {{ item.branch.name }} · {{ pesos(item.price) }}
-      </p>
-      @if (item.status === 'pending' || item.status === 'confirmed') {
-        <p class="mt-3 text-[15px] font-semibold">
-          {{ t('portal.mine.until', { date: deadline(item) }) }}
-          <span class="font-normal text-muted">· {{ remaining(item) }}</span>
-        </p>
-        <p class="text-small mt-0.5 text-muted">{{ t('portal.mine.help.' + item.status) }}</p>
-      }
-      <p class="text-small mt-3 text-muted">{{ addressLine(item.branch) }}</p>
-      @if (item.branch.hours) {
-        <p class="text-small text-muted">{{ item.branch.hours }}</p>
-      }
-      <div class="mt-4 flex flex-wrap gap-2">
-        @if (mapsLink(item.branch); as map) {
-          <a [href]="map" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">
-            <app-icon name="map-pin" class="size-4" />{{ t('portal.mine.directions') }}
-          </a>
-        }
-        @if (item.branch.whatsapp) {
-          <a
-            [href]="whatsapp(item)"
-            target="_blank"
-            rel="noopener"
-            class="btn btn-secondary btn-sm"
+      <div class="min-w-0 flex-1">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="badge badge-dark tabular-nums">{{ item.code }}</span>
+          <span
+            class="badge"
+            [class.badge-warning]="item.status === 'pending'"
+            [class.badge-success]="item.status === 'confirmed' || item.status === 'fulfilled'"
+            [class.badge-neutral]="item.status === 'cancelled' || item.status === 'expired'"
+            [class.badge-danger]="item.status === 'rejected'"
           >
-            <app-icon name="chat-bubble-left-right" class="size-4" />{{ t('portal.mine.whatsapp') }}
-          </a>
-        }
+            {{ t('portal.status.' + item.status) }}
+          </span>
+        </div>
+        <h3 class="h-app-3 mt-2">
+          <a [routerLink]="['/lentes', item.product.id]" class="hover:underline">{{
+            item.product.name
+          }}</a>
+        </h3>
+        <p class="text-small text-muted">
+          <a [routerLink]="['/opticas', item.optica.slug]" class="hover:underline">{{
+            item.optica.name
+          }}</a>
+          · {{ item.branch.name }} · {{ pesos(item.price) }}
+        </p>
         @if (item.status === 'pending' || item.status === 'confirmed') {
-          <button type="button" class="btn btn-danger btn-sm" (click)="cancelling.set(item)">
-            {{ t('portal.mine.cancel') }}
+          <p class="mt-3 text-[15px] font-semibold">
+            {{ t('portal.mine.until', { date: deadline(item) }) }}
+            <span class="font-normal text-muted">· {{ remaining(item) }}</span>
+          </p>
+          <p class="text-small mt-0.5 text-muted">{{ t('portal.mine.help.' + item.status) }}</p>
+        }
+        <p class="text-small mt-3 text-muted">{{ addressLine(item.branch) }}</p>
+        @if (item.branch.hours) {
+          <p class="text-small text-muted">{{ item.branch.hours }}</p>
+        }
+        <div class="mt-4 flex flex-wrap gap-2">
+          @if (mapsLink(item.branch); as map) {
+            <a [href]="map" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">
+              <app-icon name="map-pin" class="size-4" />{{ t('portal.mine.directions') }}
+            </a>
+          }
+          @if (item.branch.whatsapp) {
+            <a
+              [href]="whatsapp(item)"
+              target="_blank"
+              rel="noopener"
+              class="btn btn-secondary btn-sm"
+            >
+              <app-icon name="phone" class="size-4" />{{ t('portal.mine.whatsapp') }}
+            </a>
+          }
+          @if (item.status === 'pending' || item.status === 'confirmed') {
+            <button type="button" class="btn btn-danger btn-sm" (click)="cancelling.set(item)">
+              {{ t('portal.mine.cancel') }}
+            </button>
+          }
+        </div>
+      </div>
+    </div>
+
+    @if (item.status === 'pending' || item.status === 'confirmed') {
+      <div class="mt-5 rounded-xl border border-line p-4">
+        <p class="over-label">{{ t('portal.mine.appointment.title') }}</p>
+        @if (item.appointment; as appointment) {
+          <p class="mt-1 font-semibold">{{ appointmentText(appointment, item) }}</p>
+          <div class="mt-3 flex flex-wrap gap-2">
+            <button
+              type="button"
+              class="btn btn-secondary btn-sm"
+              (click)="pickupCode.set(item.code)"
+            >
+              {{ t('portal.mine.appointment.change') }}
+            </button>
+            <button
+              type="button"
+              class="btn btn-ghost btn-sm"
+              [disabled]="cancellingPickup() === item.code"
+              (click)="cancelPickup(item)"
+            >
+              {{ t('portal.mine.appointment.cancel') }}
+            </button>
+          </div>
+        } @else {
+          <p class="mt-1 text-[15px] text-muted">{{ t('portal.mine.appointment.none') }}</p>
+          <button
+            type="button"
+            class="btn btn-secondary btn-sm mt-3"
+            (click)="pickupCode.set(item.code)"
+          >
+            <app-icon name="calendar-days" class="size-4" />{{
+              t('portal.mine.appointment.schedule')
+            }}
           </button>
         }
       </div>
+    }
+
+    <div class="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
+      <button type="button" class="btn btn-secondary btn-sm" (click)="chatCode.set(item.code)">
+        <app-icon name="chat-bubble-left-right" class="size-4" />{{ t('portal.mine.chat') }}
+        @if (item.unreadMessages > 0) {
+          <span
+            class="badge badge-dark tabular-nums"
+            [attr.aria-label]="tCount('portal.mine.chatUnread', item.unreadMessages)"
+          >
+            {{ item.unreadMessages }}
+          </span>
+        }
+      </button>
+      @if (item.lastMessage) {
+        <p class="text-small min-w-0 flex-1 truncate text-muted">{{ lastMessage(item) }}</p>
+      }
     </div>
   </article>
 </ng-template>
+
+@if (chatReservation(); as reservation) {
+  <app-portal-chat
+    [open]="true"
+    [reservation]="reservation"
+    (closed)="chatCode.set(null)"
+    (read)="onChatRead()"
+    (sent)="onChatSent($event)"
+  />
+}
+
+@if (pickupReservation(); as reservation) {
+  <app-portal-pickup
+    [open]="true"
+    [reservation]="reservation"
+    (closed)="pickupCode.set(null)"
+    (scheduled)="onScheduled($event)"
+    (reservationClosed)="onPickupReservationClosed()"
+  />
+}
 
 <app-modal
   size="sm"

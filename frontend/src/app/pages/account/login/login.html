@@ -1,0 +1,104 @@
+<app-account-shell [title]="t('customer.login.title')" [lead]="t('customer.login.lead')">
+  <form (ngSubmit)="submit()" novalidate class="grid gap-4">
+    <div>
+      <label class="field-label" for="customer-login-email">{{ t('customer.fields.email') }}</label>
+      <input
+        id="customer-login-email"
+        name="email"
+        type="email"
+        class="field"
+        autocomplete="username"
+        autocapitalize="none"
+        spellcheck="false"
+        [placeholder]="t('customer.fields.emailPlaceholder')"
+        [ngModel]="email()"
+        (ngModelChange)="email.set($event)"
+        [attr.aria-invalid]="touched() && !emailValid()"
+      />
+      @if (touched() && !emailValid()) {
+        <p class="field-error" aria-live="polite">{{ t('customer.fields.emailInvalid') }}</p>
+      }
+    </div>
+
+    <div>
+      <label class="field-label" for="customer-login-password">
+        {{ t('customer.fields.password') }}
+      </label>
+      <div class="relative">
+        <input
+          id="customer-login-password"
+          name="password"
+          class="field pr-12"
+          autocomplete="current-password"
+          autocapitalize="none"
+          spellcheck="false"
+          [type]="showPassword() ? 'text' : 'password'"
+          [ngModel]="password()"
+          (ngModelChange)="password.set($event)"
+          [attr.aria-invalid]="touched() && !password()"
+        />
+        <button
+          type="button"
+          class="absolute top-1 right-1 flex size-10 cursor-pointer items-center justify-center rounded-lg text-subtle transition-colors hover:text-fg"
+          [attr.aria-label]="
+            t(showPassword() ? 'customer.fields.hidePassword' : 'customer.fields.showPassword')
+          "
+          (click)="showPassword.set(!showPassword())"
+        >
+          <app-icon [name]="showPassword() ? 'eye-slash' : 'eye'" class="size-5" />
+        </button>
+      </div>
+      @if (touched() && !password()) {
+        <p class="field-error" aria-live="polite">{{ t('customer.login.passwordRequired') }}</p>
+      }
+    </div>
+
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <label class="flex min-h-11 cursor-pointer items-center gap-2.5 text-[15px] font-medium">
+        <input
+          type="checkbox"
+          name="remember"
+          class="size-5 cursor-pointer accent-brand"
+          [ngModel]="remember()"
+          (ngModelChange)="remember.set($event)"
+        />
+        {{ t('customer.login.remember') }}
+      </label>
+      <a
+        routerLink="/cuenta/recuperar"
+        [queryParams]="{ email: emailValid() ? cleanEmail() : null, returnUrl: returnUrl() }"
+        class="link text-[15px]"
+      >
+        {{ t('customer.login.forgot') }}
+      </a>
+    </div>
+
+    @if (wrongPortal()) {
+      <div class="note note-warning" role="alert">
+        <div>
+          <p class="font-semibold">{{ t('customer.login.wrongPortalTitle') }}</p>
+          <p class="mt-1">{{ t('customer.login.wrongPortalText') }}</p>
+          <a routerLink="/panel/login" class="link mt-2 inline-block">
+            {{ t('customer.login.wrongPortalAction') }}
+          </a>
+        </div>
+      </div>
+    }
+    <app-error-note [message]="error()" />
+    <button type="submit" class="btn btn-primary w-full" [disabled]="loading()">
+      @if (loading()) {
+        <span class="spinner"></span>
+      }
+      {{ t(loading() ? 'customer.login.submitting' : 'customer.login.submit') }}
+    </button>
+  </form>
+
+  <div shell-footer>
+    <p>
+      {{ t('customer.login.noAccount') }}
+      <a routerLink="/cuenta/registro" [queryParams]="returnParams()" class="link">{{
+        t('customer.login.createAccount')
+      }}</a>
+    </p>
+  </div>
+</app-account-shell>

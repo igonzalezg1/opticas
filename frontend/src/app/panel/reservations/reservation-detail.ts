@@ -5,6 +5,8 @@ import {
   effect,
   inject,
   signal,
+  viewChild,
+  ElementRef,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
@@ -21,15 +23,17 @@ import { sessionWhen } from '../../core/utils/dates';
 import { apiErrorCode, apiErrorMessage, apiErrorStatus } from '../../core/utils/format';
 import { formatPhone, pesos } from '../../core/utils/mexico';
 import { isActiveReservation, timeLeft } from '../../core/utils/portal';
+import { isChatClosed, localDay } from '../../core/utils/reservation-chat';
 import { ErrorNote } from '../../shared/components/error-note/error-note';
 import { Icon } from '../../shared/components/icon/icon';
 import { Modal } from '../../shared/components/modal/modal';
+import { ReservationChat } from '../../shared/components/reservation-chat/reservation-chat';
 
 type Dialog = 'reject' | 'extend' | null;
 
 @Component({
   selector: 'app-reservation-detail',
-  imports: [FormsModule, RouterLink, ErrorNote, Icon, Modal],
+  imports: [FormsModule, RouterLink, ErrorNote, Icon, Modal, ReservationChat],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './reservation-detail.html',
 })
@@ -67,6 +71,15 @@ export class ReservationDetailPage {
   protected readonly active = computed(() => {
     const reservation = this.reservation();
     return !!reservation && isActiveReservation(reservation.status);
+  });
+  private readonly chatSection = viewChild<ElementRef<HTMLElement>>('chatSection');
+  protected readonly chatClosed = computed(() => {
+    const reservation = this.reservation();
+    return !!reservation && isChatClosed(reservation, Date.now());
+  });
+  protected readonly agendaDay = computed(() => {
+    const appointment = this.reservation()?.appointment;
+    return appointment ? localDay(appointment.startsAt, this.timezone()) : '';
   });
   protected readonly cover = computed(() => mediaUrl(this.reservation()?.product.images[0]?.url));
   protected readonly left = computed(() => {
@@ -173,6 +186,10 @@ export class ReservationDetailPage {
     } finally {
       this.busy.set(false);
     }
+  }
+
+  protected goToChat(): void {
+    this.chatSection()?.nativeElement.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
   protected convert(): void {

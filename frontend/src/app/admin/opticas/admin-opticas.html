@@ -1,0 +1,330 @@
+<div class="page-in mx-auto w-full max-w-[1200px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+  <div class="flex flex-wrap items-start justify-between gap-3">
+    <div class="max-w-[620px]">
+      <h1 class="page-title">{{ t('admin.opticas.title') }}</h1>
+      <p class="mt-1 text-muted">{{ t('admin.opticas.lead') }}</p>
+    </div>
+    <button type="button" class="btn btn-primary" (click)="openCreate()">
+      <app-icon name="plus" class="size-5" />
+      {{ t('admin.opticas.create') }}
+    </button>
+  </div>
+
+  <div class="mt-6 flex flex-wrap items-center justify-between gap-3">
+    <div class="relative w-full sm:max-w-[420px]">
+      <label class="sr-only" for="ao-search">{{ t('common.search') }}</label>
+      <app-icon
+        name="magnifying-glass"
+        class="pointer-events-none absolute top-1/2 left-3.5 size-5 -translate-y-1/2 text-subtle"
+      />
+      <input
+        id="ao-search"
+        class="field pl-11"
+        type="search"
+        maxlength="80"
+        [placeholder]="t('admin.opticas.search')"
+        (input)="onSearch($event)"
+      />
+    </div>
+    @if (!list.loading()) {
+      <p class="text-small text-muted tabular-nums">
+        {{ tCount('admin.opticas.count', list.total()) }}
+      </p>
+    }
+  </div>
+
+  <app-error-note class="mt-4" [message]="list.error()" />
+
+  <ng-template #actions let-item>
+    <div class="flex flex-wrap items-center justify-end gap-x-4 gap-y-1">
+      <button
+        type="button"
+        class="link text-[14px]"
+        [disabled]="busyId() === item.id"
+        (click)="setPublished(item, !item.published)"
+      >
+        {{ t(item.published ? 'admin.opticas.actions.hide' : 'admin.opticas.actions.publish') }}
+      </button>
+      <button
+        type="button"
+        class="link text-[14px]"
+        [class]="item.active ? '!text-danger-strong' : ''"
+        [disabled]="busyId() === item.id"
+        (click)="setActive(item, !item.active)"
+      >
+        {{ t(item.active ? 'admin.opticas.actions.deactivate' : 'admin.opticas.actions.activate') }}
+      </button>
+    </div>
+  </ng-template>
+
+  @if (list.loading()) {
+    <div class="mt-6 space-y-2">
+      @for (n of [1, 2, 3, 4, 5]; track n) {
+        <div class="skeleton h-14 rounded-xl"></div>
+      }
+    </div>
+  } @else if (list.items().length === 0 && !list.error()) {
+    <div class="card mt-6 p-8">
+      <h2 class="h-app-3">{{ t('admin.opticas.empty') }}</h2>
+      <p class="mt-2 max-w-[520px] text-muted">{{ t('admin.opticas.emptyText') }}</p>
+    </div>
+  } @else {
+    <div class="card mt-6 hidden overflow-x-auto md:block">
+      <table class="w-full text-left text-[14px]">
+        <thead>
+          <tr class="border-b border-line">
+            <th scope="col" class="over-label px-4 py-3 font-semibold">
+              {{ t('admin.opticas.columns.optica') }}
+            </th>
+            <th scope="col" class="over-label px-3 py-3 font-semibold">
+              {{ t('admin.opticas.columns.status') }}
+            </th>
+            <th scope="col" class="over-label px-3 py-3 text-right font-semibold">
+              {{ t('admin.opticas.short.branches') }}
+            </th>
+            <th scope="col" class="over-label px-3 py-3 text-right font-semibold">
+              {{ t('admin.opticas.short.accounts') }}
+            </th>
+            <th scope="col" class="over-label px-3 py-3 text-right font-semibold">
+              {{ t('admin.opticas.short.products') }}
+            </th>
+            <th scope="col" class="over-label px-3 py-3 text-right font-semibold">
+              {{ t('admin.opticas.short.reservations') }}
+            </th>
+            <th scope="col" class="over-label px-3 py-3 font-semibold">
+              {{ t('admin.opticas.columns.plan') }}
+            </th>
+            <th scope="col" class="over-label px-3 py-3 font-semibold">
+              {{ t('admin.opticas.columns.createdAt') }}
+            </th>
+            <th scope="col" class="over-label px-4 py-3 text-right font-semibold">
+              {{ t('admin.opticas.columns.actions') }}
+            </th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-line">
+          @for (item of list.items(); track item.id) {
+            <tr class="transition-colors hover:bg-surface" [class.opacity-60]="!item.active">
+              <td class="max-w-[260px] px-4 py-3">
+                <a
+                  [routerLink]="['/admin/opticas', item.id]"
+                  class="block truncate font-semibold hover:underline"
+                  [attr.aria-label]="t('admin.opticas.actions.openFor', { name: item.name })"
+                >
+                  {{ item.name }}
+                </a>
+                <span class="text-small block truncate text-subtle">{{ item.slug }}</span>
+              </td>
+              <td class="px-3 py-3">
+                <div class="flex flex-wrap gap-1">
+                  <span class="badge" [class]="item.active ? 'badge-success' : 'badge-neutral'">
+                    {{
+                      t(item.active ? 'admin.opticas.state.active' : 'admin.opticas.state.inactive')
+                    }}
+                  </span>
+                  <span class="badge" [class]="item.published ? 'badge-info' : 'badge-neutral'">
+                    {{
+                      t(
+                        item.published
+                          ? 'admin.opticas.state.published'
+                          : 'admin.opticas.state.hidden'
+                      )
+                    }}
+                  </span>
+                </div>
+              </td>
+              <td class="px-3 py-3 text-right tabular-nums">{{ item.branchCount }}</td>
+              <td class="px-3 py-3 text-right tabular-nums">{{ item.accountCount }}</td>
+              <td class="px-3 py-3 text-right tabular-nums">{{ item.publishedProducts }}</td>
+              <td class="px-3 py-3 text-right tabular-nums">{{ item.activeReservations }}</td>
+              <td class="px-3 py-3">
+                <span class="block font-semibold">{{ t('admin.opticas.plans.' + item.plan) }}</span>
+                <span class="badge mt-1" [class]="subscriptionTone(item.subscriptionStatus)">
+                  {{ t('admin.opticas.subscription.' + item.subscriptionStatus) }}
+                </span>
+              </td>
+              <td class="px-3 py-3 whitespace-nowrap text-muted">
+                {{ adminDate(item.createdAt) }}
+              </td>
+              <td class="px-4 py-3">
+                <ng-container *ngTemplateOutlet="actions; context: { $implicit: item }" />
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <ul class="mt-6 space-y-3 md:hidden">
+      @for (item of list.items(); track item.id) {
+        <li class="card p-4" [class.opacity-70]="!item.active">
+          <div class="flex items-start justify-between gap-3">
+            <div class="min-w-0">
+              <a
+                [routerLink]="['/admin/opticas', item.id]"
+                class="block truncate font-semibold hover:underline"
+              >
+                {{ item.name }}
+              </a>
+              <span class="text-small block truncate text-subtle">{{ item.slug }}</span>
+            </div>
+            <span class="text-small shrink-0 text-muted">{{ adminDate(item.createdAt) }}</span>
+          </div>
+          <div class="mt-3 flex flex-wrap gap-1">
+            <span class="badge" [class]="item.active ? 'badge-success' : 'badge-neutral'">
+              {{ t(item.active ? 'admin.opticas.state.active' : 'admin.opticas.state.inactive') }}
+            </span>
+            <span class="badge" [class]="item.published ? 'badge-info' : 'badge-neutral'">
+              {{
+                t(item.published ? 'admin.opticas.state.published' : 'admin.opticas.state.hidden')
+              }}
+            </span>
+            <span class="badge" [class]="subscriptionTone(item.subscriptionStatus)">
+              {{ t('admin.opticas.plans.' + item.plan) }} ·
+              {{ t('admin.opticas.subscription.' + item.subscriptionStatus) }}
+            </span>
+          </div>
+          <dl class="mt-3 grid grid-cols-4 gap-2 text-center">
+            <div>
+              <dt class="text-small text-muted">{{ t('admin.opticas.short.branches') }}</dt>
+              <dd class="font-bold tabular-nums">{{ item.branchCount }}</dd>
+            </div>
+            <div>
+              <dt class="text-small text-muted">{{ t('admin.opticas.short.accounts') }}</dt>
+              <dd class="font-bold tabular-nums">{{ item.accountCount }}</dd>
+            </div>
+            <div>
+              <dt class="text-small text-muted">{{ t('admin.opticas.short.products') }}</dt>
+              <dd class="font-bold tabular-nums">{{ item.publishedProducts }}</dd>
+            </div>
+            <div>
+              <dt class="text-small text-muted">{{ t('admin.opticas.short.reservations') }}</dt>
+              <dd class="font-bold tabular-nums">{{ item.activeReservations }}</dd>
+            </div>
+          </dl>
+          <div class="mt-3 border-t border-line pt-3">
+            <ng-container *ngTemplateOutlet="actions; context: { $implicit: item }" />
+          </div>
+        </li>
+      }
+    </ul>
+
+    @if (!list.done()) {
+      <div class="mt-6 flex justify-center">
+        <button
+          type="button"
+          class="btn btn-secondary"
+          [disabled]="list.loadingMore()"
+          (click)="list.loadMore()"
+        >
+          @if (list.loadingMore()) {
+            <span class="spinner"></span>
+          }
+          {{ t('common.seeMore') }}
+        </button>
+      </div>
+    }
+  }
+</div>
+
+<app-modal
+  size="sm"
+  [open]="!!deactivating()"
+  [title]="t('admin.opticas.deactivateDialog.title', { name: deactivating()?.name ?? '' })"
+  [subtitle]="t('admin.opticas.deactivateDialog.text')"
+  (closed)="deactivating.set(null)"
+>
+  <div modal-footer class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+    <button type="button" class="btn btn-secondary" (click)="deactivating.set(null)">
+      {{ t('common.cancel') }}
+    </button>
+    <button
+      type="button"
+      class="btn btn-dark"
+      [disabled]="busyId() !== null"
+      (click)="confirmDeactivate()"
+    >
+      @if (busyId() !== null) {
+        <span class="spinner"></span>
+      }
+      {{ t('admin.opticas.deactivateDialog.confirm') }}
+    </button>
+  </div>
+</app-modal>
+
+<app-modal
+  [open]="creating()"
+  [title]="t('admin.opticas.createDialog.title')"
+  [subtitle]="t('admin.opticas.createDialog.text')"
+  (closed)="creating.set(false)"
+>
+  <form id="create-optica-form" (ngSubmit)="create()" novalidate>
+    <label class="field-label" for="co-name">{{ t('admin.opticas.createDialog.name') }}</label>
+    <input
+      id="co-name"
+      class="field"
+      name="name"
+      maxlength="120"
+      autocomplete="off"
+      [(ngModel)]="draft.name"
+      (ngModelChange)="revalidate()"
+      [attr.aria-invalid]="invalid().includes('name')"
+    />
+    @if (invalid().includes('name')) {
+      <p class="field-error">{{ t('admin.opticas.createDialog.nameError') }}</p>
+    }
+
+    <label class="field-label mt-4" for="co-admin-name">{{
+      t('admin.opticas.createDialog.adminName')
+    }}</label>
+    <input
+      id="co-admin-name"
+      class="field"
+      name="adminName"
+      maxlength="80"
+      autocomplete="off"
+      [(ngModel)]="draft.adminName"
+      (ngModelChange)="revalidate()"
+      [attr.aria-invalid]="invalid().includes('adminName')"
+    />
+    @if (invalid().includes('adminName')) {
+      <p class="field-error">{{ t('admin.opticas.createDialog.adminNameError') }}</p>
+    }
+
+    <label class="field-label mt-4" for="co-admin-email">{{
+      t('admin.opticas.createDialog.adminEmail')
+    }}</label>
+    <input
+      id="co-admin-email"
+      class="field"
+      name="adminEmail"
+      type="email"
+      autocomplete="off"
+      autocapitalize="none"
+      spellcheck="false"
+      [(ngModel)]="draft.adminEmail"
+      (ngModelChange)="revalidate()"
+      [attr.aria-invalid]="invalid().includes('adminEmail')"
+    />
+    @if (invalid().includes('adminEmail')) {
+      <p class="field-error">{{ t('admin.opticas.createDialog.adminEmailError') }}</p>
+    }
+    <app-error-note class="mt-4" [message]="createError()" />
+  </form>
+  <div modal-footer class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+    <button type="button" class="btn btn-secondary" (click)="creating.set(false)">
+      {{ t('common.cancel') }}
+    </button>
+    <button
+      type="submit"
+      form="create-optica-form"
+      class="btn btn-primary"
+      [disabled]="createBusy()"
+    >
+      @if (createBusy()) {
+        <span class="spinner"></span>
+      }
+      {{ t('admin.opticas.createDialog.submit') }}
+    </button>
+  </div>
+</app-modal>

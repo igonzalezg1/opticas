@@ -1,4 +1,5 @@
 import {
+  ChatMessage,
   LeadStatus,
   LeadView,
   ReservationListQuery,
@@ -26,6 +27,12 @@ export const portalApi = {
 
   extendReservation: (id: number, hours: number) =>
     apiClient.post<StaffReservation>(`/reservations/${id}/extend`, { hours }),
+
+  staffReservationMessages: (id: number, after?: number) =>
+    apiClient.get<ChatMessage[]>(`/reservations/${id}/messages`, { after }),
+
+  sendStaffReservationMessage: (id: number, body: string) =>
+    apiClient.post<ChatMessage>(`/reservations/${id}/messages`, { body }),
 
   leads: (query: { status?: LeadStatus; page?: number; limit?: number } = {}) =>
     apiClient.get<Page<LeadView>>('/leads', { ...query }),

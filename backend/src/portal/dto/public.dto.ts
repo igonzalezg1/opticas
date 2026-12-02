@@ -8,7 +8,6 @@ import {
   IsOptional,
   IsString,
   Length,
-  Matches,
   MaxLength,
   Min,
   MinLength,
@@ -83,71 +82,6 @@ export class GlobalCatalogQueryDto extends CatalogQueryDto {
   @IsString()
   @MaxLength(80)
   city?: string;
-}
-
-export class PhoneRequestDto {
-  @IsString()
-  @MaxLength(20)
-  phone: string;
-}
-
-export class PhoneVerifyDto {
-  @IsString()
-  @MaxLength(20)
-  phone: string;
-
-  @Matches(/^\d{6}$/, { message: 'El código son 6 dígitos' })
-  code: string;
-}
-
-export class CreateReservationDto {
-  @IsString()
-  @MinLength(20)
-  @MaxLength(2000)
-  phoneToken: string;
-
-  @IsInt()
-  productId: number;
-
-  @IsInt()
-  branchId: number;
-
-  @IsString()
-  @MinLength(2)
-  @MaxLength(120)
-  name: string;
-
-  @IsOptional()
-  @IsEmail()
-  @MaxLength(120)
-  email?: string;
-
-  @IsOptional()
-  @IsString()
-  @MaxLength(200)
-  note?: string;
-
-  @Equals(true, { message: 'Debes aceptar el aviso de privacidad' })
-  acceptPrivacy: true;
-}
-
-export class ReservationsOfPhoneQueryDto {
-  @IsString()
-  @MinLength(20)
-  @MaxLength(2000)
-  phoneToken: string;
-}
-
-export class ReservationLookupQueryDto {
-  @IsString()
-  @MaxLength(20)
-  phone: string;
-}
-
-export class CancelReservationDto {
-  @IsString()
-  @MaxLength(20)
-  phone: string;
 }
 
 export class CreateLeadDto {

@@ -1,10 +1,10 @@
 # API del portal público y apartados
 
-Prefijo `/api`. Las rutas `/public/*` no llevan sesión. Las de «Bandeja del personal» piden personal de la óptica. Fechas en ISO 8601 (UTC); muéstralas en la zona de la sucursal (`branch.timezone` en el perfil del personal; el público ve la fecha ya formateada en el aviso). Dinero en pesos con IVA incluido.
+Prefijo `/api`. Las rutas `/public/*` no llevan sesión. Las de `/portal/*` piden la sesión de un cliente (ver [`cuentas.md`](cuentas.md): registro, `X-Session: portal` y `WRONG_PORTAL`). Las de «Bandeja del personal» piden personal de la óptica. Fechas en ISO 8601 (UTC); muéstralas en la zona de la sucursal (`branch.timezone` en el perfil del personal; el público ve la fecha ya formateada en el aviso). Dinero en pesos con IVA incluido.
 
-Qué se publica: solo ópticas `active` y `published` con al menos una sucursal activa, y de ellas solo productos `active` y `published`. Nunca se expone `cost`, `joinCode` ni datos fiscales. Lo demás responde `404`.
+Qué se publica: solo ópticas `active` y `published` con al menos una sucursal activa, y de ellas solo productos `active` y `published`. Nunca se expone `cost`, `quantity`, `reserved`, `joinCode` ni datos fiscales. Lo demás responde `404`.
 
-Errores: `400` validación, `401` sesión o token de teléfono no válido, `403` rol, `404`, `409`, `429`. Los que el cliente debe distinguir traen `code`. Las rutas que escriben tienen un límite por IP más estricto (`429` sin `code`).
+Errores: `400` validación, `401` sin sesión o sesión vencida, `403` rol (un cliente en rutas del personal y al revés), `404`, `409`, `429`. Los que el cliente debe distinguir traen `code`. Las rutas que escriben tienen un límite por IP más estricto (`429` sin `code`).
 
 ```ts
 interface Page<T> { items: T[]; total: number; page: number; limit: number }
@@ -41,7 +41,12 @@ interface PublicProduct {
   images: { id: string; url: string }[];
   reservable: boolean;        // false: no se aparta en línea (servicios y productos sin existencias)
   optica: { slug: string; name: string };
-  availability: { branchId: number; branchName: string; status: AvailabilityStatus }[]; // sucursales activas
+  availability: {                // sucursales activas
+    branchId: number; branchName: string;
+    status: AvailabilityStatus;
+    available: number | null;    // piezas libres (existencia − apartadas, nunca negativo); null si no lleva existencias
+  }[];
+  totalAvailable: number | null; // suma de `available`; null si no lleva existencias
 }
 ```
 
@@ -71,17 +76,9 @@ Búsqueda en todas las ópticas (portada). Query igual que arriba, sin `branchId
 ### GET /public/products/:id
 `PublicProduct`.
 
-## Verificar teléfono
+## Apartados (cliente con cuenta)
 
-Para apartar hay que verificar el teléfono con un código por SMS. El token no abre sesión del personal ni sirve para nada más.
-
-### POST /public/phone/request
-Body `{ phone: string }` (10 dígitos; acepta `+52` y separadores). Respuesta `200` `{ sent: true; simulated: boolean }`. Con `simulated: true` el código es `000000`. Errores: `400` teléfono inválido; `429 CODE_COOLDOWN` si pidió otro hace menos de 60 s. El código vale 10 minutos.
-
-### POST /public/phone/verify
-Body `{ phone: string; code: string /* 6 dígitos */ }`. Respuesta `200` `{ phoneToken: string }`, vale 30 minutos. `400` si el código es incorrecto o venció; al 5.º intento fallido el código se invalida y hay que pedir otro.
-
-## Apartados (público)
+Todas las rutas de esta sección son `/portal/*` y piden sesión de cliente (`role: 'customer'`): sin sesión `401`; con sesión de personal o de administrador `403`. El apartado queda ligado a la cuenta; `customerName`, `customerPhone` y `customerEmail` se copian de la cuenta al apartar. Lo que no es de la cuenta responde `404`.
 
 ```ts
 type ReservationStatus = 'pending' | 'confirmed' | 'rejected' | 'cancelled' | 'expired' | 'fulfilled';
@@ -98,32 +95,77 @@ interface PublicReservation {
   createdAt: string;
   product: { id: number; name: string; brand: string | null; model: string | null; images: { id: string; url: string }[] };
   optica: { slug: string; name: string };
-  branch: PublicBranch;
+  branch: PublicBranch & { timezone: string };  // IANA, p. ej. 'America/Mexico_City': úsala para mostrar horas
+  unreadMessages: number;     // mensajes de la óptica que no ha leído
+  lastMessage: { sender: 'customer' | 'optica'; body: string /* máx. 120 caracteres */; createdAt: string } | null;
+  appointment: PickupAppointment | null; // la cita activa (`scheduled` o `confirmed`) para recogerlo
 }
+
+interface PickupAppointment { id: number; startsAt: string; endsAt: string; status: AppointmentStatus } // AppointmentStatus: ver clinica.md
 ```
 
 Solo `pending` y `confirmed` tienen la pieza apartada. `fulfilled` lo marca el módulo de ventas.
 
-### POST /public/reservations
+### POST /portal/reservations
 Body:
 ```ts
 {
-  phoneToken: string; productId: number; branchId: number;
-  name: string;              // 2-120
-  email?: string; note?: string; // note máx. 200
+  productId: number; branchId: number;
+  note?: string;             // máx. 200
   acceptPrivacy: true;       // obligatorio
 }
 ```
-Respuesta `201` `PublicReservation` en `pending`, con `expiresAt` = ahora + `reservationHours` de la óptica. Crea o reutiliza al prospecto de la óptica, abre su seguimiento y avisa por WhatsApp con el folio y la fecha límite. Errores: `401 PHONE_TOKEN_INVALID`; `404` producto no publicado, óptica no publicada o sucursal que no es de esa óptica o está inactiva; `400 NOT_RESERVABLE`; `409 OUT_OF_STOCK`; `409 RESERVATION_LIMIT` (el teléfono ya tiene `maxActiveReservations` apartados activos en esa óptica).
+Respuesta `201` `PublicReservation` en `pending`, con `expiresAt` = ahora + `reservationHours` de la óptica. Crea o reutiliza al prospecto de la óptica (con el teléfono y el correo de la cuenta), abre su seguimiento y avisa por WhatsApp con el folio y la fecha límite. Errores: `400 PHONE_REQUIRED` (la cuenta no tiene teléfono: `PATCH /users/me`); `404` producto no publicado, óptica no publicada o sucursal que no es de esa óptica o está inactiva; `400 NOT_RESERVABLE`; `409 OUT_OF_STOCK`; `409 RESERVATION_LIMIT` (la cuenta ya tiene `maxActiveReservations` apartados activos en esa óptica; el límite es por cuenta, no por teléfono).
 
-### GET /public/reservations?phoneToken=
-Apartados de ese teléfono en todas las ópticas, más recientes primero (hasta 100). Respuesta `PublicReservation[]`. `401 PHONE_TOKEN_INVALID`.
+### GET /portal/reservations
+Apartados de la cuenta en todas las ópticas, más recientes primero (hasta 100). Respuesta `PublicReservation[]`.
 
-### GET /public/reservations/:code?phone=
-Estado de un apartado. `phone` completo (10 dígitos); si no coincide, `404`.
+### GET /portal/reservations/:code
+`PublicReservation`. `404` si no es de la cuenta.
 
-### POST /public/reservations/:code/cancel
-Body `{ phone: string }`. Libera la pieza y deja el apartado en `cancelled`. Respuesta `200` `PublicReservation`. `404` si el teléfono no coincide; `409 RESERVATION_CLOSED` si ya no estaba activo o ya venció.
+### POST /portal/reservations/:code/cancel
+Libera la pieza, cancela su cita activa y deja el apartado en `cancelled`. Respuesta `200` `PublicReservation`. `409 RESERVATION_CLOSED` si ya no estaba activo o ya venció.
+
+## Chat del apartado
+
+Entre quien apartó y la óptica. La web lo consulta cada pocos segundos con `after`. Se puede **leer siempre**; se puede **escribir** mientras el apartado esté activo y hasta 7 días después de resuelto (rechazo, cancelación, vencimiento o venta); después `409 CHAT_CLOSED`. Un apartado activo cuyo vencimiento ya pasó cuenta como resuelto desde `expiresAt`.
+
+```ts
+interface ChatMessage {
+  id: number;
+  sender: 'customer' | 'optica';
+  senderName: string;         // al cliente: el nombre de la óptica en lo que ella escribe; al personal: el nombre de quien escribió
+  body: string;               // 1-1000, sin espacios en los extremos
+  readAt: string | null;      // cuándo lo leyó la otra parte
+  createdAt: string;
+}
+```
+
+### GET /portal/reservations/:code/messages
+Query `after?: number` (id): solo los mensajes con id mayor, en orden ascendente (máx. 200). Sin `after`, los últimos 200 en orden ascendente. Marca como leídos los de la óptica que regresa. Un mensaje propio ya entregado no vuelve a salir con `after`: su `readAt` se refresca al leer sin `after`. Respuesta `ChatMessage[]`.
+
+### POST /portal/reservations/:code/messages
+Body `{ body: string }`. Límite de 30 por minuto. `201` `ChatMessage`. Si el seguimiento `reservation` del apartado ya se había cerrado y el apartado sigue activo, se vuelve a abrir. Errores: `400` cuerpo vacío o de más de 1000 caracteres; `409 CHAT_CLOSED`.
+
+## Cita para recoger lo apartado
+
+El cliente agenda desde su apartado activo, en la sucursal del apartado y sin optometrista. Dura 30 minutos, es de tipo `pickup` y aparece en la agenda del personal (`GET /appointments`, con `reservationId`) y en el detalle del apartado. **Una sola cita activa por apartado**: si ya tiene una (`scheduled` o `confirmed`), agendar de nuevo la reagenda en el mismo registro y reinicia su recordatorio. Los recordatorios automáticos de citas aplican igual.
+
+Si el apartado se rechaza, se cancela o vence, su cita activa se cancela; si se convierte en venta, la cita queda `done`.
+
+### GET /portal/reservations/:code/availability?date=YYYY-MM-DD
+Horarios libres de la sucursal ese día (de 9:00 a 19:00 cada 30 minutos, sin los pasados ni los ocupados). Solo fechas desde hoy hasta el día de vencimiento del apartado, en la zona de la sucursal, y solo horarios antes de `expiresAt`; fuera de eso (o con el apartado cerrado) `slots` va vacío.
+```ts
+{ branchId: number; timezone: string; date: string; durationMinutes: 30;
+  slots: { startsAt: string; time: string /* 'HH:mm' local */ }[] }
+```
+`400` si `date` no es `YYYY-MM-DD`.
+
+### POST /portal/reservations/:code/appointment
+Body `{ startsAt: string /* ISO 8601, uno de los horarios de availability */ }`. Respuesta `201` `PickupAppointment` (tanto al crear como al reagendar). Errores: `400 PAST_DATE`; `400 INVALID_SLOT` (no es un horario de la rejilla); `400 AFTER_EXPIRATION` (después de que vence el apartado); `409 SLOT_TAKEN`; `409 RESERVATION_CLOSED`.
+
+### DELETE /portal/reservations/:code/appointment
+Cancela la cita activa. `204`. `404` si no tiene una.
 
 ### POST /public/leads
 Deja sus datos sin apartar. Body:
@@ -138,7 +180,7 @@ Respuesta `201` `{ received: true }`. `404` si la óptica, la sucursal o el prod
 
 ## Bandeja del personal
 
-Lectura: todo el personal. Confirmar, rechazar, alargar y cambiar contactos: dueño y vendedor. Un usuario atado a una sucursal ve solo la suya.
+Lectura (incluido el chat): todo el personal. Confirmar, rechazar, alargar, escribir en el chat y cambiar contactos: dueño y vendedor. Un usuario atado a una sucursal ve solo la suya.
 
 ```ts
 interface StaffReservation {
@@ -146,6 +188,10 @@ interface StaffReservation {
   status: ReservationStatus;     // vencidos ya salen 'expired'
   quantity: number; price: number;
   customerName: string; customerPhone: string; customerEmail: string | null;
+  customer: { userId: number | null; name: string; phone: string; email: string | null }; // userId null si la cuenta se borró
+  unreadMessages: number;        // mensajes del cliente que la óptica no ha leído
+  lastMessage: { sender: 'customer' | 'optica'; body: string; createdAt: string } | null;
+  appointment: PickupAppointment | null; // cita activa para recogerlo
   note: string | null;
   expiresAt: string; confirmedAt: string | null; resolvedAt: string | null;
   rejectReason: string | null;
@@ -163,11 +209,21 @@ Query: `status`, `branchId`, `q` (folio, nombre o teléfono), `page`, `limit`. M
 
 ### GET /reservations/summary
 ```ts
-{ counts: Record<ReservationStatus, number>; expiringSoon: number } // expiringSoon: activos que vencen en las próximas 12 h
+{
+  counts: Record<ReservationStatus, number>;
+  expiringSoon: number;      // activos que vencen en las próximas 12 h
+  unreadMessages: number;    // mensajes del cliente sin leer, en todos los apartados que ve quien pregunta
+}
 ```
 
 ### GET /reservations/:id
 `StaffReservationDetail`.
+
+### GET /reservations/:id/messages
+Todo el personal (respeta su sucursal). Query `after?: number`, igual que en el portal. Marca como leídos los mensajes del cliente que regresa. `ChatMessage[]` (`senderName` es el nombre de quien escribió).
+
+### POST /reservations/:id/messages
+Dueño y vendedor. Body `{ body: string }` (1-1000). Límite de 30 por minuto. `201` `ChatMessage`. Avisa al cliente por WhatsApp y por correo (simulados), como máximo un aviso cada 30 minutos por apartado. `409 CHAT_CLOSED`. El apartado de otra óptica o sucursal responde `404`.
 
 ### POST /reservations/:id/confirm
 `pending` → `confirmed` y avisa al cliente por WhatsApp. Respuesta `200` `StaffReservation`.
@@ -178,10 +234,10 @@ Body `{ reason: string /* 3-200 */ }`. Libera la pieza, cierra el seguimiento y 
 ### POST /reservations/:id/extend
 Body `{ hours: number /* 1-720 */ }`. Suma horas a `expiresAt`. `200` `StaffReservation`.
 
-Las tres acciones responden `409 RESERVATION_CLOSED` si el apartado ya no está activo (o ya venció).
+Confirmar, rechazar y alargar responden `409 RESERVATION_CLOSED` si el apartado ya no está activo (o ya venció).
 
 ### Vencimiento
-Cada 5 minutos el API pasa a `expired` los apartados activos vencidos, libera la pieza y deja el seguimiento abierto para que la óptica busque a la persona.
+Cada 5 minutos el API pasa a `expired` los apartados activos vencidos, libera la pieza, cancela su cita para recoger y deja el seguimiento abierto para que la óptica busque a la persona.
 
 ## Contactos
 

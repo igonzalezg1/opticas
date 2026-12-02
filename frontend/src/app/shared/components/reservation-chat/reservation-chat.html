@@ -1,0 +1,155 @@
+<header class="flex items-center gap-3 border-b border-line px-4 py-3.5">
+  <app-avatar [name]="customerName()" [size]="40" />
+  <div class="min-w-0">
+    <h2 class="h-app-3 truncate">{{ t('reservations.chat.title', { name: customerName() }) }}</h2>
+    <p class="text-small truncate text-muted">{{ t('reservations.chat.subtitle') }}</p>
+  </div>
+</header>
+
+<div class="relative min-h-0 flex-1">
+  <div
+    #viewport
+    class="h-full overflow-y-auto overscroll-contain px-4 py-4"
+    role="log"
+    aria-live="polite"
+    [attr.aria-label]="t('reservations.chat.log')"
+    (scroll)="onScroll()"
+  >
+    @if (loading()) {
+      <div class="space-y-3" [attr.aria-label]="t('reservations.chat.loading')">
+        <div class="skeleton h-12 w-3/5"></div>
+        <div class="skeleton ml-auto h-12 w-1/2"></div>
+        <div class="skeleton h-16 w-2/3"></div>
+      </div>
+    } @else if (loadError()) {
+      <app-error-note [message]="loadError()" />
+      <button type="button" class="btn btn-secondary btn-sm mt-3" (click)="retryLoad()">
+        {{ t('common.retry') }}
+      </button>
+    } @else if (entries().length === 0) {
+      <div class="flex h-full flex-col items-start justify-center px-2">
+        <p class="h-app-3">{{ t('reservations.chat.empty') }}</p>
+        <p class="mt-1 max-w-[320px] text-[15px] text-muted">
+          {{
+            canWrite() && !isClosed()
+              ? t('reservations.chat.emptyWrite')
+              : t('reservations.chat.emptyRead')
+          }}
+        </p>
+      </div>
+    } @else {
+      @for (day of days(); track day.key) {
+        <div class="my-3 flex justify-center first:mt-0">
+          <span class="text-small rounded-full bg-surface px-3 py-1 text-muted capitalize">
+            {{ dayLabel(day) }}
+          </span>
+        </div>
+        @for (entry of day.entries; track entry.id; let i = $index) {
+          <div
+            class="flex flex-col"
+            [class]="entry.sender === 'optica' ? 'items-end' : 'items-start'"
+            [class.mt-1]="!startsGroup(day.entries, i)"
+            [class.mt-3]="startsGroup(day.entries, i)"
+          >
+            @if (entry.sender === 'optica' && startsGroup(day.entries, i)) {
+              <span class="text-small mb-1 px-1 text-muted">{{ entry.senderName }}</span>
+            }
+            <div
+              class="max-w-[85%] rounded-2xl px-3.5 py-2 text-[15px] leading-[1.45] break-words whitespace-pre-wrap"
+              [class]="
+                entry.sender === 'optica'
+                  ? 'rounded-br-md bg-brand text-white'
+                  : 'rounded-bl-md border border-line bg-surface text-fg'
+              "
+              [class.opacity-60]="entry.delivery === 'sending'"
+            >
+              {{ entry.body }}
+            </div>
+            <span class="mt-0.5 flex items-center gap-2 px-1 text-[12px] text-subtle">
+              @if (entry.delivery === 'sending') {
+                {{ t('reservations.chat.sending') }}
+              } @else if (entry.delivery === 'failed') {
+                <span class="text-danger-strong">{{ t('reservations.chat.failed') }}</span>
+                <button type="button" class="link" (click)="retrySend(entry)">
+                  {{ t('reservations.chat.retry') }}
+                </button>
+                <button type="button" class="link !text-muted" (click)="discard(entry)">
+                  {{ t('reservations.chat.discard') }}
+                </button>
+              } @else {
+                {{ clock(entry.createdAt) }}
+                @if (entry.id === lastOwnReadId()) {
+                  ·
+                  {{
+                    entry.readAt ? t('reservations.chat.read') : t('reservations.chat.delivered')
+                  }}
+                }
+              }
+            </span>
+          </div>
+        }
+      }
+    }
+  </div>
+  @if (unseen()) {
+    <button
+      type="button"
+      class="btn btn-dark btn-sm absolute bottom-3 left-1/2 -translate-x-1/2 shadow-pop"
+      (click)="scrollToEnd()"
+    >
+      <app-icon name="chevron-down" class="size-4" />
+      {{ t('reservations.chat.newMessages') }}
+    </button>
+  }
+</div>
+
+<div class="border-t border-line p-3">
+  @if (!canWrite()) {
+    <p class="note note-info">{{ t('reservations.chat.readOnly') }}</p>
+  } @else if (isClosed()) {
+    <p class="note note-info">{{ t('reservations.chat.closed') }}</p>
+  } @else {
+    <div
+      class="-mx-1 mb-2 flex gap-2 overflow-x-auto px-1 pb-1"
+      role="group"
+      [attr.aria-label]="t('reservations.chat.quickLabel')"
+    >
+      @for (key of quickReplies; track key) {
+        <button type="button" class="chip shrink-0" (click)="useQuickReply(key)">
+          {{ t('reservations.chat.quick.' + key + '.label') }}
+        </button>
+      }
+    </div>
+    @if (sendError()) {
+      <app-error-note class="mb-2" [message]="sendError()" />
+    }
+    <form class="flex items-end gap-2" (ngSubmit)="send()">
+      <label class="sr-only" for="rc-composer">{{ t('reservations.chat.label') }}</label>
+      <textarea
+        #composer
+        id="rc-composer"
+        name="body"
+        class="field max-h-40 min-h-12 flex-1 resize-none py-3 [field-sizing:content]"
+        rows="1"
+        [placeholder]="t('reservations.chat.placeholder')"
+        [attr.aria-invalid]="draftLength() > maxLength"
+        [(ngModel)]="draft"
+        (ngModelChange)="onInput()"
+        (keydown)="onKeydown($event)"
+      ></textarea>
+      <button
+        type="submit"
+        class="btn btn-primary size-12 !min-h-12 shrink-0 !px-0"
+        [disabled]="!canSend() || draftLength() > maxLength"
+        [attr.aria-label]="t('reservations.chat.send')"
+      >
+        <app-icon name="paper-airplane" class="size-5" />
+      </button>
+    </form>
+    @if (draftLength() > maxLength) {
+      <p class="field-error">{{ t('reservations.chat.tooLong') }}</p>
+    } @else {
+      <p class="text-small mt-1.5 hidden text-subtle sm:block">{{ t('reservations.chat.hint') }}</p>
+    }
+  }
+</div>

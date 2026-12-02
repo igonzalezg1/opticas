@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   ForbiddenException,
   NotFoundException,
@@ -17,6 +18,7 @@ import { createOpticaWithBranch } from '../opticas/optica-setup';
 import { DataSource, IsNull, Repository } from 'typeorm';
 import { Optica, normalizeJoinCode } from '../opticas/optica.entity';
 import { LEGAL_VERSION } from '../common/legal';
+import { normalizePhone } from '../common/mexico';
 import { BCRYPT_ROUNDS } from '../common/passwords';
 import { MailQueueService } from '../mail/mail-queue.service';
 import { mailGreeting } from '../mail/mail-template';
@@ -35,6 +37,8 @@ import { DeviceCredential } from './device-credential.entity';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto, RegisterMode } from './dto/register.dto';
 import { JwtPayload } from './jwt.strategy';
+import { assertRightPortal } from './portal-access';
+import type { WebClient } from './session-cookie';
 
 /** Contraseñas incorrectas seguidas antes de bloquear la cuenta. */
 export const MAX_FAILED_LOGINS = 10;
@@ -96,12 +100,15 @@ export class AuthService {
   ) {}
 
   /**
-   * Registro propio: abre un óptica nuevo (queda como su administrador) o se une a una
-   * óptica con su código (queda pendiente de aprobación). En ambos casos no entra hasta
-   * confirmar su correo con el código que se le manda.
+   * Registro propio: abre un óptica nuevo (queda como su administrador), se une a una óptica con
+   * su código (queda pendiente de aprobación) o crea una cuenta de cliente del portal. En todos
+   * los casos no entra hasta confirmar su correo con el código que se le manda.
    */
   async register(dto: RegisterDto): Promise<RegisterResponse> {
     const email = dto.email.trim().toLowerCase();
+    if (dto.mode === RegisterMode.Customer) {
+      return this.registerCustomer(dto, email);
+    }
     if (await this.repo.existsBy({ email })) {
       throw new ConflictException(
         'Ya existe una cuenta con ese correo. Inicia sesión o recupera tu contraseña.',
@@ -148,11 +155,39 @@ export class AuthService {
     return { email, pendingApproval: joining };
   }
 
+  private async registerCustomer(
+    dto: RegisterDto,
+    email: string,
+  ): Promise<RegisterResponse> {
+    const phone = normalizePhone(dto.phone);
+    if (!phone)
+      throw new BadRequestException('El teléfono debe tener 10 dígitos');
+    if (await this.repo.existsBy({ email })) {
+      throw new ConflictException(
+        'Ya existe una cuenta con ese correo. Inicia sesión o recupera tu contraseña.',
+      );
+    }
+    const user = await this.repo.save(
+      this.repo.create({
+        name: dto.name.trim(),
+        email,
+        passwordHash: await bcrypt.hash(dto.password, BCRYPT_ROUNDS),
+        role: UserRole.Customer,
+        phone,
+        termsAcceptedAt: new Date(),
+        termsVersion: LEGAL_VERSION,
+      }),
+    );
+    await this.codes.issue(user, AccountCodePurpose.Verify);
+    return { email, pendingApproval: false };
+  }
+
   /** Confirma el correo con el código. Si ya puede entrar, regresa su sesión. */
   async verifyEmail(
     email: string,
     code: string,
     remember: boolean,
+    client: WebClient | null,
   ): Promise<VerifyResponse> {
     const wasVerified = !!(
       await this.repo.findOneBy({ email: email.trim().toLowerCase() })
@@ -164,6 +199,7 @@ export class AuthService {
         code: SignInBlock.Disabled,
       });
     }
+    assertRightPortal(user.role, client);
     if (!user.approved) {
       if (!wasVerified) await this.notifyOwners(user);
       return { pendingApproval: true };
@@ -187,7 +223,7 @@ export class AuthService {
    * también se cuenta por cuenta, y tras `MAX_FAILED_LOGINS` fallos seguidos se
    * bloquea `LOCK_MINUTES` minutos.
    */
-  async login(dto: LoginDto): Promise<AuthResponse> {
+  async login(dto: LoginDto, client: WebClient | null): Promise<AuthResponse> {
     const user = await this.users.findByEmailWithPassword(
       dto.email.trim().toLowerCase(),
     );
@@ -206,6 +242,7 @@ export class AuthService {
       throw new UnauthorizedException('Correo o contraseña incorrectos');
     }
     // Después de validar la contraseña, para no revelar el estado de cuentas ajenas.
+    assertRightPortal(user.role, client);
     await this.assertCanSignIn(user);
     if (user.failedLogins || user.lockedUntil) {
       await this.repo.update(user.id, { failedLogins: 0, lockedUntil: null });
@@ -213,8 +250,10 @@ export class AuthService {
     return this.buildResponse(user, dto.remember ?? false);
   }
 
-  async me(userId: number): Promise<PublicUser> {
-    return toPublicUser(await this.users.findById(userId));
+  async me(userId: number, client: WebClient | null): Promise<PublicUser> {
+    const user = await this.users.findById(userId);
+    if (client) assertRightPortal(user.role, client);
+    return toPublicUser(user);
   }
 
   /** Siempre responde igual, exista o no la cuenta. */
@@ -251,7 +290,10 @@ export class AuthService {
     return { deviceToken };
   }
 
-  async biometricLogin(deviceToken: string): Promise<AuthResponse> {
+  async biometricLogin(
+    deviceToken: string,
+    client: WebClient | null,
+  ): Promise<AuthResponse> {
     const device = await this.devices.findOne({
       where: { tokenHash: sha256(deviceToken), revokedAt: IsNull() },
       relations: { user: { optica: true } },
@@ -260,6 +302,7 @@ export class AuthService {
     if (!device || !user || device.sessionVersion !== user.sessionVersion) {
       throw new UnauthorizedException(BIOMETRIC_INVALID);
     }
+    assertRightPortal(user.role, client);
     if (!canSignIn(user)) throw new ForbiddenException(ACCOUNT_DISABLED);
     await this.devices.update(device.id, { lastUsedAt: new Date() });
     return this.buildResponse(user, true);

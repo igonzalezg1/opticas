@@ -1,3 +1,4 @@
+import { AppointmentStatus } from './clinic';
 import { ProductGender, ProductImage, ProductKind } from './catalog';
 import { Page } from './models';
 
@@ -59,7 +60,16 @@ export interface PublicProduct {
   images: ProductImage[];
   reservable: boolean;
   optica: { slug: string; name: string };
-  availability: { branchId: number; branchName: string; status: AvailabilityStatus }[];
+  availability: ProductBranchAvailability[];
+  totalAvailable: number | null;
+}
+
+export interface ProductBranchAvailability {
+  branchId: number;
+  branchName: string;
+  status: AvailabilityStatus;
+  /** Piezas libres; `null` cuando el producto no lleva existencias. */
+  available: number | null;
 }
 
 export type ProductSort = 'recent' | 'price_asc' | 'price_desc';
@@ -112,6 +122,8 @@ export const RESERVATION_STATUSES: ReservationStatus[] = [
   'fulfilled',
 ];
 
+export type PublicBranchWithZone = PublicBranch & { timezone: string };
+
 export interface PublicReservation {
   code: string;
   status: ReservationStatus;
@@ -130,22 +142,38 @@ export interface PublicReservation {
     images: ProductImage[];
   };
   optica: { slug: string; name: string };
-  branch: PublicBranch;
-}
-
-export interface PhoneCodeResponse {
-  sent: boolean;
-  simulated: boolean;
+  branch: PublicBranchWithZone;
+  unreadMessages: number;
+  lastMessage: LastChatMessage | null;
+  appointment: PickupAppointment | null;
 }
 
 export interface ReservePayload {
-  phoneToken: string;
   productId: number;
   branchId: number;
-  name: string;
-  email?: string;
   note?: string;
   acceptPrivacy: true;
+}
+
+export interface PickupSlot {
+  startsAt: string;
+  /** Hora local de la sucursal, `HH:mm`. */
+  time: string;
+}
+
+export interface PickupAvailability {
+  branchId: number;
+  timezone: string;
+  date: string;
+  durationMinutes: number;
+  slots: PickupSlot[];
+}
+
+export interface AccountChanges {
+  name?: string;
+  phone?: string | null;
+  password?: string;
+  currentPassword?: string;
 }
 
 export interface LeadPayload {
@@ -159,6 +187,30 @@ export interface LeadPayload {
   acceptPrivacy: true;
 }
 
+export type ChatSender = 'customer' | 'optica';
+
+export interface ChatMessage {
+  id: number;
+  sender: ChatSender;
+  senderName: string;
+  body: string;
+  readAt: string | null;
+  createdAt: string;
+}
+
+export interface LastChatMessage {
+  sender: ChatSender;
+  body: string;
+  createdAt: string;
+}
+
+export interface PickupAppointment {
+  id: number;
+  startsAt: string;
+  endsAt: string;
+  status: AppointmentStatus;
+}
+
 export interface StaffReservation {
   id: number;
   code: string;
@@ -168,6 +220,10 @@ export interface StaffReservation {
   customerName: string;
   customerPhone: string;
   customerEmail: string | null;
+  customer: { userId: number | null; name: string; phone: string; email: string | null };
+  unreadMessages: number;
+  lastMessage: LastChatMessage | null;
+  appointment: PickupAppointment | null;
   note: string | null;
   expiresAt: string;
   confirmedAt: string | null;
@@ -202,6 +258,7 @@ export interface ReservationListQuery {
 export interface ReservationSummary {
   counts: Record<ReservationStatus, number>;
   expiringSoon: number;
+  unreadMessages: number;
 }
 
 export type LeadStatus = 'new' | 'contacted' | 'closed';

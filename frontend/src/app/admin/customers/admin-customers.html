@@ -1,0 +1,184 @@
+<div class="page-in mx-auto w-full max-w-[1200px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+  <div class="max-w-[640px]">
+    <h1 class="page-title">{{ t('admin.customers.title') }}</h1>
+    <p class="mt-1 text-muted">{{ t('admin.customers.lead') }}</p>
+  </div>
+
+  <div class="mt-6 flex flex-wrap items-center justify-between gap-3">
+    <div class="relative w-full sm:max-w-[420px]">
+      <label class="sr-only" for="ac-search">{{ t('common.search') }}</label>
+      <app-icon
+        name="magnifying-glass"
+        class="pointer-events-none absolute top-1/2 left-3.5 size-5 -translate-y-1/2 text-subtle"
+      />
+      <input
+        id="ac-search"
+        class="field pl-11"
+        type="search"
+        maxlength="80"
+        [placeholder]="t('admin.customers.search')"
+        (input)="onSearch($event)"
+      />
+    </div>
+    @if (!list.loading()) {
+      <p class="text-small text-muted tabular-nums">
+        {{ tCount('admin.customers.count', list.total()) }}
+      </p>
+    }
+  </div>
+
+  <app-error-note class="mt-4" [message]="list.error()" />
+
+  <ng-template #action let-item>
+    <button
+      type="button"
+      class="link text-[14px]"
+      [class]="item.active ? '!text-danger-strong' : ''"
+      [disabled]="busyId() === item.id"
+      (click)="setActive(item, !item.active)"
+    >
+      {{ t(item.active ? 'admin.customers.deactivate' : 'admin.customers.activate') }}
+    </button>
+  </ng-template>
+
+  @if (list.loading()) {
+    <div class="mt-6 space-y-2">
+      @for (n of [1, 2, 3, 4, 5]; track n) {
+        <div class="skeleton h-14 rounded-xl"></div>
+      }
+    </div>
+  } @else if (list.items().length === 0 && !list.error()) {
+    <div class="card mt-6 p-8">
+      <h2 class="h-app-3">{{ t('admin.customers.empty') }}</h2>
+      <p class="mt-2 max-w-[520px] text-muted">{{ t('admin.customers.emptyText') }}</p>
+    </div>
+  } @else {
+    <div class="card mt-6 hidden overflow-x-auto md:block">
+      <table class="w-full text-left text-[14px]">
+        <thead>
+          <tr class="border-b border-line">
+            <th scope="col" class="over-label px-4 py-3 font-semibold">
+              {{ t('admin.customers.columns.customer') }}
+            </th>
+            <th scope="col" class="over-label px-3 py-3 font-semibold">
+              {{ t('admin.customers.columns.phone') }}
+            </th>
+            <th scope="col" class="over-label px-3 py-3 text-right font-semibold">
+              {{ t('admin.customers.columns.reservations') }}
+            </th>
+            <th scope="col" class="over-label px-3 py-3 font-semibold">
+              {{ t('admin.customers.columns.createdAt') }}
+            </th>
+            <th scope="col" class="over-label px-3 py-3 font-semibold">
+              {{ t('admin.customers.columns.status') }}
+            </th>
+            <th scope="col" class="over-label px-4 py-3 text-right font-semibold">
+              {{ t('admin.customers.columns.actions') }}
+            </th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-line">
+          @for (item of list.items(); track item.id) {
+            <tr class="transition-colors hover:bg-surface" [class.opacity-60]="!item.active">
+              <td class="max-w-[320px] px-4 py-3">
+                <span class="block truncate font-semibold">{{ item.name }}</span>
+                <span class="text-small block truncate text-muted">
+                  {{ item.email }}
+                  @if (!item.emailVerified) {
+                    · {{ t('admin.customers.unverified') }}
+                  }
+                </span>
+              </td>
+              <td class="px-3 py-3 whitespace-nowrap">
+                @if (item.phone) {
+                  {{ formatPhone(item.phone) }}
+                } @else {
+                  <span class="text-subtle">{{ t('admin.customers.noPhone') }}</span>
+                }
+              </td>
+              <td class="px-3 py-3 text-right tabular-nums">{{ item.reservationCount }}</td>
+              <td class="px-3 py-3 whitespace-nowrap text-muted">
+                {{ adminDate(item.createdAt) }}
+              </td>
+              <td class="px-3 py-3">
+                <span class="badge" [class]="item.active ? 'badge-success' : 'badge-neutral'">
+                  {{ t(item.active ? 'admin.customers.active' : 'admin.customers.inactive') }}
+                </span>
+              </td>
+              <td class="px-4 py-3 text-right">
+                <ng-container *ngTemplateOutlet="action; context: { $implicit: item }" />
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <ul class="mt-6 space-y-3 md:hidden">
+      @for (item of list.items(); track item.id) {
+        <li class="card p-4" [class.opacity-70]="!item.active">
+          <div class="flex items-start justify-between gap-3">
+            <div class="min-w-0">
+              <p class="truncate font-semibold">{{ item.name }}</p>
+              <p class="text-small truncate text-muted">{{ item.email }}</p>
+              <p class="text-small text-muted">
+                {{ item.phone ? formatPhone(item.phone) : t('admin.customers.noPhone') }}
+              </p>
+            </div>
+            <span class="badge shrink-0" [class]="item.active ? 'badge-success' : 'badge-neutral'">
+              {{ t(item.active ? 'admin.customers.active' : 'admin.customers.inactive') }}
+            </span>
+          </div>
+          <div class="mt-3 flex items-center justify-between border-t border-line pt-3">
+            <span class="text-small text-muted">
+              {{ t('admin.customers.columns.reservations') }}: {{ item.reservationCount }} ·
+              {{ adminDate(item.createdAt) }}
+            </span>
+            <ng-container *ngTemplateOutlet="action; context: { $implicit: item }" />
+          </div>
+        </li>
+      }
+    </ul>
+
+    @if (!list.done()) {
+      <div class="mt-6 flex justify-center">
+        <button
+          type="button"
+          class="btn btn-secondary"
+          [disabled]="list.loadingMore()"
+          (click)="list.loadMore()"
+        >
+          @if (list.loadingMore()) {
+            <span class="spinner"></span>
+          }
+          {{ t('common.seeMore') }}
+        </button>
+      </div>
+    }
+  }
+</div>
+
+<app-modal
+  size="sm"
+  [open]="!!deactivating()"
+  [title]="t('admin.customers.deactivateDialog.title', { name: deactivating()?.name ?? '' })"
+  [subtitle]="t('admin.customers.deactivateDialog.text')"
+  (closed)="deactivating.set(null)"
+>
+  <div modal-footer class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+    <button type="button" class="btn btn-secondary" (click)="deactivating.set(null)">
+      {{ t('common.cancel') }}
+    </button>
+    <button
+      type="button"
+      class="btn btn-dark"
+      [disabled]="busyId() !== null"
+      (click)="confirmDeactivate()"
+    >
+      @if (busyId() !== null) {
+        <span class="spinner"></span>
+      }
+      {{ t('admin.customers.deactivateDialog.confirm') }}
+    </button>
+  </div>
+</app-modal>

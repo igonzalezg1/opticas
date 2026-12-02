@@ -1,0 +1,147 @@
+<div class="container-z page-in pt-24 pb-16 lg:pt-32 lg:pb-24">
+  <div class="mx-auto w-full max-w-[560px]">
+    <h1 class="h1">{{ t('customer.profile.title') }}</h1>
+    <p class="mt-3 text-[17px] text-muted">{{ t('customer.profile.lead') }}</p>
+
+    @if (!user()?.phone) {
+      <p class="note note-warning mt-6" role="status">{{ t('customer.profile.phoneNeeded') }}</p>
+    }
+
+    <section class="card mt-8 p-6 sm:p-8" aria-labelledby="profile-details">
+      <h2 id="profile-details" class="h-app-3">{{ t('customer.profile.detailsTitle') }}</h2>
+      <form (ngSubmit)="saveDetails()" novalidate class="mt-5 grid gap-4">
+        <div>
+          <label class="field-label" for="profile-name">{{ t('customer.fields.name') }}</label>
+          <input
+            id="profile-name"
+            name="name"
+            class="field"
+            autocomplete="name"
+            maxlength="80"
+            [ngModel]="name()"
+            (ngModelChange)="name.set($event)"
+            [attr.aria-invalid]="detailsTouched() && !nameValid()"
+          />
+          @if (detailsTouched() && !nameValid()) {
+            <p class="field-error" aria-live="polite">{{ t('customer.fields.nameInvalid') }}</p>
+          }
+        </div>
+        <div>
+          <label class="field-label" for="profile-email">{{
+            t('customer.profile.emailLabel')
+          }}</label>
+          <input
+            id="profile-email"
+            class="field"
+            type="email"
+            readonly
+            [value]="user()?.email ?? ''"
+          />
+          <p class="field-hint">{{ t('customer.profile.emailHint') }}</p>
+        </div>
+        <div>
+          <label class="field-label" for="profile-phone">{{ t('customer.fields.phone') }}</label>
+          <input
+            id="profile-phone"
+            name="phone"
+            type="tel"
+            inputmode="tel"
+            class="field"
+            autocomplete="tel-national"
+            maxlength="18"
+            [ngModel]="phone()"
+            (ngModelChange)="phone.set($event)"
+            [attr.aria-invalid]="detailsTouched() && !phoneDigits()"
+          />
+          @if (detailsTouched() && !phoneDigits()) {
+            <p class="field-error" aria-live="polite">{{ t('customer.fields.phoneInvalid') }}</p>
+          } @else {
+            <p class="field-hint">{{ t('customer.register.phoneHint') }}</p>
+          }
+        </div>
+        <app-error-note [message]="detailsError()" />
+        <div>
+          <button type="submit" class="btn btn-dark" [disabled]="savingDetails() || !changed()">
+            @if (savingDetails()) {
+              <span class="spinner"></span>
+            }
+            {{ t(savingDetails() ? 'customer.profile.saving' : 'customer.profile.save') }}
+          </button>
+        </div>
+      </form>
+    </section>
+
+    <section class="card mt-6 p-6 sm:p-8" aria-labelledby="profile-password">
+      <h2 id="profile-password" class="h-app-3">{{ t('customer.profile.passwordTitle') }}</h2>
+      <p class="mt-1 text-[15px] text-muted">{{ t('customer.profile.passwordLead') }}</p>
+      <form (ngSubmit)="changePassword()" novalidate class="mt-5 grid gap-4">
+        <div>
+          <label class="field-label" for="profile-current">
+            {{ t('customer.profile.currentPassword') }}
+          </label>
+          <input
+            id="profile-current"
+            name="current"
+            type="password"
+            class="field"
+            autocomplete="current-password"
+            [ngModel]="currentPassword()"
+            (ngModelChange)="currentPassword.set($event)"
+            [attr.aria-invalid]="passwordTouched() && !currentPassword()"
+          />
+          @if (passwordTouched() && !currentPassword()) {
+            <p class="field-error" aria-live="polite">
+              {{ t('customer.profile.currentRequired') }}
+            </p>
+          }
+        </div>
+        <div>
+          <label class="field-label" for="profile-new">
+            {{ t('customer.profile.newPassword') }}
+            <span class="font-normal text-muted">{{ t('customer.fields.passwordHint') }}</span>
+          </label>
+          <input
+            id="profile-new"
+            name="new"
+            type="password"
+            class="field"
+            autocomplete="new-password"
+            [ngModel]="newPassword()"
+            (ngModelChange)="newPassword.set($event)"
+            [attr.aria-invalid]="passwordTouched() && !newPasswordValid()"
+          />
+          @if (passwordTouched() && !newPasswordValid()) {
+            <p class="field-error" aria-live="polite">
+              {{ t('customer.fields.passwordInvalid') }}
+            </p>
+          }
+        </div>
+        <app-error-note [message]="passwordError()" />
+        <div>
+          <button type="submit" class="btn btn-secondary" [disabled]="savingPassword()">
+            @if (savingPassword()) {
+              <span class="spinner"></span>
+            }
+            {{
+              t(
+                savingPassword()
+                  ? 'customer.profile.changingPassword'
+                  : 'customer.profile.changePassword'
+              )
+            }}
+          </button>
+        </div>
+      </form>
+    </section>
+
+    <section
+      class="mt-8 flex flex-wrap gap-3"
+      [attr.aria-label]="t('customer.profile.sessionTitle')"
+    >
+      <a routerLink="/mis-apartados" class="btn btn-secondary">{{ t('customer.profile.mine') }}</a>
+      <button type="button" class="btn btn-ghost" (click)="logout()">
+        {{ t('customer.profile.logout') }}
+      </button>
+    </section>
+  </div>
+</div>

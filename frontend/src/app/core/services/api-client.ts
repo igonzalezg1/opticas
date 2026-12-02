@@ -1,7 +1,16 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpContextToken } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../../../environments/environment';
+
+/**
+ * A quién pertenece la sesión de una petición: el personal de la óptica (`panel`), el cliente del
+ * portal (`portal`) o el administrador de la plataforma (`admin`). Cada una tiene su cookie, así
+ * que pueden estar abiertas a la vez en el mismo navegador.
+ */
+export type SessionKind = 'panel' | 'portal' | 'admin';
+
+export const SESSION_KIND = new HttpContextToken<SessionKind>(() => 'panel');
 
 export type Params = Record<string, string | number | boolean | undefined | null>;
 
@@ -14,6 +23,14 @@ export type Params = Record<string, string | number | boolean | undefined | null
 @Injectable({ providedIn: 'root' })
 export class ApiClient {
   private readonly http = inject(HttpClient);
+  private kind: SessionKind = 'panel';
+
+  /** El mismo cliente, pero con la sesión de otro tipo de usuario. */
+  withSession(kind: SessionKind): ApiClient {
+    const client = Object.create(this) as ApiClient;
+    client.kind = kind;
+    return client;
+  }
 
   private request<T>(
     method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
@@ -26,7 +43,11 @@ export class ApiClient {
       if (value !== undefined && value !== null && value !== '') query[key] = String(value);
     }
     return firstValueFrom(
-      this.http.request<T>(method, `${environment.apiUrl}${path}`, { params: query, body }),
+      this.http.request<T>(method, `${environment.apiUrl}${path}`, {
+        params: query,
+        body,
+        context: new HttpContext().set(SESSION_KIND, this.kind),
+      }),
     );
   }
 

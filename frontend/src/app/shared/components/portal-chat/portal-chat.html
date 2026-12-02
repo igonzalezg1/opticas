@@ -1,0 +1,96 @@
+<app-modal
+  [open]="open()"
+  [title]="t('portal.chat.title')"
+  [subtitle]="subtitle()"
+  (closed)="closed.emit()"
+>
+  @if (loadError() && messages().length === 0) {
+    <app-error-note [message]="loadError()" />
+    <button type="button" class="btn btn-secondary btn-sm mt-3" (click)="load()">
+      {{ t('portal.chat.retryLoad') }}
+    </button>
+  } @else {
+    <div
+      #list
+      class="h-[min(52dvh,440px)] space-y-1.5 overflow-y-auto rounded-xl bg-surface p-3"
+      role="log"
+      aria-live="polite"
+      [attr.aria-label]="t('portal.chat.title')"
+    >
+      @if (loading()) {
+        <div class="skeleton h-10 w-2/3 rounded-2xl"></div>
+        <div class="skeleton ml-auto h-10 w-1/2 rounded-2xl"></div>
+      } @else if (messages().length === 0) {
+        <p class="p-3 text-[15px] text-muted">{{ t('portal.chat.empty') }}</p>
+      }
+      @for (item of messages(); track item.id; let index = $index) {
+        <div
+          class="flex flex-col"
+          [class]="item.sender === 'customer' ? 'items-end' : 'items-start'"
+        >
+          @if (showAuthor(index)) {
+            <p class="text-small mt-2 mb-0.5 px-1 font-semibold text-muted">
+              {{ item.senderName }}
+            </p>
+          }
+          <div
+            class="max-w-[85%] rounded-2xl px-3.5 py-2 text-[15px] leading-snug break-words"
+            [class]="
+              item.sender === 'customer'
+                ? 'rounded-br-md bg-brand text-white'
+                : 'rounded-bl-md border border-line bg-card'
+            "
+            [class.opacity-60]="item.state === 'sending'"
+          >
+            <span class="whitespace-pre-wrap">{{ item.body }}</span>
+          </div>
+          <p class="text-small mt-0.5 px-1 text-subtle">
+            @if (item.state === 'failed') {
+              <span class="text-danger-strong">{{ t('portal.chat.failed') }}</span>
+              <button type="button" class="link ml-2 cursor-pointer" (click)="retry(item)">
+                {{ t('portal.chat.retry') }}
+              </button>
+              <button type="button" class="link ml-2 cursor-pointer" (click)="discard(item)">
+                {{ t('portal.chat.discard') }}
+              </button>
+            } @else if (item.state === 'sending') {
+              {{ t('portal.chat.sending') }}
+            } @else {
+              {{ time(item.createdAt) }}
+              @if (item.sender === 'customer' && item.readAt) {
+                · {{ t('portal.chat.read') }}
+              }
+            }
+          </p>
+        </div>
+      }
+    </div>
+  }
+
+  <div modal-footer>
+    @if (chatClosed()) {
+      <p class="font-semibold">{{ t('portal.chat.closedTitle') }}</p>
+      <p class="text-small mt-1 text-muted">{{ t('portal.chat.closedText') }}</p>
+    } @else {
+      <app-error-note class="mb-2" [message]="sendError()" />
+      <form class="flex items-end gap-2" (ngSubmit)="send()">
+        <label class="sr-only" for="chat-body">{{ t('portal.chat.label') }}</label>
+        <textarea
+          id="chat-body"
+          name="body"
+          class="field max-h-32 min-h-11 flex-1 resize-none"
+          rows="1"
+          [maxlength]="maxLength"
+          [placeholder]="t('portal.chat.placeholder')"
+          [ngModel]="draft()"
+          (ngModelChange)="draft.set($event)"
+          (keydown.enter)="onKeydown($event)"
+        ></textarea>
+        <button type="submit" class="btn btn-primary" [disabled]="!canSend()">
+          {{ t('portal.chat.send') }}
+        </button>
+      </form>
+      <p class="text-small mt-1.5 hidden text-subtle sm:block">{{ t('portal.chat.hint') }}</p>
+    }
+  </div>
+</app-modal>

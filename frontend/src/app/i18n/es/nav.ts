@@ -12,6 +12,12 @@ export const nav = {
   browse: 'Lentes',
   myReservations: 'Mis apartados',
   forOpticas: 'Tengo una óptica',
+  customerLogin: 'Entrar',
+  customerRegister: 'Crear cuenta',
+  myAccount: 'Mi cuenta',
+  customerLogout: 'Cerrar sesión',
+  accountMenu: 'Menú de tu cuenta',
+  unread: { one: '1 mensaje nuevo', other: '{{ count }} mensajes nuevos' },
   openMenu: 'Abrir menú',
   closeMenu: 'Cerrar menú',
   footer: {
@@ -21,6 +27,7 @@ export const nav = {
     legal: 'Legal',
     terms: 'Términos y condiciones',
     privacy: 'Aviso de privacidad',
+    staffAccess: 'Acceso para ópticas',
     rights: '© {{ year }} Nítido. Hecho en México.',
   },
   panel: {

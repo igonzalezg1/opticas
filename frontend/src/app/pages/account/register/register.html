@@ -1,0 +1,144 @@
+<app-account-shell [title]="t('customer.register.title')" [lead]="t('customer.register.lead')">
+  <form (ngSubmit)="submit()" novalidate class="grid gap-4">
+    <div>
+      <label class="field-label" for="customer-name">{{ t('customer.fields.name') }}</label>
+      <input
+        id="customer-name"
+        name="name"
+        class="field"
+        autocomplete="name"
+        autocapitalize="words"
+        maxlength="80"
+        [placeholder]="t('customer.fields.namePlaceholder')"
+        [ngModel]="name()"
+        (ngModelChange)="name.set($event)"
+        [attr.aria-invalid]="touched() && !nameValid()"
+      />
+      @if (touched() && !nameValid()) {
+        <p class="field-error" aria-live="polite">{{ t('customer.fields.nameInvalid') }}</p>
+      }
+    </div>
+
+    <div>
+      <label class="field-label" for="customer-email">{{ t('customer.fields.email') }}</label>
+      <input
+        id="customer-email"
+        name="email"
+        type="email"
+        class="field"
+        autocomplete="email"
+        autocapitalize="none"
+        spellcheck="false"
+        [placeholder]="t('customer.fields.emailPlaceholder')"
+        [ngModel]="email()"
+        (ngModelChange)="email.set($event)"
+        [attr.aria-invalid]="touched() && !emailValid()"
+      />
+      @if (touched() && !emailValid()) {
+        <p class="field-error" aria-live="polite">{{ t('customer.fields.emailInvalid') }}</p>
+      }
+    </div>
+
+    <div>
+      <label class="field-label" for="customer-phone">{{ t('customer.fields.phone') }}</label>
+      <input
+        id="customer-phone"
+        name="phone"
+        type="tel"
+        inputmode="tel"
+        class="field"
+        autocomplete="tel-national"
+        maxlength="18"
+        [ngModel]="phone()"
+        (ngModelChange)="phone.set($event)"
+        [attr.aria-invalid]="touched() && !phoneDigits()"
+      />
+      @if (touched() && !phoneDigits()) {
+        <p class="field-error" aria-live="polite">{{ t('customer.fields.phoneInvalid') }}</p>
+      } @else {
+        <p class="field-hint">{{ t('customer.register.phoneHint') }}</p>
+      }
+    </div>
+
+    <div>
+      <label class="field-label" for="customer-password">
+        {{ t('customer.fields.password') }}
+        <span class="font-normal text-muted">{{ t('customer.fields.passwordHint') }}</span>
+      </label>
+      <div class="relative">
+        <input
+          id="customer-password"
+          name="password"
+          class="field pr-12"
+          autocomplete="new-password"
+          autocapitalize="none"
+          spellcheck="false"
+          [type]="showPassword() ? 'text' : 'password'"
+          [ngModel]="password()"
+          (ngModelChange)="password.set($event)"
+          [attr.aria-invalid]="touched() && !passwordValid()"
+        />
+        <button
+          type="button"
+          class="absolute top-1 right-1 flex size-10 cursor-pointer items-center justify-center rounded-lg text-subtle transition-colors hover:text-fg"
+          [attr.aria-label]="
+            t(showPassword() ? 'customer.fields.hidePassword' : 'customer.fields.showPassword')
+          "
+          (click)="showPassword.set(!showPassword())"
+        >
+          <app-icon [name]="showPassword() ? 'eye-slash' : 'eye'" class="size-5" />
+        </button>
+      </div>
+      @if (touched() && !passwordValid()) {
+        <p class="field-error" aria-live="polite">{{ t('customer.fields.passwordInvalid') }}</p>
+      }
+    </div>
+
+    <div>
+      <label class="flex min-h-11 cursor-pointer items-start gap-3 py-1">
+        <input
+          type="checkbox"
+          name="accepted"
+          class="mt-0.5 size-5 shrink-0 cursor-pointer accent-brand"
+          [ngModel]="accepted()"
+          (ngModelChange)="accepted.set($event)"
+          [attr.aria-invalid]="touched() && !accepted()"
+        />
+        <span class="text-[15px] leading-snug">
+          {{ t('customer.register.acceptBefore') }}
+          <a routerLink="/terms" target="_blank" class="link">{{
+            t('customer.register.acceptTerms')
+          }}</a>
+          {{ t('customer.register.acceptBetween') }}
+          <a routerLink="/privacy" target="_blank" class="link">{{
+            t('customer.register.acceptPrivacy')
+          }}</a>.
+        </span>
+      </label>
+      @if (touched() && !accepted()) {
+        <p class="field-error" role="alert">{{ t('customer.register.acceptInvalid') }}</p>
+      }
+    </div>
+
+    <app-error-note [message]="error()" />
+    <button type="submit" class="btn btn-primary w-full" [disabled]="loading()">
+      @if (loading()) {
+        <span class="spinner"></span>
+      }
+      {{ t(loading() ? 'customer.register.submitting' : 'customer.register.submit') }}
+    </button>
+  </form>
+
+  <div shell-footer>
+    <p>
+      {{ t('customer.register.haveAccount') }}
+      <a routerLink="/cuenta/entrar" [queryParams]="returnParams()" class="link">{{
+        t('customer.register.login')
+      }}</a>
+    </p>
+    <p class="mt-2">
+      {{ t('customer.register.forOptica') }}
+      <a routerLink="/panel/register" class="link">{{ t('customer.register.forOpticaLink') }}</a>
+    </p>
+  </div>
+</app-account-shell>

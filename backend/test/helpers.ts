@@ -1,6 +1,7 @@
 import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { ThrottlerGuard } from '@nestjs/throttler';
+import * as bcrypt from 'bcryptjs';
 import request from 'supertest';
 import type { App } from 'supertest/types';
 import { DataSource } from 'typeorm';
@@ -97,6 +98,74 @@ export async function addStaff(
     .send({ email, password: PASSWORD })
     .expect(200);
   return { token: login.body.accessToken as string, id: created.body.id };
+}
+
+export interface TestCustomer {
+  /** Cookie de sesión y encabezado del portal: se mandan en cada petición. */
+  headers: Record<string, string>;
+  userId: number;
+  email: string;
+  phone: string;
+  name: string;
+}
+
+const cookieOf = (response: request.Response): string =>
+  (response.headers['set-cookie'] as unknown as string[])[0].split(';')[0];
+
+/** Registra un cliente del portal, confirma su correo y regresa su sesión. */
+export async function registerCustomer(
+  app: INestApplication<App>,
+  name: string,
+  email: string,
+  phone = '3312345678',
+): Promise<TestCustomer> {
+  const http = request(app.getHttpServer());
+  await http
+    .post('/api/auth/register')
+    .send({
+      mode: 'customer',
+      name,
+      email,
+      password: PASSWORD,
+      phone,
+      acceptTerms: true,
+    })
+    .expect(201);
+  const verified = await http
+    .post('/api/auth/verify-email')
+    .set('X-Session', 'portal')
+    .send({ email, code: SIMULATED_CODE })
+    .expect(200);
+  return {
+    headers: { 'X-Session': 'portal', Cookie: cookieOf(verified) },
+    userId: verified.body.user.id as number,
+    email,
+    phone,
+    name,
+  };
+}
+
+/** Crea al administrador de la plataforma y regresa los encabezados de su sesión web. */
+export async function createAdminSession(
+  app: INestApplication<App>,
+  email: string,
+): Promise<Record<string, string>> {
+  const users = app.get(DataSource).getRepository(User);
+  await users.save(
+    users.create({
+      name: 'Administrador',
+      email,
+      passwordHash: await bcrypt.hash(PASSWORD, 4),
+      role: UserRole.Admin,
+      emailVerifiedAt: new Date(),
+    }),
+  );
+  const login = await request(app.getHttpServer())
+    .post('/api/auth/login')
+    .set('X-Session', 'admin')
+    .send({ email, password: PASSWORD })
+    .expect(200);
+  return { 'X-Session': 'admin', Cookie: cookieOf(login) };
 }
 
 export const repo = <T extends object>(

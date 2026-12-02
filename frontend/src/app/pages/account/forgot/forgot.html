@@ -1,0 +1,124 @@
+<app-account-shell
+  [title]="t(step() === 'email' ? 'customer.forgot.title' : 'customer.forgot.codeTitle')"
+  [lead]="step() === 'email' ? t('customer.forgot.lead') : ''"
+>
+  @if (step() === 'email') {
+    <form (ngSubmit)="sendCode()" novalidate class="grid gap-4">
+      <div>
+        <label class="field-label" for="customer-forgot-email">
+          {{ t('customer.fields.email') }}
+        </label>
+        <input
+          id="customer-forgot-email"
+          name="email"
+          type="email"
+          class="field"
+          autocomplete="username"
+          autocapitalize="none"
+          spellcheck="false"
+          [placeholder]="t('customer.fields.emailPlaceholder')"
+          [ngModel]="email()"
+          (ngModelChange)="email.set($event)"
+          [attr.aria-invalid]="touched() && !emailValid()"
+        />
+        @if (touched() && !emailValid()) {
+          <p class="field-error" aria-live="polite">{{ t('customer.fields.emailInvalid') }}</p>
+        }
+      </div>
+      <app-error-note [message]="error()" />
+      <button type="submit" class="btn btn-primary w-full" [disabled]="loading()">
+        @if (loading()) {
+          <span class="spinner"></span>
+        }
+        {{ t(loading() ? 'customer.forgot.sending' : 'customer.forgot.send') }}
+      </button>
+      <button type="button" class="btn btn-secondary w-full" (click)="haveCode()">
+        {{ t('customer.forgot.haveCode') }}
+      </button>
+    </form>
+  } @else {
+    <p class="mb-5 text-[15px] text-muted">
+      {{ t('customer.forgot.codeLeadBefore') }}
+      <strong class="font-semibold text-fg">{{ cleanEmail() }}</strong>.
+    </p>
+    <form (ngSubmit)="save()" novalidate class="grid gap-4">
+      <div>
+        <label class="field-label" for="customer-forgot-code">{{
+          t('customer.fields.code')
+        }}</label>
+        <input
+          id="customer-forgot-code"
+          name="code"
+          class="field tracking-[0.3em] tabular-nums"
+          inputmode="numeric"
+          autocomplete="one-time-code"
+          maxlength="6"
+          placeholder="000000"
+          [ngModel]="code()"
+          (ngModelChange)="code.set($event.replace(nonDigits, ''))"
+          [attr.aria-invalid]="touched() && !codeValid()"
+        />
+        @if (touched() && !codeValid()) {
+          <p class="field-error" aria-live="polite">{{ t('customer.fields.codeInvalid') }}</p>
+        }
+      </div>
+      <div>
+        <label class="field-label" for="customer-forgot-password">
+          {{ t('customer.forgot.newPassword') }}
+          <span class="font-normal text-muted">{{ t('customer.fields.passwordHint') }}</span>
+        </label>
+        <input
+          id="customer-forgot-password"
+          name="password"
+          type="password"
+          class="field"
+          autocomplete="new-password"
+          autocapitalize="none"
+          spellcheck="false"
+          [ngModel]="password()"
+          (ngModelChange)="password.set($event)"
+          [attr.aria-invalid]="touched() && !passwordValid()"
+        />
+        @if (touched() && !passwordValid()) {
+          <p class="field-error" aria-live="polite">{{ t('customer.fields.passwordInvalid') }}</p>
+        }
+      </div>
+      <div>
+        <label class="field-label" for="customer-forgot-confirm">
+          {{ t('customer.forgot.repeatPassword') }}
+        </label>
+        <input
+          id="customer-forgot-confirm"
+          name="confirm"
+          type="password"
+          class="field"
+          autocomplete="new-password"
+          autocapitalize="none"
+          spellcheck="false"
+          [ngModel]="confirm()"
+          (ngModelChange)="confirm.set($event)"
+          [attr.aria-invalid]="touched() && !confirmValid()"
+        />
+        @if (touched() && !confirmValid()) {
+          <p class="field-error" aria-live="polite">{{ t('customer.forgot.mismatch') }}</p>
+        }
+      </div>
+      <app-error-note [message]="error()" />
+      <button type="submit" class="btn btn-primary w-full" [disabled]="loading()">
+        @if (loading()) {
+          <span class="spinner"></span>
+        }
+        {{ t(loading() ? 'common.saving' : 'customer.forgot.save') }}
+      </button>
+      <button type="button" class="btn btn-ghost w-full" (click)="goTo('email')">
+        {{ t('customer.forgot.changeEmail') }}
+      </button>
+    </form>
+  }
+
+  <div shell-footer>
+    <a routerLink="/cuenta/entrar" [queryParams]="returnParams()" class="link">
+      {{ t('customer.forgot.back') }}
+    </a>
+  </div>
+</app-account-shell>

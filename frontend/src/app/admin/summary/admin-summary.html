@@ -1,0 +1,111 @@
+<div class="page-in mx-auto w-full max-w-[1200px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+  <h1 class="page-title">{{ t('admin.summary.title') }}</h1>
+  <p class="mt-1 text-muted">{{ t('admin.summary.lead') }}</p>
+
+  <app-error-note class="mt-6" [message]="error()" />
+  @if (error()) {
+    <button type="button" class="btn btn-secondary btn-sm mt-3" (click)="load()">
+      {{ t('common.retry') }}
+    </button>
+  }
+
+  @if (loading()) {
+    <div class="skeleton mt-8 h-56 rounded-2xl"></div>
+    <div class="mt-4 grid gap-4 lg:grid-cols-2">
+      <div class="skeleton h-48 rounded-2xl"></div>
+      <div class="skeleton h-48 rounded-2xl"></div>
+    </div>
+  } @else if (summary(); as data) {
+    <section
+      class="card mt-8 grid gap-8 p-6 sm:p-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]"
+      aria-labelledby="as-opticas"
+    >
+      <div>
+        <h2 id="as-opticas" class="over-label">{{ t('admin.summary.opticas') }}</h2>
+        <p class="mt-3 text-[64px] leading-none font-extrabold tracking-[-0.03em] tabular-nums">
+          {{ data.opticas.total }}
+        </p>
+        <p class="mt-2 text-muted">{{ t('admin.summary.opticasTotal') }}</p>
+        <a routerLink="/admin/opticas" class="link mt-5 inline-flex items-center gap-1 text-[15px]">
+          {{ t('admin.summary.manage') }}
+          <app-icon name="arrow-right" class="size-4" />
+        </a>
+      </div>
+      <dl class="flex flex-col justify-center gap-6">
+        @for (bar of bars(); track bar.key) {
+          <div>
+            <div class="flex items-baseline justify-between gap-3">
+              <dt class="font-semibold">{{ t('admin.summary.' + bar.key) }}</dt>
+              <dd class="text-[15px] text-muted tabular-nums">
+                {{ t('admin.summary.ofTotal', { count: bar.count, total: bar.total }) }}
+              </dd>
+            </div>
+            <div
+              class="mt-2 h-2 overflow-hidden rounded-full bg-sunken"
+              role="progressbar"
+              [attr.aria-valuenow]="bar.width"
+              aria-valuemin="0"
+              aria-valuemax="100"
+              [attr.aria-label]="t('admin.summary.' + bar.key)"
+            >
+              <div class="h-full rounded-full bg-brand" [style.width.%]="bar.width"></div>
+            </div>
+          </div>
+        }
+      </dl>
+    </section>
+
+    <div class="mt-4 grid gap-4 lg:grid-cols-2">
+      <section class="card p-6 sm:p-8" aria-labelledby="as-month">
+        <h2 id="as-month" class="over-label">{{ t('admin.summary.month') }}</h2>
+        <p class="text-small mt-1 text-subtle">{{ t('admin.summary.monthLead') }}</p>
+        <p class="mt-4 text-[40px] leading-none font-extrabold tracking-[-0.02em] tabular-nums">
+          {{ pesos(data.sales.thisMonthAmount) }}
+        </p>
+        <p class="mt-2 text-muted">
+          {{ tCount('admin.summary.salesCount', data.sales.thisMonthCount) }}
+        </p>
+        <dl class="mt-6 grid grid-cols-2 divide-x divide-line border-t border-line pt-4">
+          <div class="pr-4">
+            <dt class="text-small text-muted">{{ t('admin.summary.reservationsMonth') }}</dt>
+            <dd class="mt-1 text-[24px] leading-none font-bold tabular-nums">
+              {{ data.reservations.thisMonth }}
+            </dd>
+          </div>
+          <div class="pl-4">
+            <dt class="text-small text-muted">{{ t('admin.summary.reservationsActive') }}</dt>
+            <dd class="mt-1 text-[24px] leading-none font-bold tabular-nums">
+              {{ data.reservations.active }}
+            </dd>
+          </div>
+        </dl>
+      </section>
+
+      <section class="card p-6 sm:p-8" aria-labelledby="as-platform">
+        <h2 id="as-platform" class="over-label">{{ t('admin.summary.platform') }}</h2>
+        <dl class="mt-2 divide-y divide-line">
+          <div class="flex items-baseline justify-between gap-4 py-4">
+            <dt class="text-[15px]">{{ t('admin.summary.staffAccounts') }}</dt>
+            <dd class="text-[24px] leading-none font-bold tabular-nums">
+              {{ data.staffAccounts }}
+            </dd>
+          </div>
+          <div class="flex items-baseline justify-between gap-4 py-4">
+            <dt class="text-[15px]">
+              <a routerLink="/admin/customers" class="hover:underline">
+                {{ t('admin.summary.customers') }}
+              </a>
+            </dt>
+            <dd class="text-[24px] leading-none font-bold tabular-nums">{{ data.customers }}</dd>
+          </div>
+          <div class="flex items-baseline justify-between gap-4 py-4">
+            <dt class="text-[15px]">{{ t('admin.summary.publishedProducts') }}</dt>
+            <dd class="text-[24px] leading-none font-bold tabular-nums">
+              {{ data.publishedProducts }}
+            </dd>
+          </div>
+        </dl>
+      </section>
+    </div>
+  }
+</div>

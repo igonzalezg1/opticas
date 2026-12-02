@@ -1,8 +1,9 @@
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Image, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { tCount } from '../../core/i18n/i18n';
 import { useT } from '../../core/i18n/use-t';
 import { Branch } from '../../core/models/models';
 import { ReservationStatus, ReservationSummary, StaffReservation } from '../../core/models/portal';
@@ -13,8 +14,10 @@ import { RootStackParamList } from '../../core/services/navigation';
 import { portalApi } from '../../core/services/portal-api';
 import { useToasts } from '../../core/services/toast';
 import { usePaged } from '../../core/services/use-paged';
+import { sessionWhen } from '../../core/utils/dates';
 import { apiErrorCode, apiErrorMessage } from '../../core/utils/format';
 import { formatPhone, pesos } from '../../core/utils/mexico';
+import { INBOX_POLL_MS, previewMessage, sortByAttention } from '../../core/utils/reservation-chat';
 import { AppText } from '../../shared/components/app-text/app-text';
 import { Badge } from '../../shared/components/badge/badge';
 import { Button } from '../../shared/components/button/button';
@@ -23,6 +26,7 @@ import { ErrorNote } from '../../shared/components/error-note/error-note';
 import { Icon } from '../../shared/components/icon/icon';
 import { Screen } from '../../shared/components/screen/screen';
 import { Segmented } from '../../shared/components/segmented/segmented';
+import { useScreenActive } from '../../shared/components/reservation-chat/use-screen-active';
 import { Select } from '../../shared/components/select/select';
 import { Skeleton } from '../../shared/components/skeleton/skeleton';
 import { TextField } from '../../shared/components/text-field/text-field';
@@ -36,6 +40,7 @@ const CLOSED: ReservationStatus[] = ['expired', 'cancelled', 'rejected', 'fulfil
 const PAGE_SIZE = 20;
 const ALL_BRANCHES = 0;
 const TICK_MS = 30_000;
+const DEFAULT_TIMEZONE = 'America/Mexico_City';
 
 /** Bandeja de apartados del portal: resumen, filtro por estado, tiempo restante y confirmar rápido. */
 export function ReservationsPage() {
@@ -56,6 +61,8 @@ export function ReservationsPage() {
   const [now, setNow] = useState(Date.now());
   const [confirmingId, setConfirmingId] = useState<number | null>(null);
   const [overrides, setOverrides] = useState<Record<number, StaffReservation>>({});
+  const [pulling, setPulling] = useState(false);
+  const active = useScreenActive();
 
   const refreshSummary = useCallback(() => {
     portalApi
@@ -81,6 +88,11 @@ export function ReservationsPage() {
     return () => clearInterval(tick);
   }, []);
 
+  const timezones = useMemo(
+    () => new Map(branches.map((branch) => [branch.id, branch.timezone])),
+    [branches]
+  );
+
   useEffect(() => {
     const timer = setTimeout(() => setSearch(searchText.trim()), 300);
     return () => clearTimeout(timer);
@@ -101,12 +113,25 @@ export function ReservationsPage() {
 
   useEffect(() => setOverrides({}), [fetchPage]);
 
-  const items = useMemo(() => {
-    const merged = list.items.map((item) => overrides[item.id] ?? item);
-    if (status !== '') return merged;
-    const rank = (item: StaffReservation) => (item.status === 'pending' ? 0 : 1);
-    return [...merged].sort((a, b) => rank(a) - rank(b));
-  }, [list.items, overrides, status]);
+  const items = useMemo(
+    () => sortByAttention(list.items.map((item) => overrides[item.id] ?? item)),
+    [list.items, overrides]
+  );
+
+  const { refresh, loading, loadingMore, items: loaded } = list;
+  const quiet = !loading && !loadingMore && loaded.length <= PAGE_SIZE;
+  const refreshVisible = useRef<() => void>(() => undefined);
+  refreshVisible.current = () => {
+    refreshSummary();
+    if (quiet) refresh();
+  };
+
+  useEffect(() => {
+    if (!active) return;
+    refreshVisible.current();
+    const timer = setInterval(() => refreshVisible.current(), INBOX_POLL_MS);
+    return () => clearInterval(timer);
+  }, [active]);
 
   const counts = summary?.counts;
   const tab: Tab | null =
@@ -152,16 +177,23 @@ export function ReservationsPage() {
       {summary ? (
         <Card flush style={styles.summary}>
           <SummaryCell label={t('reservations.summary.pending')} value={summary.counts.pending} />
-          <View style={styles.summaryDivider} />
           <SummaryCell
             label={t('reservations.summary.confirmed')}
             value={summary.counts.confirmed}
+            divided
           />
-          <View style={styles.summaryDivider} />
           <SummaryCell
             label={t('reservations.summary.expiringSoon')}
             value={summary.expiringSoon}
             warn={summary.expiringSoon > 0}
+            ruled
+          />
+          <SummaryCell
+            label={t('reservations.summary.unread')}
+            value={summary.unreadMessages}
+            warn={summary.unreadMessages > 0}
+            divided
+            ruled
           />
         </Card>
       ) : null}
@@ -232,6 +264,16 @@ export function ReservationsPage() {
     <Card style={styles.empty}>
       <AppText variant="h3">{t(`reservations.empty.${emptyKey}`)}</AppText>
       <AppText style={styles.muted}>{t(`reservations.empty.${emptyKey}Text`)}</AppText>
+      {emptyKey === 'pending' && summary && summary.unreadMessages > 0 ? (
+        <AppText
+          weight="semibold"
+          style={styles.link}
+          accessibilityRole="link"
+          onPress={() => setStatus('confirmed')}
+        >
+          {tCount('reservations.empty.unreadHint', summary.unreadMessages)}
+        </AppText>
+      ) : null}
       {emptyKey === 'none' ? (
         <Button
           variant="dark"
@@ -263,6 +305,7 @@ export function ReservationsPage() {
             <ReservationCard
               item={item}
               now={now}
+              timezone={timezones.get(item.branch.id) ?? DEFAULT_TIMEZONE}
               canConfirm={canWrite && item.status === 'pending'}
               confirming={confirmingId === item.id}
               onOpen={() => navigation.navigate('Reservation', { id: item.id })}
@@ -276,9 +319,10 @@ export function ReservationsPage() {
           }
           onEndReached={list.loadMore}
           onEndReachedThreshold={0.5}
-          refreshing={list.refreshing}
+          refreshing={pulling && list.refreshing}
           onRefresh={() => {
-            list.refresh();
+            setPulling(true);
+            list.refresh().finally(() => setPulling(false));
             refreshSummary();
           }}
         />
@@ -291,13 +335,17 @@ function SummaryCell({
   label,
   value,
   warn = false,
+  divided = false,
+  ruled = false,
 }: {
   label: string;
   value: number;
   warn?: boolean;
+  divided?: boolean;
+  ruled?: boolean;
 }) {
   return (
-    <View style={styles.cell}>
+    <View style={[styles.cell, divided && styles.cellDivided, ruled && styles.cellRuled]}>
       <AppText variant="small" style={styles.muted} numberOfLines={2}>
         {label}
       </AppText>
@@ -311,20 +359,36 @@ function SummaryCell({
 interface CardProps {
   item: StaffReservation;
   now: number;
+  timezone: string;
   canConfirm: boolean;
   confirming: boolean;
   onOpen: () => void;
   onConfirm: () => void;
 }
 
-function ReservationCard({ item, now, canConfirm, confirming, onOpen, onConfirm }: CardProps) {
+function ReservationCard({
+  item,
+  now,
+  timezone,
+  canConfirm,
+  confirming,
+  onOpen,
+  onConfirm,
+}: CardProps) {
   const t = useT();
   const cover = mediaUrl(item.product.images[0]?.url);
   const left = reservationLeft(item.status, item.expiresAt, now);
+  const { unreadMessages, lastMessage, appointment } = item;
   return (
     <Card
       onPress={onOpen}
-      accessibilityLabel={`${item.code} ${item.product.name}`}
+      accessibilityLabel={[
+        item.code,
+        item.product.name,
+        unreadMessages > 0 ? tCount('reservations.unread', unreadMessages) : '',
+      ]
+        .filter(Boolean)
+        .join(', ')}
       style={styles.card}
     >
       <View style={styles.row}>
@@ -358,8 +422,29 @@ function ReservationCard({ item, now, canConfirm, confirming, onOpen, onConfirm 
               {left}
             </AppText>
           ) : null}
+          {appointment ? (
+            <AppText variant="small" weight="semibold" style={styles.pickup}>
+              {t('reservations.pickup', { when: sessionWhen(appointment.startsAt, timezone) })}
+            </AppText>
+          ) : null}
         </View>
       </View>
+      {lastMessage ? (
+        <View style={styles.last}>
+          <Icon name="chat-bubble-left-right" size={16} color={colors.muted} />
+          <AppText
+            variant="small"
+            style={[styles.muted, styles.lastText, unreadMessages > 0 && styles.lastUnread]}
+            numberOfLines={2}
+          >
+            {t(`reservations.lastFrom.${lastMessage.sender}`)}:{' '}
+            {previewMessage(lastMessage.body, 100)}
+          </AppText>
+          {unreadMessages > 0 ? (
+            <Badge label={tCount('reservations.unread', unreadMessages)} tone="dark" />
+          ) : null}
+        </View>
+      ) : null}
       <View style={styles.footer}>
         <AppText weight="bold" style={styles.price}>
           {pesos(item.price)}
@@ -387,10 +472,16 @@ const styles = themed(() =>
     scroll: { paddingHorizontal: gutter, paddingBottom: 40 },
     header: { gap: 14, marginBottom: 16 },
     leads: { alignSelf: 'flex-start' },
-    summary: { flexDirection: 'row' },
-    cell: { flex: 1, gap: 6, padding: 14 },
+    summary: { flexDirection: 'row', flexWrap: 'wrap' },
+    cell: { width: '50%', gap: 6, padding: 14 },
+    cellDivided: { borderLeftWidth: 1, borderLeftColor: colors.border },
+    cellRuled: { borderTopWidth: 1, borderTopColor: colors.border },
     cellValue: { fontSize: 28, lineHeight: 32, fontVariant: ['tabular-nums'], color: colors.text },
-    summaryDivider: { width: 1, backgroundColor: colors.border },
+    link: { color: colors.accentText },
+    pickup: { color: colors.brandText },
+    last: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+    lastText: { flex: 1 },
+    lastUnread: { color: colors.text },
     filters: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
     muted: { color: colors.muted },
     warn: { color: colors.warningText },

@@ -14,20 +14,31 @@
   </div>
 
   @if (summary(); as summary) {
-    <dl class="mt-6 grid grid-cols-3 divide-x divide-line rounded-2xl border border-line bg-card">
-      <div class="px-4 py-4 sm:px-6">
+    <dl
+      class="mt-6 grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-line bg-line sm:grid-cols-4"
+    >
+      <div class="bg-card px-4 py-4 sm:px-6">
         <dt class="over-label">{{ t('reservations.summary.pending') }}</dt>
         <dd class="mt-1 text-[32px] leading-none font-extrabold tabular-nums">
           {{ summary.counts.pending }}
         </dd>
       </div>
-      <div class="px-4 py-4 sm:px-6">
+      <div class="bg-card px-4 py-4 sm:px-6">
         <dt class="over-label">{{ t('reservations.summary.confirmed') }}</dt>
         <dd class="mt-1 text-[32px] leading-none font-extrabold tabular-nums">
           {{ summary.counts.confirmed }}
         </dd>
       </div>
-      <div class="px-4 py-4 sm:px-6">
+      <div class="bg-card px-4 py-4 sm:px-6">
+        <dt class="over-label">{{ t('reservations.summary.unread') }}</dt>
+        <dd
+          class="mt-1 text-[32px] leading-none font-extrabold tabular-nums"
+          [class.text-brand-fg]="summary.unreadMessages > 0"
+        >
+          {{ summary.unreadMessages }}
+        </dd>
+      </div>
+      <div class="bg-card px-4 py-4 sm:px-6">
         <dt class="over-label">{{ t('reservations.summary.expiringSoon') }}</dt>
         <dd
           class="mt-1 text-[32px] leading-none font-extrabold tabular-nums"
@@ -109,6 +120,13 @@
       @if (status() === 'pending' && !search()) {
         <h2 class="h-app-3">{{ t('reservations.empty.pending') }}</h2>
         <p class="mt-2 max-w-[520px] text-muted">{{ t('reservations.empty.pendingText') }}</p>
+        @if (summary(); as current) {
+          @if (current.unreadMessages > 0) {
+            <button type="button" class="link mt-4 text-[15px]" (click)="showConfirmed()">
+              {{ tCount('reservations.empty.unreadHint', current.unreadMessages) }}
+            </button>
+          }
+        }
       } @else if (search() || status() !== '') {
         <h2 class="h-app-3">{{ t('reservations.empty.other') }}</h2>
         <p class="mt-2 text-muted">{{ t('reservations.empty.otherText') }}</p>
@@ -145,6 +163,12 @@
             <span class="min-w-0 flex-1">
               <span class="flex flex-wrap items-center gap-2">
                 <span class="badge badge-neutral tabular-nums">{{ item.code }}</span>
+                @if (item.unreadMessages > 0) {
+                  <span class="badge badge-dark">
+                    <app-icon name="chat-bubble-oval-left" class="size-3.5" />
+                    {{ tCount('reservations.unread', item.unreadMessages) }}
+                  </span>
+                }
                 <span
                   class="badge"
                   [class.badge-warning]="item.status === 'pending'"
@@ -160,6 +184,23 @@
                 {{ item.customerName }} · {{ formatPhone(item.customerPhone) }} ·
                 {{ item.branch.name }}
               </span>
+              @if (item.lastMessage; as last) {
+                <span
+                  class="mt-1 flex min-w-0 items-baseline gap-1.5 text-[14px]"
+                  [class]="item.unreadMessages > 0 ? 'font-semibold text-fg' : 'text-muted'"
+                >
+                  <span class="text-small shrink-0 text-subtle">
+                    {{ t('reservations.lastFrom.' + last.sender) }}:
+                  </span>
+                  <span class="truncate">{{ lastMessage(item) }}</span>
+                </span>
+              }
+              @if (pickup(item)) {
+                <span class="text-small mt-0.5 flex items-center gap-1 text-brand-fg">
+                  <app-icon name="calendar-days" class="size-4" />
+                  {{ pickup(item) }}
+                </span>
+              }
               @if (left(item)) {
                 <span
                   class="text-small mt-0.5 block"

@@ -1,4 +1,6 @@
-export type UserRole = 'admin' | 'owner' | 'optometrist' | 'seller' | 'cashier' | 'lab';
+/** `admin` administra la plataforma, `customer` es el cliente del portal y el resto es personal de una óptica. */
+export type UserRole =
+  'admin' | 'owner' | 'optometrist' | 'seller' | 'cashier' | 'lab' | 'customer';
 
 /** Roles que se pueden dar al personal de una óptica. */
 export const OPTICA_ROLES: UserRole[] = ['owner', 'optometrist', 'seller', 'cashier', 'lab'];

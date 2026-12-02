@@ -1,4 +1,5 @@
 import { Routes } from '@angular/router';
+import { adminRoutes } from './admin/admin.routes';
 import { authGuard, guestGuard } from './core/guards/auth-guard';
 import { portalRoutes } from './pages/portal.routes';
 import { catalogRoutes } from './panel/catalog.routes';
@@ -9,7 +10,7 @@ import { settingsRoutes } from './panel/settings.routes';
 /**
  * `/` es el portal público: la gente busca ópticas, ve sus lentes y aparta. `/panel` es el
  * sistema de la óptica, con las mismas pantallas que la app; sin sesión solo existen el acceso,
- * el registro y la recuperación. Cada `title` es una clave de `titles` en `src/app/i18n`.
+ * el registro y la recuperación. `/admin` es la consola de la plataforma. Cada `title` es una clave de `titles` en `src/app/i18n`.
  */
 export const routes: Routes = [
   {
@@ -43,6 +44,7 @@ export const routes: Routes = [
     loadComponent: () => import('./layouts/panel/panel-layout').then((m) => m.PanelLayout),
     children: [...clinicRoutes, ...catalogRoutes, ...moneyRoutes, ...settingsRoutes],
   },
+  { path: 'admin', children: adminRoutes },
   {
     path: '',
     loadComponent: () => import('./layouts/public/public-layout').then((m) => m.PublicLayout),

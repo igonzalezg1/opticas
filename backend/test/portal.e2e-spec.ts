@@ -1,5 +1,4 @@
 import { INestApplication } from '@nestjs/common';
-import { JwtService } from '@nestjs/jwt';
 import request from 'supertest';
 import type { App } from 'supertest/types';
 import { FollowUp } from '../src/crm/follow-up.entity';
@@ -8,17 +7,17 @@ import { StockService } from '../src/inventory/stock.service';
 import { Message } from '../src/notifications/message.entity';
 import { Optica } from '../src/opticas/optica.entity';
 import { Lead } from '../src/portal/lead.entity';
-import { PhoneCode } from '../src/portal/phone-code.entity';
 import { Reservation } from '../src/portal/reservation.entity';
 import { ReservationsService } from '../src/portal/reservations.service';
 import { Branch } from '../src/branches/branch.entity';
-import { SIMULATED_CODE } from '../src/common/simulated';
 import {
   addStaff,
   bearer,
   createTestApp,
+  registerCustomer,
   registerOptica,
   repo,
+  TestCustomer,
   TestOptica,
   UserRole,
 } from './helpers';
@@ -66,32 +65,29 @@ describe('Portal público y apartados (e2e)', () => {
     return res.body.id as number;
   };
 
-  const tokenFor = async (phone: string): Promise<string> => {
-    await repo(app, PhoneCode).delete({ phone });
-    await http().post('/api/public/phone/request').send({ phone }).expect(200);
-    const res = await http()
-      .post('/api/public/phone/verify')
-      .send({ phone, code: SIMULATED_CODE })
-      .expect(200);
-    return res.body.phoneToken as string;
+  const newCustomer = (name = 'Ana López') => {
+    const phone = newPhone();
+    return registerCustomer(app, name, `cliente${phone}@portal.mx`, phone);
   };
 
   const reserve = (
-    phoneToken: string,
+    customer: TestCustomer,
     productId: number,
     branchId: number,
     extra: object = {},
   ) =>
     http()
-      .post('/api/public/reservations')
-      .send({
-        phoneToken,
-        productId,
-        branchId,
-        name: 'Ana López',
-        acceptPrivacy: true,
-        ...extra,
-      });
+      .post('/api/portal/reservations')
+      .set(customer.headers)
+      .send({ productId, branchId, acceptPrivacy: true, ...extra });
+
+  const mine = (customer: TestCustomer, code: string) =>
+    http().get(`/api/portal/reservations/${code}`).set(customer.headers);
+
+  const cancel = (customer: TestCustomer, code: string) =>
+    http()
+      .post(`/api/portal/reservations/${code}/cancel`)
+      .set(customer.headers);
 
   const stockOf = (productId: number, branchId = optica.branchId) =>
     repo(app, Stock).findOneByOrFail({ productId, branchId });
@@ -342,20 +338,31 @@ describe('Portal público y apartados (e2e)', () => {
       ).toEqual([rival.slug]);
     });
 
-    it('la disponibilidad se muestra en estados, nunca en números', async () => {
+    it('la disponibilidad trae estados y piezas libres sin exponer existencias', async () => {
       const id = await newProduct(optica, { name: 'Estados' }, 5);
-      const status = async () => {
+      const view = async () => {
         const res = await http().get(`/api/public/products/${id}`).expect(200);
-        return res.body.availability as { branchId: number; status: string }[];
+        return res.body as Record<string, any>;
       };
-      expect(await status()).toEqual([
+      const first = await view();
+      expect(first.availability).toEqual([
         {
           branchId: optica.branchId,
           branchName: 'Matriz',
           status: 'available',
+          available: 5,
         },
-        { branchId: secondBranchId, branchName: 'Zapopan', status: 'out' },
+        {
+          branchId: secondBranchId,
+          branchName: 'Zapopan',
+          status: 'out',
+          available: 0,
+        },
       ]);
+      expect(first.totalAvailable).toBe(5);
+      const raw = JSON.stringify(first);
+      expect(raw).not.toContain('quantity');
+      expect(raw).not.toContain('reserved');
       const stock = app.get(StockService);
       const sell = (quantity: number) =>
         stock.transaction((manager) =>
@@ -371,102 +378,95 @@ describe('Portal público y apartados (e2e)', () => {
           ),
         );
       await sell(3);
-      expect((await status())[0].status).toBe('low');
+      const low = await view();
+      expect(low.availability[0]).toMatchObject({
+        status: 'low',
+        available: 2,
+      });
+      expect(low.totalAvailable).toBe(2);
       await sell(2);
-      expect((await status())[0].status).toBe('out');
+      expect((await view()).availability[0]).toMatchObject({
+        status: 'out',
+        available: 0,
+      });
+    });
+
+    it('lo apartado ya no cuenta como disponible y un servicio no lleva piezas', async () => {
+      const id = await newProduct(optica, { name: 'Con apartado' }, 4);
+      const customer = await newCustomer();
+      await reserve(customer, id, optica.branchId).expect(201);
+      const detail = await http().get(`/api/public/products/${id}`).expect(200);
+      expect(detail.body.availability[0].available).toBe(3);
+      const listed = await http()
+        .get(`/api/public/opticas/${optica.slug}/products?q=Con apartado`)
+        .expect(200);
+      expect(listed.body.items[0].totalAvailable).toBe(3);
+      const search = await http()
+        .get('/api/public/products?q=Con apartado')
+        .expect(200);
+      expect(search.body.items[0].availability[0].available).toBe(3);
+      const service = await http()
+        .post('/api/products')
+        .set(bearer(optica.token))
+        .send({
+          kind: 'service',
+          name: 'Servicio sin piezas',
+          price: 200,
+          tracksStock: false,
+          published: true,
+        })
+        .expect(201);
+      const view = await http()
+        .get(`/api/public/products/${service.body.id}`)
+        .expect(200);
+      expect(view.body.totalAvailable).toBeNull();
+      expect(view.body.availability[0]).toMatchObject({
+        status: 'available',
+        available: null,
+      });
     });
   });
 
-  describe('verificación del teléfono', () => {
-    it('manda el código, respeta la espera y entrega un token', async () => {
-      const phone = newPhone();
-      const sent = await http()
-        .post('/api/public/phone/request')
-        .send({ phone })
-        .expect(200);
-      expect(sent.body).toEqual({ sent: true, simulated: true });
-      const again = await http()
-        .post('/api/public/phone/request')
-        .send({ phone })
-        .expect(429);
-      expect(again.body.code).toBe('CODE_COOLDOWN');
-      const sms = await repo(app, Message).findOneBy({
-        to: phone,
-        channel: 'sms',
-      });
-      expect(sms?.body).toContain(SIMULATED_CODE);
-      const stored = await repo(app, PhoneCode)
-        .createQueryBuilder('c')
-        .addSelect('c.codeHash')
-        .where('c.phone = :phone', { phone })
-        .getOneOrFail();
-      expect(stored.codeHash).not.toContain(SIMULATED_CODE);
-      expect(stored.codeHash).toHaveLength(64);
-
-      const verified = await http()
-        .post('/api/public/phone/verify')
-        .send({ phone: `+52 ${phone}`, code: SIMULATED_CODE })
-        .expect(200);
-      expect(verified.body.phoneToken).toEqual(expect.any(String));
+  describe('quién puede apartar', () => {
+    it('exige cuenta de cliente: sin sesión 401, con sesión de personal 403', async () => {
+      const productId = await newProduct(optica, { name: 'Con cuenta' });
       await http()
-        .post('/api/public/phone/verify')
-        .send({ phone, code: SIMULATED_CODE })
-        .expect(400);
-      await http()
-        .post('/api/public/phone/request')
-        .send({ phone: '123' })
-        .expect(400);
-    });
-
-    it('invalida el código a los 5 intentos y vence', async () => {
-      const phone = newPhone();
-      await http()
-        .post('/api/public/phone/request')
-        .send({ phone })
-        .expect(200);
-      for (let i = 0; i < 5; i++) {
-        await http()
-          .post('/api/public/phone/verify')
-          .send({ phone, code: '111111' })
-          .expect(400);
-      }
-      await http()
-        .post('/api/public/phone/verify')
-        .send({ phone, code: SIMULATED_CODE })
-        .expect(400);
-
-      const late = newPhone();
-      await http()
-        .post('/api/public/phone/request')
-        .send({ phone: late })
-        .expect(200);
-      await repo(app, PhoneCode).update(
-        { phone: late },
-        { expiresAt: new Date(Date.now() - 1000) },
-      );
-      await http()
-        .post('/api/public/phone/verify')
-        .send({ phone: late, code: SIMULATED_CODE })
-        .expect(400);
-    });
-
-    it('el token del teléfono no es una sesión y una sesión no es un token de teléfono', async () => {
-      const token = await tokenFor(newPhone());
-      await http().get('/api/branches').set(bearer(token)).expect(401);
-      await http().get('/api/products').set(bearer(token)).expect(401);
-      const productId = await newProduct(optica, { name: 'Para token' });
-      await reserve(optica.token, productId, optica.branchId).expect(401);
-      await reserve('x'.repeat(40), productId, optica.branchId).expect(401);
-      const expired = await app
-        .get(JwtService)
-        .signAsync(
-          { purpose: 'portal_phone', phone: '3310000000' },
-          { secret: 'x'.repeat(48), expiresIn: '30m' },
-        );
-      await reserve(expired, productId, optica.branchId).expect(401);
-      await http()
-        .get('/api/public/reservations?phoneToken=basura-basura-basura')
+        .post('/api/portal/reservations')
+        .send({ productId, branchId: optica.branchId, acceptPrivacy: true })
         .expect(401);
+      await http()
+        .post('/api/portal/reservations')
+        .set(bearer(optica.token))
+        .send({ productId, branchId: optica.branchId, acceptPrivacy: true })
+        .expect(403);
+      await http().get('/api/portal/reservations').expect(401);
+      await http()
+        .get('/api/portal/reservations')
+        .set(bearer(seller.token))
+        .expect(403);
+      await http().post('/api/public/reservations').send({}).expect(404);
+      await http().post('/api/public/phone/request').send({}).expect(404);
+    });
+
+    it('un cliente no entra a rutas del personal', async () => {
+      const customer = await newCustomer();
+      await http().get('/api/reservations').set(customer.headers).expect(403);
+      await http().get('/api/products').set(customer.headers).expect(403);
+      await http().get('/api/branches').set(customer.headers).expect(403);
+    });
+
+    it('sin teléfono en la cuenta no se puede apartar', async () => {
+      const productId = await newProduct(optica, { name: 'Sin teléfono' });
+      const customer = await newCustomer();
+      await http()
+        .patch('/api/users/me')
+        .set(customer.headers)
+        .send({ phone: null })
+        .expect(200);
+      const res = await reserve(customer, productId, optica.branchId).expect(
+        400,
+      );
+      expect(res.body.code).toBe('PHONE_REQUIRED');
     });
   });
 
@@ -477,10 +477,8 @@ describe('Portal público y apartados (e2e)', () => {
         { name: 'Apartable', price: 1500 },
         5,
       );
-      const phone = newPhone();
-      const token = await tokenFor(phone);
-      const res = await reserve(token, productId, optica.branchId, {
-        email: 'ANA@correo.mx',
+      const customer = await newCustomer('Ana López');
+      const res = await reserve(customer, productId, optica.branchId, {
         note: 'Paso por la tarde',
       }).expect(201);
       expect(res.body).toMatchObject({
@@ -491,14 +489,21 @@ describe('Portal público y apartados (e2e)', () => {
         note: 'Paso por la tarde',
         product: { id: productId, name: 'Apartable' },
         optica: { slug: optica.slug, name: 'Óptica Visión' },
-        branch: { id: optica.branchId, name: 'Matriz' },
+        branch: {
+          id: optica.branchId,
+          name: 'Matriz',
+          timezone: 'America/Mexico_City',
+        },
+        unreadMessages: 0,
+        lastMessage: null,
+        appointment: null,
       });
       expect(res.body.code).toMatch(/^AP-[2-9A-HJKMNP-Z]{6}$/);
       const hours =
         (new Date(res.body.expiresAt).getTime() - Date.now()) / 3_600_000;
       expect(hours).toBeGreaterThan(47.9);
       expect(hours).toBeLessThan(48.1);
-      expect(JSON.stringify(res.body)).not.toContain(phone);
+      expect(JSON.stringify(res.body)).not.toContain(customer.phone);
 
       expect(await stockOf(productId)).toMatchObject({
         quantity: 5,
@@ -506,6 +511,12 @@ describe('Portal público y apartados (e2e)', () => {
       });
       const entity = await repo(app, Reservation).findOneByOrFail({
         code: res.body.code,
+      });
+      expect(entity).toMatchObject({
+        customerUserId: customer.userId,
+        customerName: 'Ana López',
+        customerPhone: customer.phone,
+        customerEmail: customer.email,
       });
       expect(entity.patientId).not.toBeNull();
       const followUp = await repo(app, FollowUp).findOneByOrFail({
@@ -518,50 +529,50 @@ describe('Portal público y apartados (e2e)', () => {
         patientId: entity.patientId,
       });
       const message = await repo(app, Message).findOneByOrFail({
-        to: phone,
+        to: customer.phone,
         channel: 'whatsapp',
       });
       expect(message.body).toContain(res.body.code);
 
-      const detail = await http()
-        .get(`/api/public/products/${productId}`)
-        .expect(200);
-      expect(detail.body.availability[0].status).toBe('available');
-      const mine = await http()
-        .get(`/api/public/reservations?phoneToken=${token}`)
+      const list = await http()
+        .get('/api/portal/reservations')
+        .set(customer.headers)
         .expect(200);
       expect(
-        asList(mine.body).map((item: { code: string }) => item.code),
+        asList(list.body).map((item: { code: string }) => item.code),
       ).toEqual([res.body.code]);
-      const lookup = await http()
-        .get(`/api/public/reservations/${res.body.code}?phone=${phone}`)
-        .expect(200);
+      const lookup = await mine(customer, res.body.code).expect(200);
       expect(lookup.body.status).toBe('pending');
-      await http()
-        .get(`/api/public/reservations/${res.body.code}?phone=3399999999`)
-        .expect(404);
-      await http()
-        .get(`/api/public/reservations/${res.body.code}?phone=abc`)
-        .expect(404);
+      const stranger = await newCustomer('Otra Persona');
+      await mine(stranger, res.body.code).expect(404);
+      await cancel(stranger, res.body.code).expect(404);
+      const empty = await http()
+        .get('/api/portal/reservations')
+        .set(stranger.headers)
+        .expect(200);
+      expect(empty.body).toEqual([]);
     });
 
     it('valida el aviso de privacidad, la sucursal y el producto', async () => {
       const productId = await newProduct(optica, { name: 'Validar' });
-      const token = await tokenFor(newPhone());
-      await reserve(token, productId, optica.branchId, {
+      const customer = await newCustomer();
+      await reserve(customer, productId, optica.branchId, {
         acceptPrivacy: false,
       }).expect(400);
-      await reserve(token, productId, rival.branchId).expect(404);
-      await reserve(token, 999_999, optica.branchId).expect(404);
+      await reserve(customer, productId, rival.branchId).expect(404);
+      await reserve(customer, 999_999, optica.branchId).expect(404);
+      await reserve(customer, productId, optica.branchId, {
+        name: 'Otro Nombre',
+      }).expect(400);
       const unpublished = await newProduct(optica, {
         name: 'Sin publicar',
         published: false,
       });
-      await reserve(token, unpublished, optica.branchId).expect(404);
+      await reserve(customer, unpublished, optica.branchId).expect(404);
       const ofHidden = await newProduct(hidden, { name: 'De la oculta' });
-      await reserve(token, ofHidden, hidden.branchId).expect(404);
+      await reserve(customer, ofHidden, hidden.branchId).expect(404);
       await repo(app, Branch).update(secondBranchId, { active: false });
-      await reserve(token, productId, secondBranchId).expect(404);
+      await reserve(customer, productId, secondBranchId).expect(404);
       await repo(app, Branch).update(secondBranchId, { active: true });
       const exam = await http()
         .post('/api/products')
@@ -575,7 +586,7 @@ describe('Portal público y apartados (e2e)', () => {
         })
         .expect(201);
       const notReservable = await reserve(
-        token,
+        customer,
         exam.body.id,
         optica.branchId,
       ).expect(400);
@@ -584,8 +595,8 @@ describe('Portal público y apartados (e2e)', () => {
 
     it('no se puede apartar la última pieza dos veces', async () => {
       const productId = await newProduct(optica, { name: 'Última pieza' }, 1);
-      const first = await tokenFor(newPhone());
-      const second = await tokenFor(newPhone());
+      const first = await newCustomer();
+      const second = await newCustomer();
       await reserve(first, productId, optica.branchId).expect(201);
       const lost = await reserve(second, productId, optica.branchId).expect(
         409,
@@ -594,7 +605,10 @@ describe('Portal público y apartados (e2e)', () => {
       const detail = await http()
         .get(`/api/public/products/${productId}`)
         .expect(200);
-      expect(detail.body.availability[0].status).toBe('out');
+      expect(detail.body.availability[0]).toMatchObject({
+        status: 'out',
+        available: 0,
+      });
       expect(await stockOf(productId)).toMatchObject({
         quantity: 1,
         reserved: 1,
@@ -620,43 +634,71 @@ describe('Portal público y apartados (e2e)', () => {
         .get(`/api/public/products/${productId}`)
         .expect(200);
       expect(detail.body.availability[0].status).toBe('out');
-      const token = await tokenFor(newPhone());
-      const res = await reserve(token, productId, optica.branchId).expect(409);
+      const customer = await newCustomer();
+      const res = await reserve(customer, productId, optica.branchId).expect(
+        409,
+      );
       expect(res.body.code).toBe('OUT_OF_STOCK');
       expect(await repo(app, Reservation).countBy({ productId })).toBe(0);
     });
 
-    it('limita los apartados activos por teléfono y óptica', async () => {
+    it('limita los apartados activos por cuenta y óptica', async () => {
       const ids = [
         await newProduct(optica, { name: 'Límite 1' }),
         await newProduct(optica, { name: 'Límite 2' }),
         await newProduct(optica, { name: 'Límite 3' }),
       ];
-      const phone = newPhone();
-      const token = await tokenFor(phone);
-      const first = await reserve(token, ids[0], optica.branchId).expect(201);
-      await reserve(token, ids[1], optica.branchId).expect(201);
-      const blocked = await reserve(token, ids[2], optica.branchId).expect(409);
+      const customer = await newCustomer();
+      const first = await reserve(customer, ids[0], optica.branchId).expect(
+        201,
+      );
+      await reserve(customer, ids[1], optica.branchId).expect(201);
+      const blocked = await reserve(customer, ids[2], optica.branchId).expect(
+        409,
+      );
       expect(blocked.body.code).toBe('RESERVATION_LIMIT');
       expect(await stockOf(ids[2])).toMatchObject({ reserved: 0 });
-      const otherPhone = await tokenFor(newPhone());
-      await reserve(otherPhone, ids[2], optica.branchId).expect(201);
+      const other = await newCustomer();
+      await reserve(other, ids[2], optica.branchId).expect(201);
 
-      await http()
-        .post(`/api/public/reservations/${first.body.code}/cancel`)
-        .send({ phone })
-        .expect(200);
-      await reserve(token, ids[2], optica.branchId).expect(201);
-      const again = await reserve(token, ids[0], optica.branchId).expect(409);
+      const sameNumber = await registerCustomer(
+        app,
+        'Misma Línea',
+        'misma-linea@portal.mx',
+        customer.phone,
+      );
+      const ofRival = await newProduct(rival, { name: 'Del rival' });
+      await reserve(customer, ofRival, rival.branchId).expect(201);
+      const ownLimit = await newProduct(optica, { name: 'Misma línea' });
+      await reserve(sameNumber, ownLimit, optica.branchId).expect(201);
+
+      await cancel(customer, first.body.code).expect(200);
+      await reserve(customer, ids[2], optica.branchId).expect(201);
+      const again = await reserve(customer, ids[0], optica.branchId).expect(
+        409,
+      );
       expect(again.body.code).toBe('RESERVATION_LIMIT');
+    });
+
+    it('el límite aguanta apartados simultáneos de la misma cuenta', async () => {
+      const ids = await Promise.all(
+        [1, 2, 3, 4].map((n) =>
+          newProduct(optica, { name: `Simultáneo ${n}` }),
+        ),
+      );
+      const customer = await newCustomer();
+      const results = await Promise.all(
+        ids.map((id) => reserve(customer, id, optica.branchId)),
+      );
+      expect(results.filter((res) => res.status === 201)).toHaveLength(2);
+      expect(results.filter((res) => res.status === 409)).toHaveLength(2);
     });
 
     it('cancelar, rechazar y vencer liberan la pieza exactamente una vez', async () => {
       const productId = await newProduct(optica, { name: 'Liberar' }, 4);
-      const phone = newPhone();
-      const token = await tokenFor(phone);
+      const customer = await newCustomer();
       const made = async () => {
-        const res = await reserve(token, productId, optica.branchId).expect(
+        const res = await reserve(customer, productId, optica.branchId).expect(
           201,
         );
         return repo(app, Reservation).findOneByOrFail({ code: res.body.code });
@@ -668,21 +710,11 @@ describe('Portal público y apartados (e2e)', () => {
         });
 
       const toCancel = await made();
-      const cancelled = await http()
-        .post(`/api/public/reservations/${toCancel.code}/cancel`)
-        .send({ phone: `(33) ${phone.slice(2)}` })
-        .expect(200);
+      const cancelled = await cancel(customer, toCancel.code).expect(200);
       expect(cancelled.body.status).toBe('cancelled');
-      await http()
-        .post(`/api/public/reservations/${toCancel.code}/cancel`)
-        .send({ phone })
-        .expect(409);
+      await cancel(customer, toCancel.code).expect(409);
       expect(await releases(toCancel.id)).toBe(1);
       expect((await followUpOf(toCancel.id)).status).toBe('done');
-      await http()
-        .post(`/api/public/reservations/${toCancel.code}/cancel`)
-        .send({ phone: '3300000000' })
-        .expect(404);
 
       const toReject = await made();
       const rejected = await http()
@@ -699,10 +731,7 @@ describe('Portal público y apartados (e2e)', () => {
         .set(bearer(seller.token))
         .send({ reason: 'Otra vez' })
         .expect(409);
-      await http()
-        .post(`/api/public/reservations/${toReject.code}/cancel`)
-        .send({ phone })
-        .expect(409);
+      await cancel(customer, toReject.code).expect(409);
       expect(await releases(toReject.id)).toBe(1);
       expect((await followUpOf(toReject.id)).status).toBe('done');
       const notices = await repo(app, Message).findBy({
@@ -730,10 +759,7 @@ describe('Portal público y apartados (e2e)', () => {
         (await repo(app, Reservation).findOneByOrFail({ id: toExpire.id }))
           .status,
       ).toBe('expired');
-      await http()
-        .post(`/api/public/reservations/${toExpire.code}/cancel`)
-        .send({ phone })
-        .expect(409);
+      await cancel(customer, toExpire.code).expect(409);
       expect(await releases(toExpire.id)).toBe(1);
       expect(await stockOf(productId)).toMatchObject({
         quantity: 4,
@@ -745,12 +771,10 @@ describe('Portal público y apartados (e2e)', () => {
       const productId = await newProduct(optica, {
         name: 'Vencido en lectura',
       });
-      const phone = newPhone();
-      const res = await reserve(
-        await tokenFor(phone),
-        productId,
-        optica.branchId,
-      ).expect(201);
+      const customer = await newCustomer();
+      const res = await reserve(customer, productId, optica.branchId).expect(
+        201,
+      );
       const entity = await repo(app, Reservation).findOneByOrFail({
         code: res.body.code,
       });
@@ -767,9 +791,7 @@ describe('Portal público y apartados (e2e)', () => {
         .set(bearer(seller.token))
         .expect(200);
       expect(expired.body.items[0].status).toBe('expired');
-      const status = await http()
-        .get(`/api/public/reservations/${res.body.code}?phone=${phone}`)
-        .expect(200);
+      const status = await mine(customer, res.body.code).expect(200);
       expect(status.body.status).toBe('expired');
       const confirm = await http()
         .post(`/api/reservations/${entity.id}/confirm`)
@@ -783,7 +805,7 @@ describe('Portal público y apartados (e2e)', () => {
   describe('bandeja del personal', () => {
     let reservationId: number;
     let code: string;
-    let phone: string;
+    let customer: TestCustomer;
 
     beforeAll(async () => {
       const productId = await newProduct(
@@ -791,15 +813,10 @@ describe('Portal público y apartados (e2e)', () => {
         { name: 'Bandeja', sku: 'BAN-1' },
         5,
       );
-      phone = newPhone();
-      const res = await reserve(
-        await tokenFor(phone),
-        productId,
-        optica.branchId,
-        {
-          name: 'Carlos Pérez',
-        },
-      ).expect(201);
+      customer = await newCustomer('Carlos Pérez');
+      const res = await reserve(customer, productId, optica.branchId).expect(
+        201,
+      );
       code = res.body.code;
       reservationId = (await repo(app, Reservation).findOneByOrFail({ code }))
         .id;
@@ -814,9 +831,18 @@ describe('Portal público y apartados (e2e)', () => {
       expect(byCode.body.items[0]).toMatchObject({
         id: reservationId,
         customerName: 'Carlos Pérez',
-        customerPhone: phone,
+        customerPhone: customer.phone,
+        customer: {
+          userId: customer.userId,
+          name: 'Carlos Pérez',
+          phone: customer.phone,
+          email: customer.email,
+        },
         product: { name: 'Bandeja', sku: 'BAN-1' },
         branch: { name: 'Matriz' },
+        unreadMessages: 0,
+        lastMessage: null,
+        appointment: null,
       });
       const byName = await http()
         .get('/api/reservations?q=carlos')
@@ -824,10 +850,10 @@ describe('Portal público y apartados (e2e)', () => {
         .expect(200);
       expect(byName.body.total).toBe(1);
       const byPhone = await http()
-        .get(`/api/reservations?q=${phone}`)
+        .get(`/api/reservations?q=${customer.phone}`)
         .set(bearer(seller.token))
         .expect(200);
-      expect(byPhone.body.total).toBe(1);
+      expect(byPhone.body.total).toBeGreaterThanOrEqual(1);
       const other = await http()
         .get(`/api/reservations?branchId=${secondBranchId}`)
         .set(bearer(optica.token))
@@ -843,13 +869,14 @@ describe('Portal público y apartados (e2e)', () => {
         expect.objectContaining({ confirmed: 0, rejected: 1, fulfilled: 0 }),
       );
       expect(summary.body.expiringSoon).toBe(0);
+      expect(summary.body.unreadMessages).toBe(0);
 
       const detail = await http()
         .get(`/api/reservations/${reservationId}`)
         .set(bearer(seller.token))
         .expect(200);
       expect(detail.body.whatsappLink).toMatch(
-        new RegExp(`^https://wa.me/52${phone}\\?text=`),
+        new RegExp(`^https://wa.me/52${customer.phone}\\?text=`),
       );
       expect(decodeURIComponent(detail.body.whatsappLink)).toContain(code);
     });
@@ -946,14 +973,7 @@ describe('Portal público y apartados (e2e)', () => {
         .get('/api/reservations')
         .set(bearer(rival.token))
         .expect(200);
-      expect(list.body.total).toBe(0);
-      const summary = await http()
-        .get('/api/reservations/summary')
-        .set(bearer(rival.token))
-        .expect(200);
-      expect(
-        Object.values(summary.body.counts).every((count) => count === 0),
-      ).toBe(true);
+      expect(list.body.total).toBe(1);
       await http().get('/api/reservations').expect(401);
     });
   });

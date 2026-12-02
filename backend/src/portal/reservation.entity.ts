@@ -10,6 +10,7 @@ import {
 import { MoneyColumn } from '../common/columns';
 import { Branch } from '../branches/branch.entity';
 import { Product } from '../inventory/product.entity';
+import { User } from '../users/user.entity';
 
 export const RESERVATION_STATUSES = [
   'pending',
@@ -32,7 +33,7 @@ export const ACTIVE_RESERVATION_STATUSES: ReservationStatus[] = [
 ];
 
 /**
- * Apartado hecho desde el portal público: un pedido sin pago. Reserva la pieza en la sucursal
+ * Apartado que un cliente con cuenta hace desde el portal: un pedido sin pago. Reserva la pieza en la sucursal
  * hasta `expiresAt`; al llegar la persona se convierte en venta (`saleId`).
  */
 @Entity('reservations')
@@ -69,10 +70,20 @@ export class Reservation {
   @MoneyColumn()
   price: number;
 
+  /** La cuenta de cliente que apartó; `null` si la cuenta se borró. */
+  @Index()
+  @Column({ type: 'int', nullable: true })
+  customerUserId: number | null;
+
+  @ManyToOne(() => User, { nullable: true, onDelete: 'SET NULL' })
+  @JoinColumn({ name: 'customerUserId' })
+  customerUser?: User | null;
+
+  /** Nombre, teléfono y correo son copia de la cuenta al momento de apartar. */
   @Column()
   customerName: string;
 
-  /** 10 dígitos, verificado con código antes de apartar. */
+  /** 10 dígitos. */
   @Index()
   @Column({ type: 'varchar', length: 10 })
   customerPhone: string;

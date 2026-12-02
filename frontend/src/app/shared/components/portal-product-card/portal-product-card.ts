@@ -6,10 +6,11 @@ import { mediaUrl } from '../../../core/services/api-client';
 import { pesos } from '../../../core/utils/mexico';
 import { productAvailability, productTitle } from '../../../core/utils/portal';
 import { Icon } from '../icon/icon';
+import { PortalStock } from '../portal-stock/portal-stock';
 
 @Component({
   selector: 'app-portal-product-card',
-  imports: [RouterLink, Icon],
+  imports: [RouterLink, Icon, PortalStock],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' },
   template: `
@@ -40,14 +41,11 @@ import { Icon } from '../icon/icon';
           {{ pesos(product().price) }}
         </p>
         <p class="text-small mt-2 truncate text-muted">{{ place() }}</p>
-        <span
-          class="badge mt-3"
-          [class.badge-success]="availability() === 'available'"
-          [class.badge-warning]="availability() === 'low'"
-          [class.badge-neutral]="availability() === 'out'"
-        >
-          {{ t('portal.availability.' + availability()) }}
-        </span>
+        <app-portal-stock
+          class="mt-3"
+          [status]="availability()"
+          [available]="product().totalAvailable"
+        />
       </div>
     </a>
   `,

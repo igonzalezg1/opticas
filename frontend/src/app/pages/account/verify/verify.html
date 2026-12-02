@@ -1,0 +1,59 @@
+<app-account-shell [title]="t('customer.verify.title')">
+  <p class="mb-6 text-[15px] text-muted">
+    {{ t('customer.verify.leadBefore') }}
+    <strong class="font-semibold text-fg">{{ email() }}</strong>.
+    {{ t('customer.verify.leadAfter') }}
+  </p>
+
+  <form (ngSubmit)="verify()" novalidate>
+    <label class="field-label" for="customer-code">{{ t('customer.fields.code') }}</label>
+    <input
+      id="customer-code"
+      name="code"
+      class="field text-center text-[28px] font-bold tracking-[0.4em] tabular-nums"
+      inputmode="numeric"
+      autocomplete="one-time-code"
+      maxlength="6"
+      placeholder="000000"
+      autofocus
+      [ngModel]="code()"
+      (ngModelChange)="onCode($event)"
+      [attr.aria-invalid]="touched() && !codeValid()"
+    />
+    @if (touched() && !codeValid()) {
+      <p class="field-error" aria-live="polite">{{ t('customer.fields.codeInvalid') }}</p>
+    }
+
+    <app-error-note class="mt-4" [message]="error()" />
+    @if (wrongPortal()) {
+      <a routerLink="/panel/login" class="link mt-3 inline-block">
+        {{ t('customer.login.wrongPortalAction') }}
+      </a>
+    }
+
+    <button type="submit" class="btn btn-primary mt-5 w-full" [disabled]="loading()">
+      @if (loading()) {
+        <span class="spinner"></span>
+      }
+      {{ t(loading() ? 'customer.verify.submitting' : 'customer.verify.submit') }}
+    </button>
+    <button
+      type="button"
+      class="btn btn-ghost mt-3 w-full"
+      [disabled]="wait() > 0"
+      (click)="resend()"
+    >
+      {{
+        wait() > 0
+          ? t('customer.verify.resendIn', { seconds: wait() })
+          : t('customer.verify.resend')
+      }}
+    </button>
+  </form>
+
+  <div shell-footer>
+    <a routerLink="/cuenta/registro" [queryParams]="returnParams()" class="link">
+      {{ t('customer.verify.otherEmail') }}
+    </a>
+  </div>
+</app-account-shell>

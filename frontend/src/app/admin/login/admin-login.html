@@ -1,0 +1,100 @@
+<app-auth-shell
+  [eyebrow]="t('admin.login.eyebrow')"
+  [title]="t('admin.login.showcaseTitle')"
+  [text]="t('admin.login.showcaseText')"
+>
+  <p class="text-small text-muted">{{ t('admin.login.kicker') }}</p>
+  <h1 class="mt-2 text-[34px] leading-[38px] font-extrabold tracking-[-0.03em]">
+    {{ t('admin.login.title') }}
+  </h1>
+  <p class="mt-3 mb-8 text-[15px] text-muted">{{ t('admin.login.lead') }}</p>
+
+  <form (ngSubmit)="submit()" novalidate>
+    <div class="mb-4">
+      <label class="field-label" for="admin-email">{{ t('admin.login.email') }}</label>
+      <div class="relative">
+        <app-icon
+          name="envelope"
+          class="pointer-events-none absolute top-3.5 left-3.5 size-5 text-subtle"
+        />
+        <input
+          id="admin-email"
+          name="email"
+          type="email"
+          class="field pl-11"
+          autocomplete="username"
+          autocapitalize="none"
+          spellcheck="false"
+          [(ngModel)]="email"
+          [attr.aria-invalid]="touched() && !emailValid()"
+        />
+      </div>
+      @if (touched() && !emailValid()) {
+        <p class="field-error" aria-live="polite">{{ t('admin.login.emailInvalid') }}</p>
+      }
+    </div>
+
+    <div class="mb-4">
+      <label class="field-label" for="admin-password">{{ t('admin.login.password') }}</label>
+      <div class="relative">
+        <app-icon
+          name="lock-closed"
+          class="pointer-events-none absolute top-3.5 left-3.5 size-5 text-subtle"
+        />
+        <input
+          id="admin-password"
+          name="password"
+          [type]="showPassword() ? 'text' : 'password'"
+          class="field px-11"
+          autocomplete="current-password"
+          autocapitalize="none"
+          spellcheck="false"
+          [(ngModel)]="password"
+          [attr.aria-invalid]="touched() && !password()"
+        />
+        <button
+          type="button"
+          class="absolute top-1 right-1 flex size-10 cursor-pointer items-center justify-center rounded-lg text-subtle transition-colors hover:text-fg"
+          [attr.aria-label]="
+            t(showPassword() ? 'admin.login.hidePassword' : 'admin.login.showPassword')
+          "
+          (click)="showPassword.set(!showPassword())"
+        >
+          <app-icon [name]="showPassword() ? 'eye-slash' : 'eye'" class="size-5" />
+        </button>
+      </div>
+      @if (touched() && !password()) {
+        <p class="field-error" aria-live="polite">{{ t('admin.login.passwordRequired') }}</p>
+      }
+    </div>
+
+    <label class="mb-6 flex min-h-11 cursor-pointer items-center gap-2.5 text-[15px] font-medium">
+      <input
+        type="checkbox"
+        name="remember"
+        class="size-[22px] cursor-pointer rounded-md accent-brand"
+        [(ngModel)]="remember"
+      />
+      {{ t('admin.login.remember') }}
+    </label>
+
+    <app-error-note class="mb-4" [message]="error()" />
+    @if (wrongPortal(); as portal) {
+      <a
+        [routerLink]="links[portal]"
+        class="link -mt-2 mb-4 inline-flex items-center gap-1 text-[15px]"
+      >
+        {{ t('admin.login.wrongPortal.' + portal) }}
+        <app-icon name="arrow-right" class="size-4" />
+      </a>
+    }
+    <button type="submit" class="btn btn-dark w-full" [disabled]="loading()">
+      @if (loading()) {
+        {{ t('admin.login.submitting') }}
+      } @else {
+        {{ t('admin.login.submit') }}
+        <app-icon name="arrow-right" class="size-5" />
+      }
+    </button>
+  </form>
+</app-auth-shell>

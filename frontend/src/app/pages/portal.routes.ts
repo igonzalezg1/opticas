@@ -1,4 +1,5 @@
 import { Routes } from '@angular/router';
+import { customerGuard, customerGuestGuard } from '../core/guards/auth-guard';
 
 export const portalRoutes: Routes = [
   {
@@ -30,7 +31,38 @@ export const portalRoutes: Routes = [
   {
     path: 'mis-apartados',
     title: 'myReservations',
+    canActivate: [customerGuard],
     loadComponent: () =>
       import('./portal/my-reservations/my-reservations').then((m) => m.PortalMyReservationsPage),
+  },
+  {
+    path: 'cuenta/registro',
+    title: 'customerRegister',
+    canActivate: [customerGuestGuard],
+    loadComponent: () => import('./account/register/register').then((m) => m.AccountRegisterPage),
+  },
+  {
+    path: 'cuenta/verificar',
+    title: 'customerVerify',
+    canActivate: [customerGuestGuard],
+    loadComponent: () => import('./account/verify/verify').then((m) => m.AccountVerifyPage),
+  },
+  {
+    path: 'cuenta/entrar',
+    title: 'customerLogin',
+    canActivate: [customerGuestGuard],
+    loadComponent: () => import('./account/login/login').then((m) => m.AccountLoginPage),
+  },
+  {
+    path: 'cuenta/recuperar',
+    title: 'customerForgot',
+    canActivate: [customerGuestGuard],
+    loadComponent: () => import('./account/forgot/forgot').then((m) => m.AccountForgotPage),
+  },
+  {
+    path: 'cuenta/perfil',
+    title: 'customerProfile',
+    canActivate: [customerGuard],
+    loadComponent: () => import('./account/profile/profile').then((m) => m.AccountProfilePage),
   },
 ];

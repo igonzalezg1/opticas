@@ -1,9 +1,11 @@
 import { Module } from '@nestjs/common';
-import { JwtModule } from '@nestjs/jwt';
+import { AppointmentsModule } from '../appointments/appointments.module';
 import { LeadsService } from './leads.service';
-import { PhoneVerificationService } from './phone-verification.service';
+import { PortalReservationsController } from './portal.controller';
 import { PublicCatalogService } from './public-catalog.service';
 import { PublicController } from './public.controller';
+import { ReservationMessagesService } from './reservation-messages.service';
+import { ReservationPickupsService } from './reservation-pickups.service';
 import {
   LeadsController,
   ReservationsController,
@@ -11,12 +13,18 @@ import {
 import { ReservationsService } from './reservations.service';
 
 @Module({
-  imports: [JwtModule.register({})],
-  controllers: [PublicController, ReservationsController, LeadsController],
+  imports: [AppointmentsModule],
+  controllers: [
+    PublicController,
+    PortalReservationsController,
+    ReservationsController,
+    LeadsController,
+  ],
   providers: [
     PublicCatalogService,
-    PhoneVerificationService,
     ReservationsService,
+    ReservationMessagesService,
+    ReservationPickupsService,
     LeadsService,
   ],
   exports: [ReservationsService],

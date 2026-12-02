@@ -24,8 +24,9 @@ Lo que **no** hace el portal por ahora: cobrar, vender, enviar ni entregar. Todo
 
 1. **Apartados que nadie recoge.** Un apartado sin pago bloquea una pieza. Por eso vencen solos
    (48 horas como punto de partida, configurable por óptica), la óptica los confirma o rechaza, y
-   el teléfono se verifica con un código antes de apartar. Hay un límite de apartados activos por
-   persona.
+   hay que tener cuenta de cliente (con el correo verificado) para apartar. Hay un límite de
+   apartados activos por cuenta y óptica. La cuenta abre además el chat con la óptica y la cita
+   para recoger lo apartado.
 2. **Existencia real.** El portal lee del mismo inventario que descuenta el punto de venta. Si una
    pieza se vende en mostrador, deja de aparecer disponible en ese momento. Nunca hay un catálogo
    público capturado aparte.

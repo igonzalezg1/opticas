@@ -1,0 +1,76 @@
+<div class="page-in mx-auto w-full max-w-[1200px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+  <h1 class="page-title">{{ t('admin.billing.title') }}</h1>
+  <p class="mt-1 text-muted">{{ t('admin.billing.lead') }}</p>
+
+  <app-error-note class="mt-6" [message]="error()" />
+  @if (error()) {
+    <button type="button" class="btn btn-secondary btn-sm mt-3" (click)="load()">
+      {{ t('common.retry') }}
+    </button>
+  }
+
+  @if (loading()) {
+    <div class="skeleton mt-8 h-56 rounded-2xl"></div>
+  } @else if (state(); as current) {
+    <section class="card mt-8 max-w-[720px] p-6 sm:p-8" aria-labelledby="ab-state">
+      <div class="flex flex-wrap items-center gap-3">
+        <span class="badge" [class]="current.enabled ? 'badge-dark' : 'badge-neutral'">
+          {{ t(current.enabled ? 'admin.billing.on' : 'admin.billing.off') }}
+        </span>
+      </div>
+      <h2 id="ab-state" class="h-app-2 mt-4">
+        {{ t(current.enabled ? 'admin.billing.onTitle' : 'admin.billing.offTitle') }}
+      </h2>
+      <p class="mt-2 max-w-[560px] text-[16px] text-muted">
+        {{ t(current.enabled ? 'admin.billing.onText' : 'admin.billing.offText') }}
+      </p>
+
+      <div class="mt-6">
+        <button
+          type="button"
+          class="btn"
+          [class]="current.enabled ? 'btn-secondary' : 'btn-dark'"
+          (click)="openConfirm()"
+        >
+          {{ t(current.enabled ? 'admin.billing.turnOff' : 'admin.billing.turnOn') }}
+        </button>
+      </div>
+
+      <p class="text-small mt-6 border-t border-line pt-4 text-muted">
+        {{ changedText(current) }}
+      </p>
+      <p class="text-small mt-1 text-subtle">{{ t('admin.billing.delay') }}</p>
+    </section>
+  }
+</div>
+
+<app-modal
+  size="sm"
+  [open]="confirming()"
+  [title]="
+    t(state()?.enabled ? 'admin.billing.turnOffDialog.title' : 'admin.billing.turnOnDialog.title')
+  "
+  [subtitle]="
+    t(state()?.enabled ? 'admin.billing.turnOffDialog.text' : 'admin.billing.turnOnDialog.text')
+  "
+  (closed)="confirming.set(false)"
+>
+  <app-error-note [message]="dialogError()" />
+  <div modal-footer class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+    <button type="button" class="btn btn-secondary" (click)="confirming.set(false)">
+      {{ t('common.cancel') }}
+    </button>
+    <button type="button" class="btn btn-dark" [disabled]="busy()" (click)="confirm()">
+      @if (busy()) {
+        <span class="spinner"></span>
+      }
+      {{
+        t(
+          state()?.enabled
+            ? 'admin.billing.turnOffDialog.confirm'
+            : 'admin.billing.turnOnDialog.confirm'
+        )
+      }}
+    </button>
+  </div>
+</app-modal>

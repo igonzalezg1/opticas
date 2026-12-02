@@ -15,6 +15,8 @@ export enum RegisterMode {
   CreateOptica = 'create_optica',
   /** Se une a una óptica con su código; el administrador debe aprobarlo. */
   JoinOptica = 'join_optica',
+  /** Cliente final del portal: no pertenece a ninguna óptica. */
+  Customer = 'customer',
 }
 
 export class RegisterDto {
@@ -47,6 +49,12 @@ export class RegisterDto {
   @MinLength(4, { message: 'Escribe el código de tu óptica' })
   @MaxLength(12)
   opticaCode?: string;
+
+  /** Obligatorio para clientes: 10 dígitos. */
+  @ValidateIf((dto: RegisterDto) => dto.mode === RegisterMode.Customer)
+  @IsString()
+  @MaxLength(20)
+  phone?: string;
 
   /** Estado y ciudad de la primera sucursal; se pueden completar después. */
   @IsOptional()

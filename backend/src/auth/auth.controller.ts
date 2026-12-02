@@ -33,9 +33,9 @@ import {
 } from './session-cookie';
 
 /**
- * Las cuentas nacen de tres formas: registro propio (abre óptica o se une a una óptica
- * con su código), invitación del administrador de la óptica (`/optica/staff`) o alta de una
- * óptica por el administrador de la plataforma (`/admin/opticas`).
+ * Las cuentas nacen de tres formas: registro propio (abre óptica, se une a una óptica con su
+ * código o es cliente del portal), invitación del administrador de la óptica (`/optica/staff`) o
+ * alta de una óptica por el administrador de la plataforma (`/admin/opticas`).
  */
 @ApiTags('auth')
 @Controller('auth')
@@ -70,7 +70,12 @@ export class AuthController {
     return this.deliver(
       req,
       res,
-      await this.auth.verifyEmail(dto.email, dto.code, remember),
+      await this.auth.verifyEmail(
+        dto.email,
+        dto.code,
+        remember,
+        webClientOf(req),
+      ),
       remember,
     );
   }
@@ -94,7 +99,7 @@ export class AuthController {
     return this.deliver(
       req,
       res,
-      await this.auth.login(dto),
+      await this.auth.login(dto, webClientOf(req)),
       dto.remember ?? false,
     );
   }
@@ -110,8 +115,8 @@ export class AuthController {
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)
   @Get('me')
-  me(@CurrentUser() user: AuthUser) {
-    return this.auth.me(user.id);
+  me(@CurrentUser() user: AuthUser, @Req() req: Request) {
+    return this.auth.me(user.id, webClientOf(req));
   }
 
   /** Manda un código por correo. Responde 204 aunque el correo no tenga cuenta. */
@@ -141,8 +146,8 @@ export class AuthController {
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @HttpCode(HttpStatus.OK)
   @Post('biometric/login')
-  biometricLogin(@Body() dto: DeviceTokenDto) {
-    return this.auth.biometricLogin(dto.deviceToken);
+  biometricLogin(@Body() dto: DeviceTokenDto, @Req() req: Request) {
+    return this.auth.biometricLogin(dto.deviceToken, webClientOf(req));
   }
 
   @ApiBearerAuth()

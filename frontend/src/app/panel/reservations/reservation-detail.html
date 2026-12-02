@@ -1,4 +1,4 @@
-<div class="page-narrow page-in">
+<div class="page page-in">
   <a routerLink="/panel/reservations" class="link inline-flex items-center gap-1 text-[15px]">
     <app-icon name="arrow-left" class="size-4" />
     {{ t('reservations.detail.back') }}
@@ -25,6 +25,13 @@
       @if (left()) {
         <span class="text-small text-muted">{{ left() }}</span>
       }
+      <button type="button" class="btn btn-secondary btn-sm ml-auto lg:hidden" (click)="goToChat()">
+        <app-icon name="chat-bubble-left-right" class="size-5" />
+        {{ t('reservations.detail.goToChat') }}
+        @if (item.unreadMessages > 0) {
+          <span class="badge badge-dark">{{ item.unreadMessages }}</span>
+        }
+      </button>
     </div>
 
     <app-error-note class="mt-4" [message]="error()" />
@@ -78,106 +85,158 @@
       }
     }
 
-    <section class="card mt-6 p-5" aria-labelledby="rd-product">
-      <h2 id="rd-product" class="over-label">{{ t('reservations.detail.product') }}</h2>
-      <div class="mt-3 flex gap-4">
-        <div class="size-20 shrink-0 overflow-hidden rounded-xl bg-surface">
-          @if (cover(); as src) {
-            <img [src]="src" [alt]="item.product.name" class="size-full object-cover" />
-          } @else {
-            <div class="flex size-full items-center justify-center text-subtle">
-              <app-icon name="photo" class="size-7" />
+    <div class="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_420px] lg:items-start">
+      <div class="min-w-0 space-y-4">
+        <section class="card p-5" aria-labelledby="rd-product">
+          <h2 id="rd-product" class="over-label">{{ t('reservations.detail.product') }}</h2>
+          <div class="mt-3 flex gap-4">
+            <div class="size-20 shrink-0 overflow-hidden rounded-xl bg-surface">
+              @if (cover(); as src) {
+                <img [src]="src" [alt]="item.product.name" class="size-full object-cover" />
+              } @else {
+                <div class="flex size-full items-center justify-center text-subtle">
+                  <app-icon name="photo" class="size-7" />
+                </div>
+              }
             </div>
-          }
-        </div>
-        <div class="min-w-0">
-          <a [routerLink]="['/panel/inventory', item.product.id]" class="h-app-3 hover:underline">
-            {{ item.product.name }}
-          </a>
-          <p class="text-small text-muted">
-            {{ item.product.brand }} {{ item.product.model }}
-            @if (item.product.sku) {
-              · {{ t('reservations.detail.sku', { sku: item.product.sku }) }}
+            <div class="min-w-0">
+              <a
+                [routerLink]="['/panel/inventory', item.product.id]"
+                class="h-app-3 hover:underline"
+              >
+                {{ item.product.name }}
+              </a>
+              <p class="text-small text-muted">
+                {{ item.product.brand }} {{ item.product.model }}
+                @if (item.product.sku) {
+                  · {{ t('reservations.detail.sku', { sku: item.product.sku }) }}
+                }
+              </p>
+              <p class="mt-1 font-bold tabular-nums">
+                {{ pesos(item.price) }}
+                <span class="text-small font-normal text-muted">
+                  · {{ t('reservations.detail.quantity') }} {{ item.quantity }}
+                </span>
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <section class="card p-5" aria-labelledby="rd-customer">
+          <h2 id="rd-customer" class="over-label">{{ t('reservations.detail.customer') }}</h2>
+          <p class="h-app-3 mt-2">{{ item.customer.name }}</p>
+          <dl class="mt-3 grid gap-3 text-[15px] sm:grid-cols-2">
+            <div>
+              <dt class="text-small text-muted">{{ t('reservations.detail.phone') }}</dt>
+              <dd class="font-semibold">
+                <a [href]="'tel:' + item.customer.phone" class="hover:underline">{{
+                  formatPhone(item.customer.phone)
+                }}</a>
+              </dd>
+            </div>
+            @if (item.customer.email) {
+              <div class="min-w-0">
+                <dt class="text-small text-muted">{{ t('reservations.detail.email') }}</dt>
+                <dd class="font-semibold break-all">
+                  <a [href]="'mailto:' + item.customer.email" class="hover:underline">{{
+                    item.customer.email
+                  }}</a>
+                </dd>
+              </div>
             }
-          </p>
-          <p class="mt-1 font-bold tabular-nums">
-            {{ pesos(item.price) }}
-            <span class="text-small font-normal text-muted">
-              · {{ t('reservations.detail.quantity') }} {{ item.quantity }}
-            </span>
-          </p>
-        </div>
+            <div class="sm:col-span-2">
+              <dt class="text-small text-muted">{{ t('reservations.detail.note') }}</dt>
+              <dd>{{ item.note || t('reservations.detail.noNote') }}</dd>
+            </div>
+          </dl>
+          @if (item.customer.userId === null) {
+            <p class="note note-info mt-3">{{ t('reservations.detail.deletedAccount') }}</p>
+          }
+          @if (item.patientId) {
+            <a
+              [routerLink]="['/panel/patients', item.patientId]"
+              class="link mt-3 inline-block text-[15px]"
+            >
+              {{ t('reservations.detail.viewPatient') }}
+            </a>
+          }
+        </section>
+
+        <section class="card p-5" aria-labelledby="rd-appointment">
+          <h2 id="rd-appointment" class="over-label">{{ t('reservations.detail.appointment') }}</h2>
+          @if (item.appointment; as appointment) {
+            <div class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+              <p class="h-app-3">{{ when(appointment.startsAt) }}</p>
+              <span class="badge badge-info">
+                {{ t('reservations.detail.appointmentStatus.' + appointment.status) }}
+              </span>
+            </div>
+            <a
+              routerLink="/panel/agenda"
+              [queryParams]="{ date: agendaDay() }"
+              class="link mt-3 inline-flex items-center gap-1 text-[15px]"
+            >
+              {{ t('reservations.detail.openAgenda') }}
+              <app-icon name="arrow-right" class="size-4" />
+            </a>
+          } @else {
+            <p class="mt-2 text-[15px] text-muted">{{ t('reservations.detail.noAppointment') }}</p>
+          }
+        </section>
+
+        <section class="card p-5" aria-labelledby="rd-dates">
+          <h2 id="rd-dates" class="over-label">{{ t('reservations.detail.dates') }}</h2>
+          <dl class="mt-3 grid gap-3 text-[15px] sm:grid-cols-2">
+            <div>
+              <dt class="text-small text-muted">{{ t('reservations.detail.branch') }}</dt>
+              <dd class="font-semibold">{{ item.branch.name }}</dd>
+            </div>
+            <div>
+              <dt class="text-small text-muted">{{ t('reservations.detail.createdAt') }}</dt>
+              <dd class="font-semibold">{{ when(item.createdAt) }}</dd>
+            </div>
+            <div>
+              <dt class="text-small text-muted">{{ t('reservations.detail.expiresAt') }}</dt>
+              <dd class="font-semibold">{{ when(item.expiresAt) }}</dd>
+            </div>
+            @if (item.confirmedAt) {
+              <div>
+                <dt class="text-small text-muted">{{ t('reservations.detail.confirmedAt') }}</dt>
+                <dd class="font-semibold">{{ when(item.confirmedAt) }}</dd>
+              </div>
+            }
+            @if (item.resolvedAt) {
+              <div>
+                <dt class="text-small text-muted">{{ t('reservations.detail.resolvedAt') }}</dt>
+                <dd class="font-semibold">{{ when(item.resolvedAt) }}</dd>
+              </div>
+            }
+            @if (item.rejectReason) {
+              <div class="sm:col-span-2">
+                <dt class="text-small text-muted">{{ t('reservations.detail.rejectReason') }}</dt>
+                <dd>{{ item.rejectReason }}</dd>
+              </div>
+            }
+          </dl>
+        </section>
       </div>
-    </section>
 
-    <section class="card mt-4 p-5" aria-labelledby="rd-customer">
-      <h2 id="rd-customer" class="over-label">{{ t('reservations.detail.customer') }}</h2>
-      <p class="h-app-3 mt-2">{{ item.customerName }}</p>
-      <dl class="mt-3 grid gap-3 text-[15px] sm:grid-cols-2">
-        <div>
-          <dt class="text-small text-muted">{{ t('reservations.detail.phone') }}</dt>
-          <dd class="font-semibold">
-            <a [href]="'tel:' + item.customerPhone" class="hover:underline">{{
-              formatPhone(item.customerPhone)
-            }}</a>
-          </dd>
-        </div>
-        @if (item.customerEmail) {
-          <div>
-            <dt class="text-small text-muted">{{ t('reservations.detail.email') }}</dt>
-            <dd class="font-semibold break-all">{{ item.customerEmail }}</dd>
-          </div>
-        }
-        <div class="sm:col-span-2">
-          <dt class="text-small text-muted">{{ t('reservations.detail.note') }}</dt>
-          <dd>{{ item.note || t('reservations.detail.noNote') }}</dd>
-        </div>
-      </dl>
-      @if (item.patientId) {
-        <a
-          [routerLink]="['/panel/patients', item.patientId]"
-          class="link mt-3 inline-block text-[15px]"
-        >
-          {{ t('reservations.detail.viewPatient') }}
-        </a>
-      }
-    </section>
-
-    <section class="card mt-4 p-5" aria-labelledby="rd-dates">
-      <h2 id="rd-dates" class="over-label">{{ t('reservations.detail.dates') }}</h2>
-      <dl class="mt-3 grid gap-3 text-[15px] sm:grid-cols-2">
-        <div>
-          <dt class="text-small text-muted">{{ t('reservations.detail.branch') }}</dt>
-          <dd class="font-semibold">{{ item.branch.name }}</dd>
-        </div>
-        <div>
-          <dt class="text-small text-muted">{{ t('reservations.detail.createdAt') }}</dt>
-          <dd class="font-semibold">{{ when(item.createdAt) }}</dd>
-        </div>
-        <div>
-          <dt class="text-small text-muted">{{ t('reservations.detail.expiresAt') }}</dt>
-          <dd class="font-semibold">{{ when(item.expiresAt) }}</dd>
-        </div>
-        @if (item.confirmedAt) {
-          <div>
-            <dt class="text-small text-muted">{{ t('reservations.detail.confirmedAt') }}</dt>
-            <dd class="font-semibold">{{ when(item.confirmedAt) }}</dd>
-          </div>
-        }
-        @if (item.resolvedAt) {
-          <div>
-            <dt class="text-small text-muted">{{ t('reservations.detail.resolvedAt') }}</dt>
-            <dd class="font-semibold">{{ when(item.resolvedAt) }}</dd>
-          </div>
-        }
-        @if (item.rejectReason) {
-          <div class="sm:col-span-2">
-            <dt class="text-small text-muted">{{ t('reservations.detail.rejectReason') }}</dt>
-            <dd>{{ item.rejectReason }}</dd>
-          </div>
-        }
-      </dl>
-    </section>
+      <section
+        #chatSection
+        id="chat"
+        class="card flex h-[min(640px,80dvh)] min-h-0 flex-col overflow-hidden lg:sticky lg:top-6 lg:h-[calc(100dvh-14rem)] lg:max-h-[800px] lg:min-h-[480px]"
+        [attr.aria-label]="t('reservations.chat.title', { name: item.customer.name })"
+      >
+        <app-reservation-chat
+          class="h-full"
+          [reservationId]="item.id"
+          [customerName]="item.customer.name"
+          [timezone]="timezone()"
+          [canWrite]="canWrite()"
+          [closed]="chatClosed()"
+        />
+      </section>
+    </div>
   }
 </div>
 

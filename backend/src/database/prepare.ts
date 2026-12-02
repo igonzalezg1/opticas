@@ -5,7 +5,7 @@
  *
  * Aplica las migraciones pendientes y, si vienen `ADMIN_EMAIL` y `ADMIN_PASSWORD`,
  * se asegura de que exista ese administrador. Con `SEED_DEMO=true` y `SEED_DEMO_PASSWORD` crea la
- * óptica de demostración si no existe. Corre una sola vez por despliegue,
+ * óptica y el cliente de demostración si no existen. Corre una sola vez por despliegue,
  * no en cada instancia: así varias instancias no intentan migrar a la vez.
  *
  * Con `DB_RESET_ON_DEPLOY=true` primero BORRA todos los datos. Es para un entorno
@@ -16,7 +16,7 @@ import { DataSource } from 'typeorm';
 import { BCRYPT_ROUNDS } from '../common/passwords';
 import { User, UserRole } from '../users/user.entity';
 import dataSource from './data-source';
-import { DEMO_EMAIL, seedDemo } from './seed-demo';
+import { DEMO_CUSTOMER_EMAIL, DEMO_EMAIL, seedDemo } from './seed-demo';
 
 async function ensureAdmin(connection: DataSource): Promise<void> {
   const email = process.env.ADMIN_EMAIL?.trim().toLowerCase();
@@ -54,11 +54,16 @@ async function main(): Promise<void> {
   );
   await ensureAdmin(dataSource);
   if (process.env.SEED_DEMO === 'true') {
-    const created = await seedDemo(
+    const seeded = await seedDemo(
       dataSource,
       process.env.SEED_DEMO_PASSWORD ?? '',
     );
-    if (created) console.log(`Óptica de demostración creada: ${DEMO_EMAIL}`);
+    if (seeded.opticaCreated) {
+      console.log(`Óptica de demostración creada: ${DEMO_EMAIL}`);
+    }
+    if (seeded.customerCreated) {
+      console.log(`Cliente de demostración creado: ${DEMO_CUSTOMER_EMAIL}`);
+    }
   }
   await dataSource.destroy();
 }

@@ -7,7 +7,7 @@ import {
   signal,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { map } from 'rxjs';
 import { t } from '../../../core/i18n/i18n';
 import { PublicBranch, PublicOpticaProfile, PublicProduct } from '../../../core/models/portal';
@@ -24,17 +24,29 @@ import { ErrorNote } from '../../../shared/components/error-note/error-note';
 import { Icon } from '../../../shared/components/icon/icon';
 import { Modal } from '../../../shared/components/modal/modal';
 import { PortalContactForm } from '../../../shared/components/portal-contact-form/portal-contact-form';
+import { PortalStock } from '../../../shared/components/portal-stock/portal-stock';
 import { PortalReserve } from '../../../shared/components/portal-reserve/portal-reserve';
 import { ProductGallery } from '../../../shared/components/product-gallery/product-gallery';
 
 @Component({
   selector: 'app-portal-product',
-  imports: [RouterLink, ErrorNote, Icon, Modal, PortalContactForm, PortalReserve, ProductGallery],
+  imports: [
+    RouterLink,
+    ErrorNote,
+    Icon,
+    Modal,
+    PortalContactForm,
+    PortalReserve,
+    PortalStock,
+    ProductGallery,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './product.html',
 })
 export class PortalProductPage {
   private readonly api = inject(PortalApi);
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   protected readonly t = t;
   protected readonly pesos = pesos;
   protected readonly addressLine = branchAddress;
@@ -43,7 +55,7 @@ export class PortalProductPage {
   protected readonly whatsappLink = whatsappLink;
 
   private readonly id = toSignal(
-    inject(ActivatedRoute).paramMap.pipe(map((params) => Number(params.get('id')))),
+    this.route.paramMap.pipe(map((params) => Number(params.get('id')))),
     { initialValue: 0 },
   );
 
@@ -103,6 +115,7 @@ export class PortalProductPage {
       const product = await this.api.product(id);
       this.product.set(product);
       this.optica.set(await this.api.optica(product.optica.slug).catch(() => null));
+      this.reopenReserveSheet(product);
     } catch (reason) {
       this.product.set(null);
       if (apiErrorStatus(reason) === 404) this.notFound.set(true);
@@ -110,6 +123,16 @@ export class PortalProductPage {
     } finally {
       this.loading.set(false);
     }
+  }
+
+  private reopenReserveSheet(product: PublicProduct): void {
+    if (this.route.snapshot.queryParamMap.get('apartar') !== '1') return;
+    if (product.reservable && this.availability() !== 'out') this.reserving.set(true);
+    void this.router.navigate([], {
+      queryParams: { apartar: null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
   }
 
   protected async refreshAvailability(): Promise<void> {

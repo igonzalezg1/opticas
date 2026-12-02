@@ -77,6 +77,7 @@ export class Appointment {
   notes: string | null;
 
   /** Si la cita salió de un apartado del portal. */
+  @Index()
   @Column({ type: 'int', nullable: true })
   reservationId: number | null;
 

@@ -44,6 +44,10 @@ export class UpdateOpticaDto {
   @IsOptional()
   @IsBoolean()
   active?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  published?: boolean;
 }
 
 export class CreateStaffDto {

@@ -19,7 +19,7 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { Optica } from '../opticas/optica.entity';
 import { Patient } from '../patients/patient.entity';
 import { Lead } from '../portal/lead.entity';
-import { PhoneCode } from '../portal/phone-code.entity';
+import { ReservationMessage } from '../portal/reservation-message.entity';
 import { Reservation } from '../portal/reservation.entity';
 import { Payment, Sale, SaleItem } from '../sales/sale.entity';
 import { User } from '../users/user.entity';
@@ -42,9 +42,9 @@ const ENTITIES = TypeOrmModule.forFeature([
   Optica,
   Patient,
   Payment,
-  PhoneCode,
   Product,
   Reservation,
+  ReservationMessage,
   Sale,
   SaleItem,
   Stock,
