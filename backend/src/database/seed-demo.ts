@@ -3,226 +3,25 @@
  *
  *   SEED_DEMO_PASSWORD=<contraseña de 12+> npm run seed:demo
  *
- * En el servidor la llama `prepare` cuando `SEED_DEMO=true`. Corre una sola vez: si la óptica
- * ya existe no hace nada.
+ * En el servidor la llama `prepare` cuando `SEED_DEMO=true`. Se puede correr varias veces: si la
+ * óptica ya existe solo agrega los productos de `demo-catalog.ts` que falten.
  */
 import * as bcrypt from 'bcryptjs';
-import sharp from 'sharp';
-import { DataSource, EntityManager } from 'typeorm';
+import { DataSource } from 'typeorm';
 import { Branch } from '../branches/branch.entity';
 import { addDays, addMonths, localDate } from '../common/dates';
 import { BCRYPT_ROUNDS } from '../common/passwords';
 import { FollowUp } from '../crm/follow-up.entity';
 import { Exam } from '../exams/exam.entity';
-import {
-  Product,
-  ProductGender,
-  ProductKind,
-} from '../inventory/product.entity';
-import { Stock } from '../inventory/stock.entity';
-import { Image } from '../media/image.entity';
+import { Product } from '../inventory/product.entity';
 import { Optica } from '../opticas/optica.entity';
 import { Patient } from '../patients/patient.entity';
 import { User, UserRole } from '../users/user.entity';
 import dataSource from './data-source';
+import { seedDemoCatalog } from './demo-catalog';
 
 const SLUG = 'optica-vista-clara';
 export const DEMO_EMAIL = 'demo@nitido.zelunko.com';
-
-interface DemoProduct {
-  kind: ProductKind;
-  name: string;
-  brand: string;
-  model: string;
-  color: string;
-  hex: string;
-  size?: string;
-  material?: string;
-  shape?: 'round' | 'square' | 'aviator';
-  gender?: ProductGender;
-  price: number;
-  cost: number;
-  stock: [number, number];
-  description: string;
-}
-
-const PRODUCTS: DemoProduct[] = [
-  {
-    kind: 'frame',
-    name: 'Armazón Lisboa',
-    brand: 'Vista Clara',
-    model: 'Lisboa 52',
-    color: 'Carey',
-    hex: '#8a5a2b',
-    size: '52-18-140',
-    material: 'Acetato',
-    shape: 'round',
-    gender: 'unisex',
-    price: 1890,
-    cost: 720,
-    stock: [4, 2],
-    description: 'Armazón redondo de acetato, ligero y con bisagra flexible.',
-  },
-  {
-    kind: 'frame',
-    name: 'Armazón Oslo',
-    brand: 'Vista Clara',
-    model: 'Oslo 54',
-    color: 'Negro mate',
-    hex: '#22202b',
-    size: '54-17-145',
-    material: 'Acetato',
-    shape: 'square',
-    gender: 'men',
-    price: 1690,
-    cost: 640,
-    stock: [6, 3],
-    description: 'Armazón rectangular clásico para uso diario.',
-  },
-  {
-    kind: 'frame',
-    name: 'Armazón Siena',
-    brand: 'Nórdica',
-    model: 'Siena 50',
-    color: 'Vino',
-    hex: '#7a1f3d',
-    size: '50-19-140',
-    material: 'Acetato',
-    shape: 'round',
-    gender: 'women',
-    price: 2190,
-    cost: 860,
-    stock: [2, 1],
-    description: 'Armazón redondo en tono vino con varillas delgadas.',
-  },
-  {
-    kind: 'frame',
-    name: 'Armazón Kioto',
-    brand: 'Nórdica',
-    model: 'Kioto 51',
-    color: 'Dorado',
-    hex: '#b8892b',
-    size: '51-20-145',
-    material: 'Metal',
-    shape: 'aviator',
-    gender: 'unisex',
-    price: 2490,
-    cost: 980,
-    stock: [3, 0],
-    description: 'Armazón metálico delgado con plaquetas ajustables.',
-  },
-  {
-    kind: 'frame',
-    name: 'Armazón Pinto',
-    brand: 'Peques',
-    model: 'Pinto 44',
-    color: 'Azul',
-    hex: '#2a5db0',
-    size: '44-16-125',
-    material: 'TR-90',
-    shape: 'square',
-    gender: 'kids',
-    price: 1290,
-    cost: 480,
-    stock: [5, 2],
-    description: 'Armazón flexible y resistente para niñas y niños.',
-  },
-  {
-    kind: 'sunglasses',
-    name: 'Lente de sol Costa',
-    brand: 'Vista Clara',
-    model: 'Costa 56',
-    color: 'Negro',
-    hex: '#15131c',
-    size: '56-17-145',
-    material: 'Acetato',
-    shape: 'square',
-    gender: 'unisex',
-    price: 1590,
-    cost: 610,
-    stock: [5, 4],
-    description: 'Lente de sol polarizado con protección UV400.',
-  },
-  {
-    kind: 'sunglasses',
-    name: 'Lente de sol Piloto',
-    brand: 'Nórdica',
-    model: 'Piloto 58',
-    color: 'Plata',
-    hex: '#8d93a3',
-    size: '58-14-140',
-    material: 'Metal',
-    shape: 'aviator',
-    gender: 'unisex',
-    price: 1990,
-    cost: 790,
-    stock: [1, 3],
-    description: 'Estilo aviador con mica degradada y protección UV400.',
-  },
-  {
-    kind: 'accessory',
-    name: 'Estuche rígido',
-    brand: 'Vista Clara',
-    model: 'Estuche R1',
-    color: 'Violeta',
-    hex: '#33207a',
-    price: 190,
-    cost: 60,
-    stock: [20, 12],
-    description: 'Estuche rígido con paño de microfibra.',
-  },
-];
-
-const frameSvg = (
-  hex: string,
-  shape: DemoProduct['shape'],
-  tinted: boolean,
-) => {
-  const lens = (x: number) =>
-    shape === 'square'
-      ? `<rect x="${x - 150}" y="230" width="300" height="210" rx="46"/>`
-      : shape === 'aviator'
-        ? `<path d="M${x - 150} 250 q150 -40 300 0 q10 190 -150 200 q-160 -10 -150 -200z"/>`
-        : `<circle cx="${x}" cy="335" r="140"/>`;
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 700">
-  <rect width="1000" height="700" fill="#f7f6fb"/>
-  <g fill="${tinted ? '#2b2740' : '#ffffff'}" fill-opacity="${tinted ? 0.85 : 0.6}" stroke="${hex}" stroke-width="26" stroke-linejoin="round">
-    ${lens(300)}${lens(700)}
-  </g>
-  <path d="M440 320 q60 -50 120 0" fill="none" stroke="${hex}" stroke-width="24" stroke-linecap="round"/>
-  <path d="M150 300 l-90 -30 M850 300 l90 -30" fill="none" stroke="${hex}" stroke-width="24" stroke-linecap="round"/>
-</svg>`;
-};
-
-const caseSvg = (hex: string) =>
-  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 700">
-  <rect width="1000" height="700" fill="#f7f6fb"/>
-  <rect x="210" y="220" width="580" height="260" rx="130" fill="${hex}"/>
-  <path d="M210 350 h580" stroke="#ffffff" stroke-opacity="0.35" stroke-width="10"/>
-</svg>`;
-
-async function picture(
-  manager: EntityManager,
-  opticaId: number,
-  product: DemoProduct,
-): Promise<string> {
-  const svg =
-    product.kind === 'accessory'
-      ? caseSvg(product.hex)
-      : frameSvg(product.hex, product.shape, product.kind === 'sunglasses');
-  const { data, info } = await sharp(Buffer.from(svg))
-    .webp({ quality: 86 })
-    .toBuffer({ resolveWithObject: true });
-  const image = await manager.save(
-    manager.create(Image, {
-      opticaId,
-      data,
-      width: info.width,
-      height: info.height,
-    }),
-  );
-  return image.id;
-}
 
 export async function seedDemo(
   connection: DataSource,
@@ -231,7 +30,18 @@ export async function seedDemo(
   if (password.length < 12 || password.length > 72) {
     throw new Error('SEED_DEMO_PASSWORD debe tener entre 12 y 72 caracteres');
   }
-  if (await connection.getRepository(Optica).existsBy({ slug: SLUG })) {
+  const existing = await connection
+    .getRepository(Optica)
+    .findOneBy({ slug: SLUG });
+  if (existing) {
+    // La óptica ya estaba: solo se agregan los productos nuevos del catálogo.
+    await connection.transaction(async (manager) => {
+      const branches = await manager.find(Branch, {
+        where: { opticaId: existing.id, active: true },
+        order: { id: 'ASC' },
+      });
+      await seedDemoCatalog(manager, existing.id, branches);
+    });
     return false;
   }
 
@@ -296,38 +106,7 @@ export async function seedDemo(
       }),
     );
 
-    for (const item of PRODUCTS) {
-      const product = await manager.save(
-        manager.create(Product, {
-          opticaId: optica.id,
-          kind: item.kind,
-          name: item.name,
-          brand: item.brand,
-          model: item.model,
-          color: item.color,
-          size: item.size ?? null,
-          material: item.material ?? null,
-          shape: item.shape ?? null,
-          gender: item.gender ?? null,
-          description: item.description,
-          price: item.price,
-          cost: item.cost,
-          published: true,
-          imageIds: [await picture(manager, optica.id, item)],
-        }),
-      );
-      await manager.save(
-        branches.map((branch, index) =>
-          manager.create(Stock, {
-            opticaId: optica.id,
-            branchId: branch.id,
-            productId: product.id,
-            quantity: item.stock[index],
-            minQuantity: 2,
-          }),
-        ),
-      );
-    }
+    await seedDemoCatalog(manager, optica.id, branches);
     await manager.save(
       manager.create(Product, {
         opticaId: optica.id,
