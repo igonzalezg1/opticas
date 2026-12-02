@@ -54,7 +54,7 @@ export class Api {
     name?: string;
     phone?: string | null;
     currentPassword?: string;
-    newPassword?: string;
+    password?: string;
   }) => this.client.patch<User>('/users/me', changes);
 
   readonly states = () => this.client.get<MexicoState[]>('/catalogs/states');

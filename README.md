@@ -21,11 +21,17 @@ RentaFácil.
 | `/` | Portal: buscador de lentes, lentes recientes y ópticas |
 | `/lentes`, `/lentes/:id` | Búsqueda en todas las ópticas y detalle con existencia por sucursal y **Apartar** |
 | `/opticas`, `/opticas/:slug` | Directorio y perfil de cada óptica con su catálogo |
-| `/mis-apartados` | La persona ve y cancela sus apartados con su teléfono |
+| `/cuenta/registro`, `/cuenta/entrar`, `/cuenta/perfil`… | Cuenta del cliente, con correo verificado |
+| `/mis-apartados` | Sus apartados: chat con la óptica, cita para recogerlos y cancelar |
 | `/para-opticas` | Presentación del sistema para dueños |
 | `/terms`, `/privacy` | Textos legales (provisionales) |
 | `/panel/login`, `/panel/register`, … | Acceso del personal |
+| `/admin` | Consola de la plataforma: resumen, ópticas, clientes y el interruptor de cobro |
 | `/panel` | El sistema: inicio, apartados, ventas, pacientes, agenda, laboratorio, inventario, seguimiento, caja, facturas, reportes y la configuración de la óptica |
+
+Hay tres tipos de usuario, cada uno con su propio acceso y su propia sesión: el **cliente**
+(portal), el **personal de una óptica** (`/panel` y la app) y el **administrador de la
+plataforma** (`/admin`, se crea con `ADMIN_EMAIL` y `ADMIN_PASSWORD` al desplegar).
 
 Cada pantalla de `/panel` vive en `frontend/src/app/panel/<pantalla>/` y tiene su par en
 `mobile/src/app/pages/<pantalla>/`. El portal público solo existe en la web.
@@ -51,7 +57,7 @@ Con `SIMULATED_SERVICES=true` (así viene) nada sale a un proveedor:
 
 | Qué | Hoy | Para hacerlo real |
 | --- | --- | --- |
-| Códigos de activación, de contraseña y de teléfono | Siempre `000000` | Brevo por SMTP (`SMTP_*`) y `SIMULATED_SERVICES=false` |
+| Códigos de activación y de contraseña (personal y clientes) | Siempre `000000` | Brevo por SMTP (`SMTP_*`) y `SIMULATED_SERVICES=false` |
 | Correos | Se escriben en el log del API | Igual |
 | Suscripción de la óptica | Tarjeta de prueba que no cobra (`4242…` aprueba, `…0002` rechaza) | Llaves de Conekta (`CONEKTA_*`) |
 | Avisos por WhatsApp/SMS a pacientes | Quedan en la tabla `messages`; el personal los manda con su WhatsApp desde el enlace | Falta elegir proveedor |
@@ -96,7 +102,9 @@ SEED_DEMO_PASSWORD=<12 o más> npm --prefix backend run seed:demo   # óptica de
 ```
 
 - Web: `http://localhost:4200` · API: `http://localhost:3000/api/health` · Swagger: `/api/docs`
-- La óptica de demostración entra con `demo@nitido.zelunko.com` y la contraseña que pusiste.
+- La óptica de demostración entra en `/panel/login` con `demo@nitido.zelunko.com`, y su cliente
+  de ejemplo (con un apartado, chat y cita) en `/cuenta/entrar` con `cliente@nitido.zelunko.com`;
+  los dos con la contraseña que pusiste.
 
 En iOS, la primera vez: `cd mobile/ios && bundle install && bundle exec pod install`.
 

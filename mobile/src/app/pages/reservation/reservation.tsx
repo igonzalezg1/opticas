@@ -1,8 +1,9 @@
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Image, Linking, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { tCount } from '../../core/i18n/i18n';
 import { useT } from '../../core/i18n/use-t';
 import { StaffReservationDetail } from '../../core/models/portal';
 import { api } from '../../core/services/api';
@@ -15,13 +16,16 @@ import { sessionWhen } from '../../core/utils/dates';
 import { apiErrorCode, apiErrorMessage, apiErrorStatus } from '../../core/utils/format';
 import { formatPhone, pesos } from '../../core/utils/mexico';
 import { isActiveReservation } from '../../core/utils/portal';
+import { localDay } from '../../core/utils/reservation-chat';
 import { AppText } from '../../shared/components/app-text/app-text';
+import { Badge } from '../../shared/components/badge/badge';
 import { Button } from '../../shared/components/button/button';
 import { Card } from '../../shared/components/card/card';
 import { ErrorNote } from '../../shared/components/error-note/error-note';
 import { Icon } from '../../shared/components/icon/icon';
 import { Modal } from '../../shared/components/modal/modal';
 import { PageHeader } from '../../shared/components/page-header/page-header';
+import { useScreenActive } from '../../shared/components/reservation-chat/use-screen-active';
 import { Screen } from '../../shared/components/screen/screen';
 import { Skeleton } from '../../shared/components/skeleton/skeleton';
 import { TextField } from '../../shared/components/text-field/text-field';
@@ -44,6 +48,8 @@ export function ReservationPage() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const id = useRoute<RouteProp<CatalogParamList, 'Reservation'>>().params.id;
   const canWrite = ['owner', 'seller'].includes(user?.role ?? '');
+  const active = useScreenActive();
+  const loadedOnce = useRef(false);
 
   const [reservation, setReservation] = useState<StaffReservationDetail | null>(null);
   const [timezone, setTimezone] = useState(DEFAULT_TIMEZONE);
@@ -67,6 +73,7 @@ export function ReservationPage() {
         api.branches().catch(() => []),
       ]);
       setReservation(loaded);
+      loadedOnce.current = true;
       setTimezone(
         branches.find((branch) => branch.id === loaded.branch.id)?.timezone ?? DEFAULT_TIMEZONE
       );
@@ -83,7 +90,15 @@ export function ReservationPage() {
     load();
   }, [load]);
 
-  const active = !!reservation && isActiveReservation(reservation.status);
+  useEffect(() => {
+    if (!active || !loadedOnce.current) return;
+    portalApi
+      .reservation(id)
+      .then(setReservation)
+      .catch(() => undefined);
+  }, [active, id]);
+
+  const open = !!reservation && isActiveReservation(reservation.status);
   const left = reservation
     ? reservationLeft(reservation.status, reservation.expiresAt, Date.now())
     : '';
@@ -143,6 +158,7 @@ export function ReservationPage() {
       reservationId: id,
     });
 
+  const openChat = () => navigation.navigate('ReservationChat', { id });
   const openUrl = (url: string) => Linking.openURL(url).catch(() => undefined);
   const cover = mediaUrl(reservation?.product.images[0]?.url);
 
@@ -171,7 +187,22 @@ export function ReservationPage() {
               <ErrorNote message={error} />
 
               <View style={styles.actions}>
-                {canWrite && active ? (
+                <Button
+                  icon="chat-bubble-left-right"
+                  label={`${t('reservations.chat.title', { name: reservation.customer.name })}${
+                    reservation.unreadMessages > 0 ? ` (${reservation.unreadMessages})` : ''
+                  }`}
+                  accessibilityLabel={[
+                    t('reservations.chat.title', { name: reservation.customer.name }),
+                    reservation.unreadMessages > 0
+                      ? tCount('reservations.unread', reservation.unreadMessages)
+                      : '',
+                  ]
+                    .filter(Boolean)
+                    .join(', ')}
+                  onPress={openChat}
+                />
+                {canWrite && open ? (
                   <>
                     {reservation.status === 'pending' ? (
                       <Button
@@ -218,9 +249,7 @@ export function ReservationPage() {
                       onPress={() => openUrl(reservation.whatsappLink)}
                     />
                     <AppText variant="small" style={styles.muted}>
-                      {t(
-                        active ? 'reservations.detail.readOnly' : 'reservations.detail.closedNote'
-                      )}
+                      {t(open ? 'reservations.detail.readOnly' : 'reservations.detail.closedNote')}
                     </AppText>
                   </>
                 )}
@@ -278,26 +307,70 @@ export function ReservationPage() {
                 <AppText variant="overline" style={styles.muted}>
                   {t('reservations.detail.customer')}
                 </AppText>
-                <AppText variant="h3">{reservation.customerName}</AppText>
+                <AppText variant="h3">{reservation.customer.name}</AppText>
                 <Field label={t('reservations.detail.phone')}>
                   <AppText
                     weight="semibold"
                     accessibilityRole="link"
-                    onPress={() => openUrl(`tel:${reservation.customerPhone}`)}
+                    onPress={() => openUrl(`tel:${reservation.customer.phone}`)}
                   >
-                    {formatPhone(reservation.customerPhone)}
+                    {formatPhone(reservation.customer.phone)}
                   </AppText>
                 </Field>
-                {reservation.customerEmail ? (
+                {reservation.customer.email ? (
                   <Field label={t('reservations.detail.email')}>
-                    <AppText weight="semibold" selectable>
-                      {reservation.customerEmail}
+                    <AppText
+                      weight="semibold"
+                      selectable
+                      accessibilityRole="link"
+                      onPress={() => openUrl(`mailto:${reservation.customer.email}`)}
+                    >
+                      {reservation.customer.email}
                     </AppText>
                   </Field>
                 ) : null}
                 <Field label={t('reservations.detail.note')}>
                   <AppText>{reservation.note || t('reservations.detail.noNote')}</AppText>
                 </Field>
+                {reservation.customer.userId === null ? (
+                  <AppText variant="small" style={styles.muted}>
+                    {t('reservations.detail.deletedAccount')}
+                  </AppText>
+                ) : null}
+              </Card>
+
+              <Card style={styles.section}>
+                <AppText variant="overline" style={styles.muted}>
+                  {t('reservations.detail.appointment')}
+                </AppText>
+                {reservation.appointment ? (
+                  <>
+                    <Field label={t('reservations.detail.appointmentAt')}>
+                      <AppText variant="h3">{when(reservation.appointment.startsAt)}</AppText>
+                    </Field>
+                    <View style={styles.status}>
+                      <Badge
+                        label={t(
+                          `reservations.detail.appointmentStatus.${reservation.appointment.status}`
+                        )}
+                        tone="info"
+                      />
+                    </View>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      icon="calendar-days"
+                      label={t('reservations.detail.openAgenda')}
+                      onPress={() =>
+                        navigation.navigate('Agenda', {
+                          date: localDay(reservation.appointment?.startsAt ?? '', timezone),
+                        })
+                      }
+                    />
+                  </>
+                ) : (
+                  <AppText style={styles.muted}>{t('reservations.detail.noAppointment')}</AppText>
+                )}
               </Card>
 
               <Card style={styles.section}>

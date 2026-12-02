@@ -164,6 +164,7 @@ export const reservations = {
       },
     },
   },
+  wrongPortalApp: 'Esta app es solo para el personal de la óptica.',
   closedError: 'Este apartado ya no estaba activo. Actualizamos la pantalla.',
   leads: {
     title: 'Contactos del portal',

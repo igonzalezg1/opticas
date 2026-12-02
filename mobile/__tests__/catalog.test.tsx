@@ -1,6 +1,7 @@
 import React from 'react';
 import ReactTestRenderer from 'react-test-renderer';
-import { t } from '../src/app/core/i18n/i18n';
+import { t, tCount } from '../src/app/core/i18n/i18n';
+import { sessionWhen } from '../src/app/core/utils/dates';
 import { ApiError } from '../src/app/core/services/api-error';
 import { InventoryPage } from '../src/app/pages/inventory/inventory';
 import { LeadsPage } from '../src/app/pages/leads/leads';
@@ -17,6 +18,7 @@ jest.mock('../src/app/core/services/api-client', () => ({
 jest.mock('@react-navigation/native', () => ({
   useNavigation: () => ({ navigate: jest.fn(), goBack: jest.fn() }),
   useRoute: () => ({ params: {} }),
+  useIsFocused: () => true,
 }));
 jest.mock('../src/app/core/services/auth', () => ({
   useAuth: () => ({
@@ -77,6 +79,31 @@ const reservation = {
   expiresAt: new Date(Date.now() + 5 * 3_600_000).toISOString(),
   product: { id: 7, name: 'Ray-Ban Aviator', images: [] },
   branch: { id: 1, name: 'Centro' },
+  customer: { userId: 5, name: 'Laura Pérez', phone: '3312345678', email: null },
+  unreadMessages: 0,
+  lastMessage: null,
+  appointment: null,
+};
+
+const withChat = {
+  ...reservation,
+  id: 4,
+  code: 'AP-1025',
+  status: 'confirmed',
+  customerName: 'Mario Ruiz',
+  customer: { userId: 6, name: 'Mario Ruiz', phone: '3398765432', email: null },
+  unreadMessages: 2,
+  lastMessage: {
+    sender: 'customer',
+    body: 'Llego a las cuatro por mis lentes',
+    createdAt: new Date().toISOString(),
+  },
+  appointment: {
+    id: 11,
+    startsAt: '2026-12-03T22:00:00.000Z',
+    endsAt: '2026-12-03T22:30:00.000Z',
+    status: 'scheduled',
+  },
 };
 
 const lead = {
@@ -146,6 +173,7 @@ describe('bandeja de apartados', () => {
     portalApi.reservationSummary.mockResolvedValue({
       counts: { pending: 4, confirmed: 2 },
       expiringSoon: 1,
+      unreadMessages: 2,
     });
     portalApi.leads.mockResolvedValue({ ...page([]), total: 3 });
   });
@@ -159,6 +187,24 @@ describe('bandeja de apartados', () => {
     expect(screen).toContain(t('reservations.status.pending'));
     expect(screen).toContain(t('reservations.confirm'));
     expect(screen).toContain(t('reservations.summary.expiringSoon'));
+    await ReactTestRenderer.act(async () => renderer.unmount());
+  });
+
+  it('pinta mensajes sin leer, último mensaje y cita para recoger, y los pone primero', async () => {
+    portalApi.reservations.mockResolvedValue(
+      page([{ ...reservation, status: 'confirmed' }, withChat])
+    );
+    const renderer = await render(<ReservationsPage />);
+    const screen = text(renderer);
+    expect(screen).toContain(tCount('reservations.unread', 2));
+    expect(screen).toContain(`${t('reservations.lastFrom.customer')}: Llego a las cuatro`);
+    expect(screen).toContain(
+      t('reservations.pickup', {
+        when: sessionWhen(withChat.appointment.startsAt, 'America/Mexico_City'),
+      })
+    );
+    expect(screen).toContain(t('reservations.summary.unread'));
+    expect(screen.indexOf('AP-1025')).toBeLessThan(screen.indexOf('AP-1024'));
     await ReactTestRenderer.act(async () => renderer.unmount());
   });
 

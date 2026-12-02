@@ -79,6 +79,6 @@ Punto de venta / cita ◀──convierte── Apartado (pedido sin pago) ──
   confirmar que se queda así.
 - **Proveedores.** Brevo (correo) y Conekta (suscripción) se conectan con variables de entorno;
   falta elegir proveedor de WhatsApp/SMS y PAC para timbrar facturas.
-- **Consola de Zelunko.** No hay todavía una consola para administrar las ópticas de la
-  plataforma (altas, bajas, interruptor de cobro).
+- **Tienda en línea.** El cliente ya tiene cuenta con correo verificado, pensando en vender en
+  línea después; cobro y envíos siguen fuera de alcance.
 - **Cobro en línea, anticipos y envíos.** Fuera de alcance por ahora.

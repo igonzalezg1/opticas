@@ -34,7 +34,7 @@ export class CustomerAuth extends SessionAuth {
     name?: string;
     phone?: string | null;
     currentPassword?: string;
-    newPassword?: string;
+    password?: string;
   }): Promise<User> {
     const user = await this.client.patch<User>('/users/me', changes);
     this.setUser(user);

@@ -3,6 +3,7 @@ import {
   Component,
   computed,
   inject,
+  input,
   OnInit,
   signal,
 } from '@angular/core';
@@ -14,6 +15,7 @@ import { PortalApi } from '../../../core/services/portal-api';
 import { Toasts } from '../../../core/services/toast';
 import { apiErrorCode, apiErrorMessage } from '../../../core/utils/format';
 import { normalizePhone } from '../../../core/utils/mexico';
+import { safeCustomerReturnUrl } from '../../../core/utils/portal';
 import { ErrorNote } from '../../../shared/components/error-note/error-note';
 
 @Component({
@@ -28,6 +30,8 @@ export class AccountProfilePage implements OnInit {
   private readonly router = inject(Router);
   private readonly toasts = inject(Toasts);
   protected readonly t = t;
+
+  readonly returnUrl = input<string>();
 
   protected readonly user = this.auth.user;
   protected readonly name = signal('');
@@ -71,6 +75,7 @@ export class AccountProfilePage implements OnInit {
       this.phone.set(user.phone ?? '');
       this.detailsTouched.set(false);
       this.toasts.success(t('customer.profile.saved'));
+      if (this.returnUrl()) void this.router.navigateByUrl(safeCustomerReturnUrl(this.returnUrl()));
     } catch (reason) {
       this.detailsError.set(apiErrorMessage(reason));
     } finally {

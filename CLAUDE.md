@@ -57,10 +57,15 @@ Voz directa, sin emojis, sin cifras inventadas.
 
 ## Cómo está armado
 
+- Tres tipos de usuario con sesión propia (`X-Session`): cliente del portal (`portal`), personal
+  de óptica (`panel`, y la app sin encabezado) y administrador de la plataforma (`admin`). En la
+  web: `CustomerAuth`, `Auth` y `AdminAuth`; las llamadas salen con `ApiClient.withSession(...)`.
+- El público necesita cuenta con correo verificado para apartar; cada apartado tiene su chat
+  (por consulta periódica) y su cita para recoger.
 - `backend/src/core` es global: repositorios de todas las entidades y los servicios transversales.
   Las existencias solo se tocan con `StockService`, dentro de una transacción.
 - Cada área tiene su servicio del API y sus modelos con el mismo nombre en la web y en la app:
-  `core/services/{api,catalog-api,portal-api,clinic-api,money-api}.ts` y `core/models/*.ts`.
+  `core/services/{api,catalog-api,portal-api,clinic-api,money-api}.ts` (solo web: `admin-api.ts`) y `core/models/*.ts`.
 - Textos en `i18n/es/*.ts`, idénticos en los dos lados. Solo español de México.
 - La referencia del API está en `docs/api/`. Al cambiar una ruta, actualízala.
 - Mientras `SIMULATED_SERVICES=true`, los códigos son `000000` y correo, cobros, avisos y

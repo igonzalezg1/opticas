@@ -1,6 +1,7 @@
 import { ComponentRef, useEffect, useRef, useState } from 'react';
 import {
   KeyboardAvoidingView,
+  Linking,
   Platform,
   Pressable,
   ScrollView,
@@ -11,12 +12,13 @@ import {
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { environment } from '../../../environments/environment';
 import { useAuth } from '../../core/services/auth';
 import { useT } from '../../core/i18n/use-t';
 import { RootStackParamList } from '../../core/services/navigation';
 import { session } from '../../core/services/session';
 import { useToasts } from '../../core/services/toast';
-import { apiErrorCode, apiErrorMessage, firstName } from '../../core/utils/format';
+import { apiErrorBody, apiErrorCode, apiErrorMessage, firstName } from '../../core/utils/format';
 import { AppText } from '../../shared/components/app-text/app-text';
 import { Button } from '../../shared/components/button/button';
 import { ErrorNote } from '../../shared/components/error-note/error-note';
@@ -46,6 +48,7 @@ export function LoginPage() {
   const [touched, setTouched] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [wrongPortal, setWrongPortal] = useState<'portal' | 'admin' | null>(null);
 
   // Si la última vez marcó "Recuérdame", su correo ya viene escrito.
   useEffect(() => {
@@ -76,6 +79,7 @@ export function LoginPage() {
 
     setLoading(true);
     setError('');
+    setWrongPortal(null);
     auth
       // Al haber sesión la navegación cambia sola a las pantallas de la óptica.
       .login(email.trim().toLowerCase(), password, remember)
@@ -86,6 +90,10 @@ export function LoginPage() {
         if (apiErrorCode(reason) === 'EMAIL_NOT_VERIFIED') {
           navigation.navigate('VerifyEmail', { email: email.trim().toLowerCase() });
           return;
+        }
+        if (apiErrorCode(reason) === 'WRONG_PORTAL') {
+          const portal = apiErrorBody<{ portal?: string }>(reason)?.portal;
+          setWrongPortal(portal === 'admin' ? 'admin' : 'portal');
         }
         setError(apiErrorMessage(reason));
       });
@@ -197,6 +205,25 @@ export function LoginPage() {
               </View>
 
               <ErrorNote message={error} style={styles.error} />
+              {wrongPortal ? (
+                <View style={styles.error}>
+                  <AppText style={styles.wrongPortal}>{t('reservations.wrongPortalApp')}</AppText>
+                  <AppText
+                    weight="semibold"
+                    style={styles.link}
+                    accessibilityRole="link"
+                    onPress={() =>
+                      Linking.openURL(
+                        `${environment.webUrl}${
+                          wrongPortal === 'admin' ? '/admin/login' : '/cuenta/entrar'
+                        }`
+                      ).catch(() => undefined)
+                    }
+                  >
+                    {t(`admin.login.wrongPortal.${wrongPortal}`)}
+                  </AppText>
+                </View>
+              ) : null}
               <Button
                 variant="dark"
                 label={loading ? t('auth.login.submitting') : t('auth.login.submit')}
@@ -265,6 +292,7 @@ const styles = themed(() =>
     checkOn: { borderColor: colors.brand, backgroundColor: colors.brand },
     link: { flexShrink: 1, fontSize: 14, textAlign: 'right', color: colors.accentText },
     error: { marginBottom: 16 },
+    wrongPortal: { marginBottom: 8, fontSize: 14, lineHeight: 20, color: colors.muted },
     footer: {
       marginTop: 32,
       fontSize: 14,

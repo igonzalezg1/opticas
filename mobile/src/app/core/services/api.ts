@@ -56,7 +56,7 @@ export const api = {
     name?: string;
     phone?: string | null;
     currentPassword?: string;
-    newPassword?: string;
+    password?: string;
   }) => apiClient.patch<User>('/users/me', changes),
 
   states: () => apiClient.get<MexicoState[]>('/catalogs/states'),

@@ -437,8 +437,10 @@ function ReservationCard({
             style={[styles.muted, styles.lastText, unreadMessages > 0 && styles.lastUnread]}
             numberOfLines={2}
           >
-            {t(`reservations.lastFrom.${lastMessage.sender}`)}:{' '}
-            {previewMessage(lastMessage.body, 100)}
+            {`${t(`reservations.lastFrom.${lastMessage.sender}`)}: ${previewMessage(
+              lastMessage.body,
+              100
+            )}`}
           </AppText>
           {unreadMessages > 0 ? (
             <Badge label={tCount('reservations.unread', unreadMessages)} tone="dark" />
