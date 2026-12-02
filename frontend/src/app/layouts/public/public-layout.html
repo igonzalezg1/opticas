@@ -2,7 +2,7 @@
   href="#contenido"
   class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[60] focus:rounded-xl focus:bg-accent focus:px-4 focus:py-2 focus:text-on-accent"
 >
-  Ir al contenido
+  {{ t('common.skipToContent') }}
 </a>
 
 <header
@@ -10,31 +10,108 @@
   [class]="
     overHero() ? 'border-transparent bg-transparent text-white' : 'border-line bg-card text-fg'
   "
+  style="view-transition-name: site-header"
 >
   <div class="container-z flex h-16 items-center justify-between gap-6 lg:h-[72px]">
-    <a routerLink="/" class="shrink-0" aria-label="Ir al inicio">
+    <a
+      routerLink="/"
+      class="shrink-0"
+      [attr.aria-label]="t('common.goHome')"
+      (click)="mobileOpen.set(false)"
+    >
       <app-logo [onDark]="overHero()" />
     </a>
 
-    <nav class="hidden items-center gap-8 md:flex" aria-label="Principal">
-      @for (link of links; track link.fragment) {
+    <nav class="hidden items-center gap-8 lg:flex" [attr.aria-label]="t('nav.main')">
+      @for (link of links; track link.path) {
         <a
-          routerLink="/"
-          [fragment]="link.fragment"
+          [routerLink]="link.path"
           class="text-[15px] font-medium opacity-80 transition-opacity duration-150 hover:opacity-100"
         >
-          {{ link.label }}
+          {{ t(link.label) }}
         </a>
       }
     </nav>
 
-    <span
-      class="rounded-full px-3 py-1.5 text-[13px] leading-none font-semibold"
-      [class]="overHero() ? 'bg-white/10 text-white' : 'bg-accent-soft text-brand-fg'"
+    <div class="hidden items-center gap-2 lg:flex">
+      <app-theme-toggle [onDark]="overHero()" />
+      @if (auth.isLoggedIn()) {
+        <a routerLink="/panel" class="btn btn-primary">
+          {{ t('nav.goToOptica') }}
+          <app-icon name="arrow-right" class="size-5" />
+        </a>
+      } @else {
+        <a
+          routerLink="/panel/login"
+          class="btn"
+          [class]="overHero() ? 'text-white hover:bg-white/10' : 'text-fg hover:bg-surface'"
+        >
+          {{ t('nav.login') }}
+        </a>
+        <a routerLink="/panel/register" class="btn btn-primary">{{ t('nav.freeTrial') }}</a>
+      }
+    </div>
+
+    <button
+      type="button"
+      class="flex size-11 cursor-pointer items-center justify-center rounded-xl transition duration-150 hover:bg-current/10 lg:hidden"
+      [attr.aria-expanded]="mobileOpen()"
+      aria-controls="menu-movil"
+      [attr.aria-label]="t(mobileOpen() ? 'nav.closeMenu' : 'nav.openMenu')"
+      (click)="mobileOpen.set(!mobileOpen())"
     >
-      {{ product.status }}
-    </span>
+      <app-icon [name]="mobileOpen() ? 'x-mark' : 'bars-3'" class="size-6" />
+    </button>
   </div>
+
+  @if (mobileOpen()) {
+    <nav
+      id="menu-movil"
+      class="max-h-[calc(100svh-4rem)] overflow-y-auto border-t border-line bg-card lg:hidden"
+      [attr.aria-label]="t('nav.main')"
+      animate.enter="menu-in"
+      animate.leave="menu-out"
+    >
+      <ul class="container-z flex flex-col py-3">
+        @for (link of links; track link.path) {
+          <li>
+            <a
+              [routerLink]="link.path"
+              class="flex min-h-12 items-center text-[17px] font-medium"
+              (click)="mobileOpen.set(false)"
+            >
+              {{ t(link.label) }}
+            </a>
+          </li>
+        }
+        <li class="mt-2 flex items-center justify-between border-t border-line pt-3">
+          <app-theme-toggle />
+        </li>
+        <li class="mt-2 flex flex-col gap-2 border-t border-line pt-4">
+          @if (auth.isLoggedIn()) {
+            <a routerLink="/panel" class="btn btn-primary w-full" (click)="mobileOpen.set(false)">
+              {{ t('nav.goToOptica') }}
+            </a>
+          } @else {
+            <a
+              routerLink="/panel/login"
+              class="btn btn-secondary w-full"
+              (click)="mobileOpen.set(false)"
+            >
+              {{ t('nav.login') }}
+            </a>
+            <a
+              routerLink="/panel/register"
+              class="btn btn-primary w-full"
+              (click)="mobileOpen.set(false)"
+            >
+              {{ t('nav.freeTrial') }}
+            </a>
+          }
+        </li>
+      </ul>
+    </nav>
+  }
 </header>
 
 <main id="contenido" class="min-h-screen">
@@ -42,26 +119,55 @@
 </main>
 
 <footer class="bg-brand-strong text-white">
-  <div class="container-z grid gap-10 py-16 sm:grid-cols-[1.6fr_1fr] lg:py-20">
+  <div class="container-z grid gap-10 py-16 sm:grid-cols-2 lg:grid-cols-[1.6fr_1fr_1fr] lg:py-20">
     <div>
       <app-logo [onDark]="true" />
-      <p class="mt-5 max-w-sm text-[15px] leading-relaxed text-white/65">
-        {{ product.category }}. {{ product.lead }}
+      <p class="mt-5 max-w-xs text-[15px] leading-relaxed text-white/65">
+        {{ t('nav.footer.blurb') }}
       </p>
     </div>
-    <nav aria-label="Producto">
-      <p class="text-[13px] font-semibold tracking-[0.08em] text-white uppercase">Producto</p>
+    <nav [attr.aria-label]="t('nav.footer.product')">
+      <p class="text-[13px] font-semibold tracking-[0.08em] text-white uppercase">
+        {{ t('nav.footer.product') }}
+      </p>
       <ul class="mt-5 space-y-3 text-[15px] text-white/65">
-        @for (link of links; track link.fragment) {
-          <li>
-            <a
-              routerLink="/"
-              [fragment]="link.fragment"
-              class="transition-colors hover:text-white"
-              >{{ link.label }}</a
-            >
-          </li>
-        }
+        <li>
+          <a routerLink="/opticas" class="transition-colors hover:text-white">{{
+            t('nav.findOpticas')
+          }}</a>
+        </li>
+        <li>
+          <a routerLink="/para-opticas" class="transition-colors hover:text-white">{{
+            t('nav.forOpticas')
+          }}</a>
+        </li>
+        <li>
+          <a routerLink="/panel/login" class="transition-colors hover:text-white">{{
+            t('nav.login')
+          }}</a>
+        </li>
+        <li>
+          <a routerLink="/panel/register" class="transition-colors hover:text-white">{{
+            t('nav.createAccount')
+          }}</a>
+        </li>
+      </ul>
+    </nav>
+    <nav [attr.aria-label]="t('nav.footer.legal')">
+      <p class="text-[13px] font-semibold tracking-[0.08em] text-white uppercase">
+        {{ t('nav.footer.legal') }}
+      </p>
+      <ul class="mt-5 space-y-3 text-[15px] text-white/65">
+        <li>
+          <a routerLink="/terms" class="transition-colors hover:text-white">{{
+            t('nav.footer.terms')
+          }}</a>
+        </li>
+        <li>
+          <a routerLink="/privacy" class="transition-colors hover:text-white">{{
+            t('nav.footer.privacy')
+          }}</a>
+        </li>
       </ul>
     </nav>
   </div>
@@ -69,7 +175,7 @@
     <div
       class="flex flex-col gap-4 border-t border-white/10 py-6 text-sm text-white/55 sm:flex-row sm:items-center sm:justify-between"
     >
-      <p>© {{ year }} {{ product.name }}. {{ product.rights }}</p>
+      <p>{{ t('nav.footer.rights', { year }) }}</p>
       <app-zelunko-seal class="text-white" />
     </div>
   </div>

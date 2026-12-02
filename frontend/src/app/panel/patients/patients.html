@@ -1,0 +1,96 @@
+<div class="page-narrow page-in">
+  <div class="flex flex-wrap items-start justify-between gap-3">
+    <div>
+      <h1 class="page-title">{{ t('patients.title') }}</h1>
+      <p class="mt-1 text-muted">{{ t('patients.lead') }}</p>
+    </div>
+    <a routerLink="/panel/patients/new" class="btn btn-primary">
+      <app-icon name="user-plus" class="size-5" />
+      {{ t('patients.new') }}
+    </a>
+  </div>
+
+  <div class="mt-6 space-y-3">
+    <div class="relative">
+      <label class="sr-only" for="patients-search">{{ t('patients.search.label') }}</label>
+      <app-icon
+        name="magnifying-glass"
+        class="pointer-events-none absolute top-1/2 left-3.5 size-5 -translate-y-1/2 text-subtle"
+      />
+      <input
+        #box
+        id="patients-search"
+        class="field pl-11"
+        type="search"
+        autocomplete="off"
+        [placeholder]="t('patients.search.placeholder')"
+        [value]="typed()"
+        (input)="typed.set(box.value)"
+      />
+    </div>
+    <app-segmented [options]="scopes" [(value)]="scope" [label]="t('patients.filter.label')" />
+  </div>
+
+  <app-error-note class="mt-4" [message]="list.error()" />
+
+  @if (list.loading()) {
+    <div class="mt-6 space-y-2" aria-hidden="true">
+      @for (n of [1, 2, 3, 4, 5]; track n) {
+        <div class="skeleton h-[68px]"></div>
+      }
+    </div>
+  } @else if (list.items().length === 0 && !list.error()) {
+    <div class="card mt-6 p-8 text-center">
+      @if (searching) {
+        <p class="h-app-3">{{ t('patients.search.empty') }}</p>
+      } @else {
+        <p class="h-app-3">{{ t('patients.empty.title') }}</p>
+        <p class="mx-auto mt-1 max-w-sm text-muted">{{ t('patients.empty.body') }}</p>
+        <a routerLink="/panel/patients/new" class="btn btn-primary mt-5">
+          {{ t('patients.empty.action') }}
+        </a>
+      }
+    </div>
+  } @else {
+    <p class="text-small mt-5 mb-2 text-muted">{{ tCount('patients.count', list.total()) }}</p>
+    <ul class="card divide-y divide-line overflow-hidden">
+      @for (patient of list.items(); track patient.id) {
+        <li>
+          <a [routerLink]="['/panel/patients', patient.id]" class="row-link min-h-[68px]">
+            <app-avatar [name]="patient.fullName" [size]="40" [colorKey]="patient.id" />
+            <span class="min-w-0 flex-1">
+              <span class="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                <span class="truncate font-semibold">{{ patient.fullName }}</span>
+                @if (patient.isProspect) {
+                  <span class="badge badge-info">{{ t('patients.prospect') }}</span>
+                }
+              </span>
+              <span class="text-small block truncate text-muted">
+                {{ patient.phone ? formatPhone(patient.phone) : t('patients.noPhone') }}
+                @if (patient.age !== null) {
+                  · {{ t('patients.age', { age: patient.age }) }}
+                }
+                @if (patient.email) {
+                  · {{ patient.email }}
+                }
+              </span>
+            </span>
+            <app-icon name="chevron-right" class="size-5 text-subtle" />
+          </a>
+        </li>
+      }
+    </ul>
+    @if (!list.done()) {
+      <div class="mt-4 flex justify-center">
+        <button
+          type="button"
+          class="btn btn-secondary"
+          [disabled]="list.loadingMore()"
+          (click)="list.loadMore()"
+        >
+          {{ list.loadingMore() ? t('common.loading') : t('common.seeMore') }}
+        </button>
+      </div>
+    }
+  }
+</div>

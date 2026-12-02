@@ -8,10 +8,27 @@ RentaFácil.
 
 | Carpeta | Qué es | Tecnología |
 | --- | --- | --- |
-| `backend/` | API | NestJS 11 |
-| `frontend/` | La web: landing en `/` | Angular 22 (standalone, signals) + Tailwind 4 |
-| `mobile/` | La app de iOS y Android (las mismas pantallas que la web) | React Native 0.87 |
+| `backend/` | API: cuentas, ópticas, portal público, inventario, pacientes, ventas, caja… | NestJS 11 + TypeORM + PostgreSQL |
+| `frontend/` | La web: el portal público en `/` y el sistema de la óptica en `/panel` | Angular 22 (standalone, signals) + Tailwind 4 |
+| `mobile/` | La app de iOS y Android para el personal (las mismas pantallas que `/panel`) | React Native 0.87 |
 | `deploy/` | Despliegue en el servidor de Zelunko | Docker Compose + Caddy |
+| `docs/` | De qué va el producto (`producto.md`) y la referencia del API (`api/`) | |
+
+## La web
+
+| Ruta | Qué es |
+| --- | --- |
+| `/` | Portal: buscador de lentes, lentes recientes y ópticas |
+| `/lentes`, `/lentes/:id` | Búsqueda en todas las ópticas y detalle con existencia por sucursal y **Apartar** |
+| `/opticas`, `/opticas/:slug` | Directorio y perfil de cada óptica con su catálogo |
+| `/mis-apartados` | La persona ve y cancela sus apartados con su teléfono |
+| `/para-opticas` | Presentación del sistema para dueños |
+| `/terms`, `/privacy` | Textos legales (provisionales) |
+| `/panel/login`, `/panel/register`, … | Acceso del personal |
+| `/panel` | El sistema: inicio, apartados, ventas, pacientes, agenda, laboratorio, inventario, seguimiento, caja, facturas, reportes y la configuración de la óptica |
+
+Cada pantalla de `/panel` vive en `frontend/src/app/panel/<pantalla>/` y tiene su par en
+`mobile/src/app/pages/<pantalla>/`. El portal público solo existe en la web.
 
 ## Qué hace
 
@@ -28,8 +45,20 @@ RentaFácil.
 | Sucursales y permisos | Dueño, optometrista, vendedor, caja y laboratorio |
 | Reportes | Ventas, productos, trabajos atrasados y saldos por cobrar |
 
-Hoy existe la landing (web) y la pantalla de bienvenida (app); los módulos se construyen sobre
-esta base.
+## Lo que todavía es simulado
+
+Con `SIMULATED_SERVICES=true` (así viene) nada sale a un proveedor:
+
+| Qué | Hoy | Para hacerlo real |
+| --- | --- | --- |
+| Códigos de activación, de contraseña y de teléfono | Siempre `000000` | Brevo por SMTP (`SMTP_*`) y `SIMULATED_SERVICES=false` |
+| Correos | Se escriben en el log del API | Igual |
+| Suscripción de la óptica | Tarjeta de prueba que no cobra (`4242…` aprueba, `…0002` rechaza) | Llaves de Conekta (`CONEKTA_*`) |
+| Avisos por WhatsApp/SMS a pacientes | Quedan en la tabla `messages`; el personal los manda con su WhatsApp desde el enlace | Falta elegir proveedor |
+| Facturas CFDI | Folio fiscal simulado, sin validez ante el SAT | Falta contratar un PAC |
+
+Los pagos de mostrador (efectivo, tarjeta, transferencia) solo se registran: no pasan por
+ninguna pasarela. Los precios de los planes (`backend/src/billing/plans.ts`) son provisionales.
 
 ## Dos reglas para todo el proyecto
 
@@ -45,24 +74,39 @@ y el sistema de la óptica) en [`docs/producto.md`](docs/producto.md).
 
 ## Arrancar en local
 
-Requisitos: Node 22+ y, para la app, Xcode / Android Studio.
+Requisitos: Node 22+, PostgreSQL y, para la app, Xcode / Android Studio.
 
 ```sh
 npm install                 # instala backend, frontend y mobile
-npm run dev                 # API (3000), web (4200) y Metro
-npm run ios                 # o: npm run android
+cp backend/.env.example backend/.env
+cp frontend/.env.example frontend/.env
+cp mobile/.env.example mobile/.env
+npm --prefix backend run crypto:keygen   # imprime el par de llaves del cifrado
 ```
 
-- API: `http://localhost:3000/api/health`
-- Web: `http://localhost:4200` (redirige `/api` al API)
+`crypto:keygen` imprime `PAYLOAD_PRIVATE_KEY=…` (va en `backend/.env`) y la pública, que va en
+`NG_APP_PAYLOAD_PUBLIC_KEY` (`frontend/.env`) y en `APP_PAYLOAD_PUBLIC_KEY` (`mobile/.env`). En
+`backend/.env` pon también `JWT_SECRET` (`openssl rand -hex 48`) y tu usuario de PostgreSQL. Con
+`DB_SYNCHRONIZE=true` la base y el esquema se crean solos.
+
+```sh
+npm run dev                 # API (3000), web (4200) y Metro
+npm run ios                 # o: npm run android
+SEED_DEMO_PASSWORD=<12 o más> npm --prefix backend run seed:demo   # óptica de demostración
+```
+
+- Web: `http://localhost:4200` · API: `http://localhost:3000/api/health` · Swagger: `/api/docs`
+- La óptica de demostración entra con `demo@nitido.zelunko.com` y la contraseña que pusiste.
 
 En iOS, la primera vez: `cd mobile/ios && bundle install && bundle exec pod install`.
+
+Al cambiar una entidad: `npm --prefix backend run migration:generate src/migrations/<Nombre>`.
 
 ## Pruebas
 
 ```sh
-npm test
-npm run lint
+npm test       # paridad web/app + unitarias y e2e del API, web y app
+npm run lint   # API y app (eslint + tsc)
 ```
 
 ## Sistema de diseño
@@ -77,8 +121,7 @@ de color, iguales en la web y en la app:
 | `accent-strong` (texto) | `#8A5B00` |
 
 Están en `frontend/src/styles.css` (`@theme`) y `mobile/src/app/shared/theme/colors.ts`. El logo
-actual es provisional (una lente con su reflejo + el nombre). La app usa por ahora la tipografía
-del sistema; falta incluir Plus Jakarta Sans.
+actual es provisional (una lente con su reflejo + el nombre).
 
 ## Desplegar
 

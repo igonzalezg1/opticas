@@ -1,0 +1,116 @@
+<app-auth-shell
+  [eyebrow]="t('auth.login.showcase.eyebrow')"
+  [title]="t('auth.login.showcase.title')"
+  [text]="t('auth.login.showcase.text')"
+  [points]="[
+    t('auth.login.showcase.pointSchedule'),
+    t('auth.login.showcase.pointRecord'),
+    t('auth.login.showcase.pointPosture'),
+  ]"
+>
+  <p class="text-small text-muted">{{ t('auth.login.kicker') }}</p>
+  <h1 class="mt-2 text-[34px] leading-[38px] font-extrabold tracking-[-0.03em]">
+    {{ t('auth.login.titleLine1') }}<br />{{ t('auth.login.titleLine2') }}
+  </h1>
+  <p class="mt-3 mb-8 text-[15px] text-muted">{{ t('auth.login.lead') }}</p>
+
+  <form (ngSubmit)="submit()" novalidate>
+    <div class="mb-4">
+      <label class="field-label" for="login-email">
+        {{ t('auth.fields.email') }} <span class="text-danger-strong">*</span>
+      </label>
+      <div class="relative">
+        <app-icon
+          name="envelope"
+          class="pointer-events-none absolute top-3.5 left-3.5 size-5 text-subtle"
+        />
+        <input
+          id="login-email"
+          name="email"
+          type="email"
+          class="field pl-11"
+          [placeholder]="t('auth.fields.emailPlaceholder')"
+          autocomplete="username"
+          autocapitalize="none"
+          spellcheck="false"
+          [(ngModel)]="email"
+          [attr.aria-invalid]="touched() && !emailValid()"
+        />
+      </div>
+      @if (touched() && !emailValid()) {
+        <p class="field-error" aria-live="polite">{{ t('auth.fields.emailInvalid') }}</p>
+      }
+    </div>
+
+    <div class="mb-4">
+      <label class="field-label" for="login-password">
+        {{ t('auth.fields.password') }} <span class="text-danger-strong">*</span>
+      </label>
+      <div class="relative">
+        <app-icon
+          name="lock-closed"
+          class="pointer-events-none absolute top-3.5 left-3.5 size-5 text-subtle"
+        />
+        <input
+          id="login-password"
+          name="password"
+          [type]="showPassword() ? 'text' : 'password'"
+          class="field px-11"
+          autocomplete="current-password"
+          autocapitalize="none"
+          spellcheck="false"
+          [attr.autofocus]="returnedEmail() ? '' : null"
+          [(ngModel)]="password"
+          [attr.aria-invalid]="touched() && !password()"
+        />
+        <button
+          type="button"
+          class="absolute top-1 right-1 flex size-10 cursor-pointer items-center justify-center rounded-lg text-subtle transition-colors hover:text-fg"
+          [attr.aria-label]="
+            t(showPassword() ? 'auth.login.hidePassword' : 'auth.login.showPassword')
+          "
+          (click)="showPassword.set(!showPassword())"
+        >
+          <app-icon [name]="showPassword() ? 'eye-slash' : 'eye'" class="size-5" />
+        </button>
+      </div>
+      @if (touched() && !password()) {
+        <p class="field-error" aria-live="polite">{{ t('auth.login.passwordRequired') }}</p>
+      }
+    </div>
+
+    <div class="mb-6 flex flex-wrap items-center justify-between gap-3">
+      <label class="flex min-h-11 cursor-pointer items-center gap-2.5 text-[15px] font-medium">
+        <input
+          type="checkbox"
+          name="remember"
+          class="size-[22px] cursor-pointer rounded-md accent-brand"
+          [(ngModel)]="remember"
+        />
+        {{ t('auth.login.remember') }}
+      </label>
+      <a
+        routerLink="/panel/forgot-password"
+        [queryParams]="{ email: emailValid() ? cleanEmail() : null }"
+        class="link text-[15px]"
+      >
+        {{ t('auth.login.forgot') }}
+      </a>
+    </div>
+
+    <app-error-note class="mb-4" [message]="error()" />
+    <button type="submit" class="btn btn-dark w-full" [disabled]="loading()">
+      @if (loading()) {
+        {{ t('auth.login.submitting') }}
+      } @else {
+        {{ t('auth.login.submit') }}
+        <app-icon name="arrow-right" class="size-5" />
+      }
+    </button>
+  </form>
+
+  <p class="mt-8 text-center text-sm text-muted">
+    {{ t('auth.login.noAccount') }}
+    <a routerLink="/panel/register" class="link">{{ t('auth.login.createAccount') }}</a>
+  </p>
+</app-auth-shell>

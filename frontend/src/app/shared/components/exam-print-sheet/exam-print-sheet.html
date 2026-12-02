@@ -1,0 +1,149 @@
+<article
+  class="mx-auto flex w-full max-w-[460px] flex-col bg-white p-7 text-[13px] leading-[1.5] text-[#15102b] shadow-card ring-1 ring-[#e6e3f0] print:m-0 print:min-h-[8.5in] print:w-[5.5in] print:max-w-none print:p-[0.5in] print:text-[10pt] print:shadow-none print:ring-0"
+  [attr.aria-label]="t('exams.print.sheetLabel')"
+>
+  <header class="flex items-start gap-3 border-b border-[#d2cde3] pb-4">
+    @if (logo(); as src) {
+      <img [src]="src" alt="" class="h-11 w-auto max-w-[96px] shrink-0 object-contain" />
+    }
+    <div class="min-w-0">
+      <p class="text-[17px] leading-tight font-bold tracking-[-0.01em] print:text-[14pt]">
+        {{ print().optica.name }}
+      </p>
+      <p class="mt-0.5 text-[#5e5878]">{{ print().branch.name }}</p>
+      @if (place()) {
+        <p class="text-[12px] text-[#5e5878] print:text-[8.5pt]">{{ place() }}</p>
+      }
+      @if (phone()) {
+        <p class="text-[12px] text-[#5e5878] print:text-[8.5pt]">{{ phone() }}</p>
+      }
+    </div>
+  </header>
+
+  <section class="mt-5 flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
+    <div>
+      <p
+        class="text-[11px] font-semibold tracking-[0.08em] text-[#5e5878] uppercase print:text-[8pt]"
+      >
+        {{ t('exams.print.title') }}
+      </p>
+      <p class="text-[17px] leading-tight font-bold print:text-[13pt]">
+        {{ print().patient.fullName }}
+      </p>
+      @if (print().patient.age !== null) {
+        <p class="text-[#5e5878]">{{ t('exams.print.age', { age: print().patient.age ?? 0 }) }}</p>
+      }
+    </div>
+    <p class="text-[#5e5878]">{{ date() }}</p>
+  </section>
+
+  <table class="mt-5 w-full border-collapse tabular-nums">
+    <caption class="sr-only">
+      {{
+        t('exams.print.tableLabel')
+      }}
+    </caption>
+    <thead>
+      <tr
+        class="text-[11px] font-semibold tracking-[0.06em] text-[#5e5878] uppercase print:text-[7.5pt]"
+      >
+        <th scope="col" class="w-10 border-b border-[#d2cde3] py-2 text-left"></th>
+        <th scope="col" class="border-b border-[#d2cde3] py-2 text-right">
+          {{ t('exams.rx.fields.sphere') }}
+        </th>
+        <th scope="col" class="border-b border-[#d2cde3] py-2 text-right">
+          {{ t('exams.rx.fields.cylinder') }}
+        </th>
+        <th scope="col" class="border-b border-[#d2cde3] py-2 text-right">
+          {{ t('exams.rx.fields.axis') }}
+        </th>
+        @if (showAdd()) {
+          <th scope="col" class="border-b border-[#d2cde3] py-2 text-right">
+            {{ t('exams.rx.fields.add') }}
+          </th>
+        }
+        @if (showPrism()) {
+          <th scope="col" class="border-b border-[#d2cde3] py-2 text-right">
+            {{ t('exams.rx.fields.prism') }}
+          </th>
+        }
+      </tr>
+    </thead>
+    <tbody>
+      @for (row of eyes(); track row.key) {
+        <tr class="text-[16px] font-semibold print:text-[12pt]">
+          <th
+            scope="row"
+            class="border-b border-[#e6e3f0] py-3 text-left text-[13px] font-bold print:text-[10pt]"
+          >
+            {{ t('exams.rx.eyes.' + row.key) }}
+          </th>
+          <td class="border-b border-[#e6e3f0] py-3 text-right">
+            {{ formatDiopter(row.eye.sphere) }}
+          </td>
+          <td class="border-b border-[#e6e3f0] py-3 text-right">
+            {{ row.eye.cylinder ? formatDiopter(row.eye.cylinder) : '—' }}
+          </td>
+          <td class="border-b border-[#e6e3f0] py-3 text-right">
+            {{ row.eye.cylinder ? formatAxis(row.eye.axis) : '—' }}
+          </td>
+          @if (showAdd()) {
+            <td class="border-b border-[#e6e3f0] py-3 text-right">
+              {{ row.eye.add ? formatDiopter(row.eye.add) : '—' }}
+            </td>
+          }
+          @if (showPrism()) {
+            <td class="border-b border-[#e6e3f0] py-3 text-right">
+              @if (row.eye.prism) {
+                {{ row.eye.prism }}
+                {{ row.eye.prismBase ? t('exams.rx.bases.' + row.eye.prismBase) : '' }}
+              } @else {
+                {{ '—' }}
+              }
+            </td>
+          }
+        </tr>
+      }
+    </tbody>
+  </table>
+
+  @if (measures().length) {
+    <dl class="mt-4 flex flex-wrap gap-x-5 gap-y-1">
+      @for (measure of measures(); track measure.key) {
+        <div class="flex gap-1.5">
+          <dt class="text-[#5e5878]">{{ t('exams.rx.measures.' + measure.key) }}</dt>
+          <dd class="font-semibold tabular-nums">{{ measure.value }} mm</dd>
+        </div>
+      }
+    </dl>
+  }
+
+  @if (print().recommendation) {
+    <section class="mt-5">
+      <p
+        class="text-[11px] font-semibold tracking-[0.08em] text-[#5e5878] uppercase print:text-[8pt]"
+      >
+        {{ t('exams.print.recommendation') }}
+      </p>
+      <p class="mt-1 whitespace-pre-line">{{ print().recommendation }}</p>
+    </section>
+  }
+
+  @if (print().nextExamOn) {
+    <p class="mt-4">
+      <span class="text-[#5e5878]">{{ t('exams.print.nextExam') }}</span>
+      <span class="font-semibold"> {{ calendarDate(print().nextExamOn ?? '') }}</span>
+    </p>
+  }
+
+  <div class="mt-auto pt-14">
+    <div class="ml-auto w-56 border-t border-[#15102b] pt-1.5 text-center">
+      <p class="font-semibold">{{ print().optometrist?.name ?? t('exams.print.optometrist') }}</p>
+      <p class="text-[12px] text-[#5e5878] print:text-[8.5pt]">{{ t('exams.print.signature') }}</p>
+    </div>
+  </div>
+
+  <footer class="mt-6 text-[#8f89a8]">
+    <app-zelunko-seal />
+  </footer>
+</article>

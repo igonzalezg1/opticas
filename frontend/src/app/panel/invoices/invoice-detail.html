@@ -1,0 +1,232 @@
+<div class="page page-in">
+  <a routerLink="/panel/invoices" class="link inline-flex items-center gap-1 text-sm print:hidden">
+    <app-icon name="arrow-left" class="size-4" />
+    {{ t('invoices.detail.back') }}
+  </a>
+
+  @if (loading()) {
+    <div class="skeleton mt-4 h-10 w-64 rounded-xl"></div>
+    <div class="skeleton mt-6 h-96 rounded-2xl"></div>
+  } @else if (error()) {
+    <app-error-note class="mt-6" [message]="error()" />
+  } @else if (invoice(); as data) {
+    <div class="mt-3 flex flex-wrap items-center justify-between gap-3 print:hidden">
+      <div class="flex flex-wrap items-center gap-3">
+        <h1 class="page-title tabular-nums">
+          {{ t('invoices.detail.title', { folio: data.folio }) }}
+        </h1>
+        <span class="badge" [class]="data.status === 'stamped' ? 'badge-success' : 'badge-danger'">
+          {{ t('invoices.status.' + data.status) }}
+        </span>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <button type="button" class="btn btn-secondary" (click)="print()">
+          <app-icon name="printer" class="size-5" />
+          {{ t('invoices.detail.print') }}
+        </button>
+        @if (canCancel()) {
+          <button type="button" class="btn btn-danger" (click)="openCancel()">
+            {{ t('invoices.detail.cancel') }}
+          </button>
+        }
+      </div>
+    </div>
+
+    <app-money-print>
+      <article class="card mt-5 p-6 print:border-0 print:p-0 print:shadow-none">
+        @if (data.simulated) {
+          <p class="note note-warning font-semibold" role="note">
+            {{ data.legend ?? t('invoices.simulatedBanner') }}
+          </p>
+        }
+        @if (data.status === 'cancelled') {
+          <p class="note note-danger mt-3" role="note">
+            {{
+              t('invoices.detail.cancelledInfo', {
+                date: cancelledOn(data),
+                reason: data.cancelReason ?? '',
+              })
+            }}
+          </p>
+        }
+
+        <header class="mt-5 flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <p class="over-label">CFDI 4.0</p>
+            <p class="h-app-2 tabular-nums">{{ data.folio }}</p>
+            <p class="text-small mt-1 text-muted">
+              {{ t('invoices.detail.sale') }}
+              <a [routerLink]="['/panel/sales', data.sale.id]" class="link">{{
+                data.sale.folio
+              }}</a>
+            </p>
+          </div>
+          <dl class="text-right text-[15px]">
+            <div>
+              <dt class="over-label">{{ t('invoices.detail.stampedAt') }}</dt>
+              <dd class="tabular-nums">{{ data.stampedLocal }}</dd>
+            </div>
+            <div class="mt-2">
+              <dt class="over-label">{{ t('invoices.detail.expeditionPlace') }}</dt>
+              <dd class="tabular-nums">{{ data.branch.postalCode ?? data.issuer.postalCode }}</dd>
+            </div>
+          </dl>
+        </header>
+
+        <div class="mt-6 grid gap-6 sm:grid-cols-2">
+          <section>
+            <h2 class="over-label mb-2">{{ t('invoices.detail.issuer') }}</h2>
+            <p class="font-semibold">{{ data.issuer.legalName }}</p>
+            <p class="text-[15px]">{{ t('invoices.detail.rfc') }}: {{ data.issuer.rfc }}</p>
+            <p class="text-[15px] text-muted">
+              {{ t('invoices.detail.taxRegime') }}: {{ data.issuer.taxRegime }}
+              @if (data.issuer.taxRegimeName) {
+                · {{ data.issuer.taxRegimeName }}
+              }
+            </p>
+            <p class="text-[15px] text-muted">
+              {{ t('invoices.detail.postalCode') }}: {{ data.issuer.postalCode }}
+            </p>
+          </section>
+          <section>
+            <h2 class="over-label mb-2">{{ t('invoices.detail.receiver') }}</h2>
+            <p class="font-semibold">{{ data.receiver.legalName }}</p>
+            <p class="text-[15px]">{{ t('invoices.detail.rfc') }}: {{ data.receiver.rfc }}</p>
+            <p class="text-[15px] text-muted">
+              {{ t('invoices.detail.taxRegime') }}: {{ data.receiver.taxRegime }}
+              @if (data.receiver.taxRegimeName) {
+                · {{ data.receiver.taxRegimeName }}
+              }
+            </p>
+            <p class="text-[15px] text-muted">
+              {{ t('invoices.detail.cfdiUse') }}: {{ data.receiver.cfdiUse }}
+              @if (data.receiver.cfdiUseName) {
+                · {{ data.receiver.cfdiUseName }}
+              }
+            </p>
+            <p class="text-[15px] text-muted">
+              {{ t('invoices.detail.postalCode') }}: {{ data.receiver.postalCode }}
+            </p>
+          </section>
+        </div>
+
+        <section class="mt-6">
+          <h2 class="over-label mb-2">{{ t('invoices.detail.concepts') }}</h2>
+          <div class="overflow-x-auto">
+            <table class="w-full min-w-[520px] border-collapse text-left text-[15px] tabular-nums">
+              <thead>
+                <tr class="border-b border-line text-small text-muted">
+                  <th class="py-2 pr-3 font-semibold">{{ t('invoices.detail.description') }}</th>
+                  <th class="px-2 py-2 text-right font-semibold">
+                    {{ t('invoices.detail.quantity') }}
+                  </th>
+                  <th class="px-2 py-2 text-right font-semibold">
+                    {{ t('invoices.detail.unitPrice') }}
+                  </th>
+                  <th class="px-2 py-2 text-right font-semibold">
+                    {{ t('invoices.detail.discount') }}
+                  </th>
+                  <th class="py-2 pl-2 text-right font-semibold">
+                    {{ t('invoices.detail.amount') }}
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (concept of data.concepts; track $index) {
+                  <tr class="border-b border-line align-top">
+                    <td class="py-2.5 pr-3 font-sans">{{ concept.description }}</td>
+                    <td class="px-2 py-2.5 text-right">{{ concept.quantity }}</td>
+                    <td class="px-2 py-2.5 text-right">{{ pesos(concept.unitPrice) }}</td>
+                    <td class="px-2 py-2.5 text-right">
+                      {{ concept.discount ? pesos(concept.discount) : '' }}
+                    </td>
+                    <td class="py-2.5 pl-2 text-right">{{ pesos(concept.amount) }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <div class="mt-6 grid gap-6 sm:grid-cols-[minmax(0,1fr)_280px]">
+          <dl class="space-y-2 text-[15px]">
+            <div>
+              <dt class="over-label">{{ t('invoices.detail.paymentForm') }}</dt>
+              <dd>
+                {{ data.paymentForm }}{{ data.paymentFormName ? ' · ' + data.paymentFormName : '' }}
+              </dd>
+            </div>
+            <div>
+              <dt class="over-label">{{ t('invoices.detail.paymentMethod') }}</dt>
+              <dd>
+                {{ data.paymentMethod
+                }}{{ data.paymentMethodName ? ' · ' + data.paymentMethodName : '' }}
+              </dd>
+            </div>
+            <div>
+              <dt class="over-label">{{ t('invoices.detail.fiscalFolio') }}</dt>
+              <dd class="font-mono text-[13px] break-all">{{ data.uuid }}</dd>
+            </div>
+          </dl>
+          <dl class="space-y-1.5 text-[15px] tabular-nums">
+            @if (data.saleDiscount > 0) {
+              <div class="flex justify-between gap-3">
+                <dt class="text-muted">{{ t('invoices.detail.saleDiscount') }}</dt>
+                <dd>-{{ pesos(data.saleDiscount) }}</dd>
+              </div>
+            }
+            <div class="flex justify-between gap-3">
+              <dt class="text-muted">{{ t('invoices.detail.subtotal') }}</dt>
+              <dd>{{ pesos(data.subtotal) }}</dd>
+            </div>
+            <div class="flex justify-between gap-3">
+              <dt class="text-muted">{{ t('invoices.detail.tax') }}</dt>
+              <dd>{{ pesos(data.tax) }}</dd>
+            </div>
+            <div class="flex items-baseline justify-between gap-3 border-t border-line pt-2">
+              <dt class="font-semibold">{{ t('invoices.detail.total') }}</dt>
+              <dd class="h-app-3">{{ pesos(data.total) }}</dd>
+            </div>
+          </dl>
+        </div>
+        <p class="text-small mt-5 text-muted">{{ t('invoices.detail.pricesNote') }}</p>
+        @if (data.simulated) {
+          <p class="mt-4 text-center text-[13px] font-semibold uppercase tracking-wide">
+            {{ t('invoices.simulatedBanner') }}
+          </p>
+        }
+        <p class="mt-4 hidden text-[12px] print:block"><app-zelunko-seal /></p>
+      </article>
+    </app-money-print>
+
+    <app-modal
+      [open]="cancelOpen()"
+      [title]="t('invoices.cancel.title')"
+      (closed)="cancelOpen.set(false)"
+    >
+      <p class="text-muted">{{ t('invoices.cancel.text') }}</p>
+      <label class="field-label mt-4" for="inv-reason">{{ t('invoices.cancel.reason') }}</label>
+      <textarea
+        id="inv-reason"
+        class="field"
+        maxlength="200"
+        [placeholder]="t('invoices.cancel.reasonPlaceholder')"
+        [(ngModel)]="reason"
+      ></textarea>
+      <app-error-note class="mt-3" [message]="actionError()" />
+      <div modal-footer class="flex justify-end gap-2">
+        <button type="button" class="btn btn-ghost" (click)="cancelOpen.set(false)">
+          {{ t('invoices.cancel.keep') }}
+        </button>
+        <button
+          type="button"
+          class="btn btn-danger"
+          [disabled]="saving() || reason.trim().length < 3"
+          (click)="cancel()"
+        >
+          {{ t('invoices.cancel.confirm') }}
+        </button>
+      </div>
+    </app-modal>
+  }
+</div>

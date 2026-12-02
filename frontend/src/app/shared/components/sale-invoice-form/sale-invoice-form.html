@@ -1,0 +1,132 @@
+<app-modal
+  [open]="open()"
+  size="lg"
+  [title]="t('invoices.form.title', { folio: sale().folio })"
+  [subtitle]="t('invoices.form.lead')"
+  (closed)="closed.emit()"
+>
+  @if (loading()) {
+    <div class="skeleton h-48 rounded-2xl"></div>
+  } @else {
+    <p class="note note-warning mb-4">{{ t('invoices.simulatedShort') }}</p>
+    @if (fiscalRequired()) {
+      <div class="note note-danger mb-4" role="alert">
+        <div>
+          <p class="font-semibold">{{ t('invoices.form.fiscalRequiredTitle') }}</p>
+          <p>{{ t('invoices.errors.FISCAL_REQUIRED') }}</p>
+          <a routerLink="/panel/settings/optica" class="link mt-2 inline-block">
+            {{ t('invoices.form.fiscalRequiredAction') }}
+          </a>
+        </div>
+      </div>
+    } @else {
+      <app-error-note class="mb-4" [message]="error()" />
+    }
+
+    <form id="invoice-form" class="grid gap-4 sm:grid-cols-2" (ngSubmit)="submit()" novalidate>
+      <div>
+        <label class="field-label" for="inv-rfc">{{ t('invoices.form.rfc') }}</label>
+        <input
+          id="inv-rfc"
+          class="field uppercase"
+          name="rfc"
+          maxlength="13"
+          autocomplete="off"
+          [attr.aria-invalid]="!rfcValid()"
+          [(ngModel)]="form.rfc"
+        />
+        @if (!rfcValid()) {
+          <p class="field-error">{{ t('invoices.form.rfcInvalid') }}</p>
+        }
+      </div>
+      <div>
+        <label class="field-label" for="inv-cp">{{ t('invoices.form.postalCode') }}</label>
+        <input
+          id="inv-cp"
+          class="field tabular-nums"
+          name="postalCode"
+          inputmode="numeric"
+          maxlength="5"
+          autocomplete="off"
+          [attr.aria-invalid]="!postalValid()"
+          [(ngModel)]="form.postalCode"
+        />
+        @if (!postalValid()) {
+          <p class="field-error">{{ t('invoices.form.postalInvalid') }}</p>
+        }
+      </div>
+      <div class="sm:col-span-2">
+        <label class="field-label" for="inv-name">{{ t('invoices.form.legalName') }}</label>
+        <input
+          id="inv-name"
+          class="field uppercase"
+          name="legalName"
+          maxlength="200"
+          autocomplete="off"
+          [(ngModel)]="form.legalName"
+        />
+        <p class="field-hint">{{ t('invoices.form.legalNameHint') }}</p>
+      </div>
+      <div>
+        <label class="field-label" for="inv-regime">{{ t('invoices.form.taxRegime') }}</label>
+        <select id="inv-regime" class="field" name="taxRegime" [(ngModel)]="form.taxRegime">
+          <option value="">{{ t('invoices.form.choose') }}</option>
+          @for (option of catalogs()?.taxRegimes ?? []; track option.key) {
+            <option [value]="option.key">{{ option.key }} · {{ option.description }}</option>
+          }
+        </select>
+      </div>
+      <div>
+        <label class="field-label" for="inv-use">{{ t('invoices.form.cfdiUse') }}</label>
+        <select id="inv-use" class="field" name="cfdiUse" [(ngModel)]="form.cfdiUse">
+          <option value="">{{ t('invoices.form.choose') }}</option>
+          @for (option of catalogs()?.cfdiUses ?? []; track option.key) {
+            <option [value]="option.key">{{ option.key }} · {{ option.description }}</option>
+          }
+        </select>
+      </div>
+      <div>
+        <label class="field-label" for="inv-form">{{ t('invoices.form.paymentForm') }}</label>
+        <select id="inv-form" class="field" name="paymentForm" [(ngModel)]="form.paymentForm">
+          <option value="">{{ t('invoices.form.auto') }}</option>
+          @for (option of catalogs()?.paymentForms ?? []; track option.key) {
+            <option [value]="option.key">{{ option.key }} · {{ option.description }}</option>
+          }
+        </select>
+      </div>
+      <div>
+        <label class="field-label" for="inv-method">{{ t('invoices.form.paymentMethod') }}</label>
+        <select id="inv-method" class="field" name="paymentMethod" [(ngModel)]="form.paymentMethod">
+          <option value="">{{ t('invoices.form.auto') }}</option>
+          @for (option of catalogs()?.paymentMethods ?? []; track option.key) {
+            <option [value]="option.key">{{ option.key }} · {{ option.description }}</option>
+          }
+        </select>
+      </div>
+      @if (canSave()) {
+        <label class="flex min-h-11 cursor-pointer items-center gap-3 text-[15px] sm:col-span-2">
+          <input
+            type="checkbox"
+            name="saveReceiver"
+            class="size-5 accent-[var(--color-brand)]"
+            [(ngModel)]="form.saveReceiver"
+          />
+          {{ t('invoices.form.saveReceiver') }}
+        </label>
+      }
+    </form>
+  }
+  <div modal-footer class="flex flex-wrap justify-end gap-2">
+    <button type="button" class="btn btn-ghost" (click)="closed.emit()">
+      {{ t('common.cancel') }}
+    </button>
+    <button
+      type="submit"
+      form="invoice-form"
+      class="btn btn-dark"
+      [disabled]="saving() || loading() || fiscalRequired()"
+    >
+      {{ t('invoices.form.submit') }}
+    </button>
+  </div>
+</app-modal>

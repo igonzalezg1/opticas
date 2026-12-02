@@ -1,0 +1,195 @@
+<div class="page page-in">
+  <div class="flex flex-wrap items-start justify-between gap-3">
+    <div>
+      <h1 class="page-title">{{ t('sales.list.title') }}</h1>
+      <p class="mt-1 text-muted">{{ t('sales.list.lead') }}</p>
+    </div>
+    @if (canSell()) {
+      <a routerLink="/panel/sales/new" class="btn btn-primary">
+        <app-icon name="plus" class="size-5" />
+        {{ t('sales.list.newSale') }}
+      </a>
+    }
+  </div>
+
+  <div class="mt-6 space-y-4">
+    <div class="flex flex-wrap gap-2" role="group" [attr.aria-label]="t('sales.list.statusLabel')">
+      @for (option of statusFilters; track option) {
+        <button
+          type="button"
+          class="chip"
+          [attr.aria-pressed]="status() === option"
+          (click)="status.set(option)"
+        >
+          {{
+            option === 'all'
+              ? t('sales.list.all')
+              : option === 'balance'
+                ? t('sales.list.withBalance')
+                : t('sales.status.' + option)
+          }}
+        </button>
+      }
+    </div>
+
+    <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_1fr_1fr]">
+      <div class="sm:col-span-2 lg:col-span-1">
+        <label class="field-label" for="sales-search">{{ t('sales.list.searchLabel') }}</label>
+        <div class="relative">
+          <app-icon
+            name="magnifying-glass"
+            class="pointer-events-none absolute top-1/2 left-3.5 size-5 -translate-y-1/2 text-subtle"
+          />
+          <input
+            id="sales-search"
+            class="field pl-11"
+            type="search"
+            autocomplete="off"
+            [placeholder]="t('sales.list.search')"
+            [ngModel]="search()"
+            (ngModelChange)="onSearch($event)"
+          />
+        </div>
+      </div>
+      <div>
+        <label class="field-label" for="sales-from">{{ t('sales.list.from') }}</label>
+        <input
+          id="sales-from"
+          class="field"
+          type="date"
+          [ngModel]="from()"
+          (ngModelChange)="from.set($event)"
+        />
+      </div>
+      <div>
+        <label class="field-label" for="sales-to">{{ t('sales.list.to') }}</label>
+        <input
+          id="sales-to"
+          class="field"
+          type="date"
+          [ngModel]="to()"
+          (ngModelChange)="to.set($event)"
+        />
+      </div>
+      <div>
+        <label class="field-label" for="sales-seller">{{ t('sales.list.seller') }}</label>
+        <select
+          id="sales-seller"
+          class="field"
+          [ngModel]="sellerId()"
+          (ngModelChange)="sellerId.set($event)"
+        >
+          <option [ngValue]="null">{{ t('sales.list.allSellers') }}</option>
+          @for (member of staff(); track member.id) {
+            <option [ngValue]="member.id">{{ member.name }}</option>
+          }
+        </select>
+      </div>
+      @if (showBranchFilter()) {
+        <div>
+          <label class="field-label" for="sales-branch">{{ t('sales.list.branch') }}</label>
+          <select
+            id="sales-branch"
+            class="field"
+            [ngModel]="branchId()"
+            (ngModelChange)="branchId.set($event)"
+          >
+            <option [ngValue]="null">{{ t('sales.list.allBranches') }}</option>
+            @for (branch of branches(); track branch.id) {
+              <option [ngValue]="branch.id">{{ branch.name }}</option>
+            }
+          </select>
+        </div>
+      }
+    </div>
+  </div>
+
+  <app-error-note class="mt-4" [message]="list.error()" />
+
+  @if (list.loading()) {
+    <div class="mt-6 space-y-3">
+      @for (row of [1, 2, 3, 4]; track row) {
+        <div class="skeleton h-20 rounded-2xl"></div>
+      }
+    </div>
+  } @else if (!list.items().length && !list.error()) {
+    <div class="card mt-6 p-8">
+      <p class="h-app-3">
+        {{ filtered() ? t('sales.list.emptyFiltered') : t('sales.list.empty') }}
+      </p>
+      @if (filtered()) {
+        <button type="button" class="btn btn-secondary btn-sm mt-4" (click)="clearFilters()">
+          {{ t('sales.list.clearFilters') }}
+        </button>
+      } @else {
+        <p class="mt-1 text-muted">{{ t('sales.list.emptyHint') }}</p>
+        @if (canSell()) {
+          <a routerLink="/panel/sales/new" class="btn btn-primary mt-4">{{
+            t('sales.list.newSale')
+          }}</a>
+        }
+      }
+    </div>
+  } @else {
+    <p class="text-small mt-6 mb-2 text-muted">{{ tCount('sales.list.count', list.total()) }}</p>
+    <div
+      class="over-label hidden gap-3 px-4 pb-2 md:grid md:grid-cols-[7rem_minmax(0,1fr)_7rem_7rem_7rem]"
+      aria-hidden="true"
+    >
+      <span>{{ t('sales.list.folio') }}</span>
+      <span>{{ t('common.patient') }}</span>
+      <span class="text-right">{{ t('sales.list.total') }}</span>
+      <span class="text-right">{{ t('sales.list.paid') }}</span>
+      <span class="text-right">{{ t('sales.list.balance') }}</span>
+    </div>
+    <ul class="card divide-y divide-line overflow-hidden">
+      @for (sale of list.items(); track sale.id) {
+        <li>
+          <a
+            [routerLink]="['/panel/sales', sale.id]"
+            class="row-link grid gap-x-3 gap-y-1 py-3.5 md:grid-cols-[7rem_minmax(0,1fr)_7rem_7rem_7rem] md:items-center"
+            [attr.aria-label]="t('sales.list.open', { folio: sale.folio })"
+          >
+            <span class="flex flex-wrap items-center gap-2">
+              <span class="font-semibold tabular-nums">{{ sale.folio }}</span>
+            </span>
+            <span class="min-w-0">
+              <span class="block truncate font-medium">
+                {{ sale.patient?.name ?? t('sales.publicSale') }}
+              </span>
+              <span class="text-small block truncate text-muted">
+                {{ when(sale) }} · {{ sale.seller.name }}
+              </span>
+            </span>
+            <span class="flex items-center justify-between md:block md:text-right">
+              <span class="text-small text-muted md:hidden">{{ t('sales.list.total') }}</span>
+              <span class="font-semibold tabular-nums">{{ pesos(sale.total) }}</span>
+            </span>
+            <span class="flex items-center justify-between md:block md:text-right">
+              <span class="text-small text-muted md:hidden">{{ t('sales.list.paid') }}</span>
+              <span class="tabular-nums">{{ pesos(sale.paid) }}</span>
+            </span>
+            <span class="flex items-center justify-between gap-2 md:flex-col md:items-end">
+              <app-sale-status [status]="sale.status" />
+              @if (sale.status === 'open') {
+                <span class="font-semibold tabular-nums">{{ pesos(sale.balance) }}</span>
+              }
+            </span>
+          </a>
+        </li>
+      }
+    </ul>
+    @if (!list.done()) {
+      <div class="mt-4 flex justify-center">
+        <button
+          type="button"
+          class="btn btn-secondary"
+          [disabled]="list.loadingMore()"
+          (click)="list.loadMore()"
+        >
+          {{ t('sales.list.loadMore') }}
+        </button>
+      </div>
+    }
+  }
+</div>

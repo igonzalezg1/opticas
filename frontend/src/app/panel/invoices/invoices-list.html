@@ -1,0 +1,138 @@
+<div class="page page-in">
+  <h1 class="page-title">{{ t('invoices.title') }}</h1>
+  <p class="mt-1 text-muted">{{ t('invoices.lead') }}</p>
+  <p class="note note-warning mt-4">{{ t('invoices.simulatedShort') }}</p>
+
+  <div class="mt-6 space-y-4">
+    <div
+      class="flex flex-wrap gap-2"
+      role="group"
+      [attr.aria-label]="t('invoices.list.statusLabel')"
+    >
+      @for (option of filters; track option) {
+        <button
+          type="button"
+          class="chip"
+          [attr.aria-pressed]="status() === option"
+          (click)="status.set(option)"
+        >
+          {{ option === 'all' ? t('invoices.list.all') : t('invoices.status.' + option) }}
+        </button>
+      }
+    </div>
+    <div class="grid gap-3 sm:grid-cols-[2fr_1fr_1fr]">
+      <div>
+        <label class="field-label" for="inv-search">{{ t('invoices.list.searchLabel') }}</label>
+        <div class="relative">
+          <app-icon
+            name="magnifying-glass"
+            class="pointer-events-none absolute top-1/2 left-3.5 size-5 -translate-y-1/2 text-subtle"
+          />
+          <input
+            id="inv-search"
+            class="field pl-11"
+            type="search"
+            autocomplete="off"
+            [placeholder]="t('invoices.list.search')"
+            [ngModel]="search()"
+            (ngModelChange)="onSearch($event)"
+          />
+        </div>
+      </div>
+      <div>
+        <label class="field-label" for="inv-from">{{ t('invoices.list.from') }}</label>
+        <input
+          id="inv-from"
+          class="field"
+          type="date"
+          [ngModel]="from()"
+          (ngModelChange)="from.set($event)"
+        />
+      </div>
+      <div>
+        <label class="field-label" for="inv-to">{{ t('invoices.list.to') }}</label>
+        <input
+          id="inv-to"
+          class="field"
+          type="date"
+          [ngModel]="to()"
+          (ngModelChange)="to.set($event)"
+        />
+      </div>
+    </div>
+  </div>
+
+  <app-error-note class="mt-4" [message]="list.error()" />
+
+  @if (list.loading()) {
+    <div class="mt-6 space-y-3">
+      @for (row of [1, 2, 3]; track row) {
+        <div class="skeleton h-20 rounded-2xl"></div>
+      }
+    </div>
+  } @else if (!list.items().length && !list.error()) {
+    <div class="card mt-6 p-8">
+      <p class="h-app-3">
+        {{ filtered() ? t('invoices.list.emptyFiltered') : t('invoices.list.empty') }}
+      </p>
+      @if (filtered()) {
+        <button type="button" class="btn btn-secondary btn-sm mt-4" (click)="clearFilters()">
+          {{ t('invoices.list.clearFilters') }}
+        </button>
+      } @else {
+        <p class="mt-1 text-muted">{{ t('invoices.list.emptyHint') }}</p>
+        <a routerLink="/panel/sales" class="btn btn-secondary mt-4">{{
+          t('invoices.list.goToSales')
+        }}</a>
+      }
+    </div>
+  } @else {
+    <p class="text-small mt-6 mb-2 text-muted">{{ tCount('invoices.list.count', list.total()) }}</p>
+    <ul class="card divide-y divide-line overflow-hidden">
+      @for (invoice of list.items(); track invoice.id) {
+        <li>
+          <a
+            [routerLink]="['/panel/invoices', invoice.id]"
+            class="row-link grid gap-x-4 gap-y-1 py-3.5 md:grid-cols-[8rem_minmax(0,1fr)_8rem_7rem] md:items-center"
+            [attr.aria-label]="t('invoices.list.open', { folio: invoice.folio })"
+          >
+            <span class="font-semibold tabular-nums">{{ invoice.folio }}</span>
+            <span class="min-w-0">
+              <span class="block truncate font-medium">{{ invoice.receiver.legalName }}</span>
+              <span class="text-small block truncate text-muted">
+                {{ invoice.receiver.rfc }} · {{ day(invoice.stampedAt) }}
+                @if (invoice.saleFolio) {
+                  · {{ t('invoices.list.sale', { folio: invoice.saleFolio }) }}
+                }
+              </span>
+            </span>
+            <span class="font-semibold tabular-nums md:text-right">{{ pesos(invoice.total) }}</span>
+            <span class="flex flex-wrap gap-1.5 md:justify-end">
+              <span
+                class="badge"
+                [class]="invoice.status === 'stamped' ? 'badge-success' : 'badge-danger'"
+              >
+                {{ t('invoices.status.' + invoice.status) }}
+              </span>
+              @if (invoice.simulated) {
+                <span class="badge badge-warning">{{ t('invoices.simulatedBadge') }}</span>
+              }
+            </span>
+          </a>
+        </li>
+      }
+    </ul>
+    @if (!list.done()) {
+      <div class="mt-4 flex justify-center">
+        <button
+          type="button"
+          class="btn btn-secondary"
+          [disabled]="list.loadingMore()"
+          (click)="list.loadMore()"
+        >
+          {{ t('invoices.list.loadMore') }}
+        </button>
+      </div>
+    }
+  }
+</div>

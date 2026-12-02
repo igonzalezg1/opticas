@@ -1,0 +1,104 @@
+<div class="space-y-3">
+  @for (line of lines(); track line.key; let index = $index) {
+    <div class="rounded-xl border border-line bg-surface p-3">
+      <div class="grid gap-3 sm:grid-cols-[1fr_9rem]">
+        <div>
+          <label class="field-label" [for]="idPrefix() + '-method-' + index">
+            {{ t('sales.pos.pay.method') }}
+          </label>
+          <select
+            class="field"
+            [id]="idPrefix() + '-method-' + index"
+            [ngModel]="line.method"
+            (ngModelChange)="setMethod(line, $event)"
+          >
+            @for (method of methods; track method) {
+              <option [value]="method">{{ t('sales.methods.' + method) }}</option>
+            }
+          </select>
+        </div>
+        <div>
+          <label class="field-label" [for]="idPrefix() + '-amount-' + index">
+            {{ t('sales.pos.pay.amount') }}
+          </label>
+          <input
+            class="field tabular-nums"
+            type="number"
+            inputmode="decimal"
+            min="0"
+            step="0.01"
+            [id]="idPrefix() + '-amount-' + index"
+            [ngModel]="line.amount"
+            (ngModelChange)="setAmount(line, $event)"
+          />
+        </div>
+      </div>
+
+      @if (line.method === 'cash') {
+        <div class="mt-3">
+          <label class="field-label" [for]="idPrefix() + '-received-' + index">
+            {{ t('sales.pos.pay.received') }}
+          </label>
+          <input
+            class="field tabular-nums"
+            type="number"
+            inputmode="decimal"
+            min="0"
+            step="0.01"
+            [id]="idPrefix() + '-received-' + index"
+            [ngModel]="line.received"
+            (ngModelChange)="patch(line.key, { received: $event === '' ? null : $event })"
+          />
+          @if (receivedShort(line)) {
+            <p class="field-error">{{ t('sales.pos.pay.receivedShort') }}</p>
+          } @else if (lineChange(line) > 0) {
+            <p class="mt-1.5 text-[15px] font-semibold text-success-strong tabular-nums">
+              {{ t('sales.pos.pay.change', { amount: pesos(lineChange(line)) }) }}
+            </p>
+          }
+        </div>
+      } @else {
+        <div class="mt-3">
+          <label class="field-label" [for]="idPrefix() + '-ref-' + index">
+            {{ t('sales.pos.pay.reference') }}
+          </label>
+          <input
+            class="field"
+            maxlength="60"
+            autocomplete="off"
+            [id]="idPrefix() + '-ref-' + index"
+            [placeholder]="t('sales.pos.pay.referencePlaceholder')"
+            [ngModel]="line.reference"
+            (ngModelChange)="patch(line.key, { reference: $event })"
+          />
+        </div>
+      }
+
+      <div class="mt-3 flex flex-wrap gap-2">
+        <button type="button" class="btn btn-secondary btn-sm" (click)="fillRest(line)">
+          {{ t('sales.pos.pay.fillRest') }}
+        </button>
+        @if (!single()) {
+          <button type="button" class="btn btn-ghost btn-sm" (click)="remove(line.key)">
+            {{ t('sales.pos.pay.remove') }}
+          </button>
+        }
+      </div>
+    </div>
+  }
+
+  @if (!single()) {
+    @if (!lines().length) {
+      <p class="text-sm text-muted">{{ t('sales.pos.pay.none') }}</p>
+    }
+    <button type="button" class="btn btn-secondary btn-sm" (click)="add()">
+      <app-icon name="plus" class="size-5" />
+      {{ t('sales.pos.pay.add') }}
+    </button>
+  }
+  @if (exceeds() > 0) {
+    <p class="note note-danger" role="alert">
+      {{ t('sales.pos.pay.exceeds', { amount: pesos(exceeds()) }) }}
+    </p>
+  }
+</div>

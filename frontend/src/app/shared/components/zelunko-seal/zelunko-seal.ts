@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
-import { product } from '../../../core/product/product';
+import { t } from '../../../core/i18n/i18n';
 
 /**
  * Sello de respaldo de la marca madre: «Un producto de Zelunko».
@@ -15,6 +15,7 @@ import { product } from '../../../core/product/product';
       target="_blank"
       rel="noopener"
       class="inline-flex items-center gap-2 text-[13px] leading-none opacity-80 transition-opacity duration-150 ease-out hover:opacity-100"
+      [attr.aria-label]="t('shared.zelunkoSeal.ariaLabel')"
     >
       <svg
         xmlns="http://www.w3.org/2000/svg"
@@ -29,10 +30,10 @@ import { product } from '../../../core/product/product';
         <path d="M52 2H248a26 26 0 0 1 24 38L172 154H116L202 56H4Z" />
         <path d="M222 224H26a26 26 0 0 1-24-38L102 72h56L72 170h198Z" opacity=".7" />
       </svg>
-      <span>{{ before }} <span class="font-semibold">Zelunko</span></span>
+      <span>{{ t('shared.zelunkoSeal.before') }} <span class="font-semibold">Zelunko</span></span>
     </a>
   `,
 })
 export class ZelunkoSeal {
-  protected readonly before = product.seal;
+  protected readonly t = t;
 }

@@ -1,0 +1,344 @@
+<div class="page page-in">
+  <header class="flex items-center gap-3">
+    @if (checkout()) {
+      <button
+        type="button"
+        class="icon-btn bg-card"
+        [attr.aria-label]="t('common.back')"
+        (click)="checkout.set(null)"
+      >
+        <app-icon name="chevron-left" class="size-5" />
+      </button>
+    }
+    <div class="min-w-0">
+      <h1 class="page-title">
+        {{
+          checkout()
+            ? checkout()!.kind === 'card'
+              ? t('billing.title.changeCard')
+              : t('billing.title.payment')
+            : t('billing.title.main')
+        }}
+      </h1>
+      <p class="text-small mt-0.5 text-muted">
+        {{ checkout() ? t('billing.subtitle.payment') : t('billing.subtitle.main') }}
+      </p>
+    </div>
+  </header>
+
+  @if (view(); as v) {
+    @if (checkout(); as pay) {
+      <!-- Pago: resumen y formulario de Conekta -->
+      <div class="mx-auto mt-6 flex max-w-[560px] flex-col gap-4">
+        @if (checkoutSummary(); as summary) {
+          <div class="card p-5">
+            <div class="flex items-center gap-3">
+              <p class="flex-1 font-semibold">{{ summary.title }}</p>
+              <p class="font-bold">{{ summary.price }}</p>
+            </div>
+            <p class="text-small mt-2 text-muted">{{ summary.text }}</p>
+          </div>
+        } @else {
+          <p class="text-muted">{{ t('billing.checkout.newCard') }}</p>
+        }
+        <app-error-note [message]="error()" />
+        @if (v.catalog.simulated || v.catalog.publicKey) {
+          <div
+            class="card overflow-hidden"
+            [class]="
+              (busy() ? 'pointer-events-none opacity-50 ' : '') +
+              (v.catalog.simulated ? 'p-5' : 'p-2')
+            "
+          >
+            <app-conekta-card
+              [publicKey]="v.catalog.publicKey"
+              [simulated]="v.catalog.simulated"
+              (token)="onToken($event)"
+            />
+          </div>
+        } @else {
+          <app-error-note [message]="t('billing.checkout.unavailable')" />
+        }
+        @if (busy()) {
+          <p class="text-center text-muted" role="status">{{ t('billing.checkout.processing') }}</p>
+        }
+        <p class="text-small flex items-start gap-2 text-muted">
+          <app-icon name="lock-closed" class="mt-0.5 size-3.5" />
+          <span>
+            {{ t('billing.checkout.secure') }}
+          </span>
+        </p>
+      </div>
+    } @else {
+      <div class="mt-6 flex flex-col gap-4">
+        @if (v.notice; as notice) {
+          <app-billing-notice [notice]="notice" />
+        }
+
+        <div class="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+          <!-- Tu plan -->
+          <section class="card flex flex-col gap-3 p-5">
+            <div class="flex items-start gap-3">
+              <div class="min-w-0 flex-1">
+                <p class="over-label">{{ t('billing.current.label') }}</p>
+                <h2 class="h-app-2">{{ v.free ? t('billing.current.free') : v.current.name }}</h2>
+              </div>
+              <span class="badge" [class]="v.free ? 'badge-success' : v.look.badge">
+                {{ v.free ? t('billing.current.noCost') : t(v.look.labelKey) }}
+              </span>
+            </div>
+            @if (v.free) {
+              <p class="text-[15px] text-muted">
+                {{ t('billing.current.freeBody') }}
+              </p>
+            } @else if (v.status.status === 'trialing' && !v.status.autoRenew) {
+              <p class="text-[15px] text-muted">
+                {{ t('billing.current.trial', { days: v.catalog.trialDays, date: v.trialEnds }) }}
+              </p>
+            } @else {
+              <p class="text-[15px] text-muted">
+                {{ money(v.current.prices[v.status.interval]) }}
+                {{ intervalWord(v.status.interval) }}
+                @if (v.paidUntil) {
+                  ·
+                  {{
+                    t(
+                      v.status.autoRenew
+                        ? 'billing.current.nextCharge'
+                        : 'billing.current.accessUntil',
+                      { date: v.paidUntil }
+                    )
+                  }}
+                }
+              </p>
+            }
+            @if (v.scheduled && v.status.autoRenew) {
+              <p class="text-small text-accent-strong">
+                {{ t('billing.current.scheduled', { plan: v.scheduled }) }}
+              </p>
+            }
+
+            <div class="flex flex-col gap-2 border-t border-line pt-3">
+              <div class="flex items-center gap-2.5">
+                <app-icon name="users" class="size-4 text-muted" />
+                <p class="flex-1 font-semibold">{{ t('billing.current.seats') }}</p>
+                <p class="font-semibold">
+                  {{
+                    v.seatsMax
+                      ? t('billing.current.seatsOf', { used: v.status.seats.used, max: v.seatsMax })
+                      : t('billing.current.seatsUnlimited', { used: v.status.seats.used })
+                  }}
+                </p>
+              </div>
+              @if (v.seatsMax) {
+                <div class="h-2 overflow-hidden rounded-full bg-sunken">
+                  <div
+                    class="h-full rounded-full"
+                    [class]="v.seatsShare >= 1 ? 'bg-warning' : 'bg-accent'"
+                    [style.width.%]="Math.max(4, v.seatsShare * 100)"
+                  ></div>
+                </div>
+              }
+            </div>
+
+            @if (v.status.card; as card) {
+              <div class="flex items-center gap-2.5">
+                <app-icon name="credit-card" class="size-4 text-muted" />
+                <p class="flex-1">
+                  {{
+                    t('billing.current.cardEnding', {
+                      brand: cardBrand(card.brand),
+                      last4: card.last4,
+                    })
+                  }}
+                </p>
+                @if (isAdmin()) {
+                  <button type="button" class="link cursor-pointer" (click)="changeCard()">
+                    {{ t('billing.current.changeCardLink') }}
+                  </button>
+                }
+              </div>
+            }
+          </section>
+
+          <div class="flex flex-col gap-4">
+            @if (!isAdmin() && !v.free) {
+              <p class="card p-5 text-[15px] text-muted">
+                {{ t('billing.current.adminOnly') }}
+              </p>
+            }
+
+            <!-- Pagos -->
+            @if (v.charges.length) {
+              <section>
+                <h2 class="over-label mb-2.5">{{ t('billing.charges.title') }}</h2>
+                <ul class="card divide-y divide-line">
+                  @for (charge of v.charges; track charge.id) {
+                    <li class="flex items-center gap-3 px-5 py-3.5">
+                      <div class="min-w-0 flex-1">
+                        <p class="font-semibold">{{ charge.description }}</p>
+                        <p class="text-small text-muted">
+                          {{ charge.when
+                          }}{{ charge.cardLast4 ? ' · •••• ' + charge.cardLast4 : '' }}
+                        </p>
+                      </div>
+                      <p class="font-bold">{{ money(charge.amount) }}</p>
+                    </li>
+                  }
+                </ul>
+              </section>
+            }
+          </div>
+        </div>
+
+        <!-- Planes -->
+        @if (!v.free) {
+          <div class="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <h2 class="over-label">{{ t('billing.plans.title') }}</h2>
+            <app-segmented
+              class="sm:w-[400px]"
+              [options]="intervalOptions"
+              [(value)]="interval"
+              [label]="t('billing.plans.period')"
+            />
+          </div>
+          <div class="grid gap-4 lg:grid-cols-3">
+            @for (card of planCards(); track card.plan.key) {
+              <article
+                class="card flex flex-col gap-3 p-5"
+                [class]="card.isCurrent ? '!border-accent ring-1 ring-accent' : ''"
+              >
+                <div class="flex items-start gap-3">
+                  <div class="min-w-0 flex-1">
+                    <h3 class="h-app-3">{{ card.plan.name }}</h3>
+                    <p class="text-small text-muted">{{ card.plan.tagline }}</p>
+                  </div>
+                  @if (card.isCurrent) {
+                    <span class="badge"
+                      ><app-icon name="check" class="size-3" />{{
+                        t('billing.plans.yourPlan')
+                      }}</span
+                    >
+                  }
+                </div>
+                <div>
+                  <p class="flex items-baseline gap-1.5">
+                    <span class="page-title">{{ money(card.price) }}</span>
+                    <span class="text-[15px] text-muted">{{ intervalWord(chosenInterval()) }}</span>
+                  </p>
+                  @if (card.monthly) {
+                    <p class="text-small text-accent-strong">
+                      {{ t('billing.plans.equivalent', { amount: card.monthly }) }}
+                    </p>
+                  }
+                </div>
+                <ul class="flex flex-1 flex-col gap-2 text-[15px]">
+                  @for (feature of card.features; track feature) {
+                    <li class="flex items-start gap-2">
+                      <app-icon name="check" class="mt-1 size-4 text-success-strong" />
+                      <span class="flex-1">{{ feature }}</span>
+                    </li>
+                  }
+                </ul>
+                @if (card.tooSmall) {
+                  <p class="text-small text-warning-strong">
+                    {{
+                      t('billing.plans.tooSmall', {
+                        used: v.status.seats.used,
+                        max: card.plan.maxSeats!,
+                      })
+                    }}
+                  </p>
+                }
+                @if (card.canChoose) {
+                  <button
+                    type="button"
+                    class="btn w-full"
+                    [class]="card.plan.key === 'optica' ? 'btn-primary' : 'btn-secondary'"
+                    [disabled]="card.tooSmall"
+                    (click)="choose(card.plan)"
+                  >
+                    {{ card.label }}
+                  </button>
+                }
+              </article>
+            }
+          </div>
+          <p class="text-small text-center text-subtle">
+            {{ t('billing.plans.footnote') }}
+          </p>
+        }
+
+        @if (isAdmin() && subscribed()) {
+          <button type="button" class="btn btn-ghost mt-4 self-center" (click)="openCancel()">
+            {{ t('billing.cancel.open') }}
+          </button>
+        }
+      </div>
+
+      <app-modal
+        [open]="!!confirm()"
+        [title]="changeSummary()?.title ?? ''"
+        (closed)="confirm.set(null)"
+      >
+        @if (changeSummary(); as change) {
+          <p class="text-muted">{{ change.line }}</p>
+          <p class="mt-3">{{ change.text }}</p>
+        }
+        <app-error-note [message]="error()" class="mt-4" />
+        <div modal-footer class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <button type="button" class="btn btn-secondary" (click)="confirm.set(null)">
+            {{ t('billing.change.keepLater') }}
+          </button>
+          <button
+            type="button"
+            class="btn btn-primary"
+            [disabled]="busy()"
+            (click)="confirmChange()"
+          >
+            {{ busy() ? t('billing.change.changing') : t('billing.change.confirm') }}
+          </button>
+        </div>
+      </app-modal>
+
+      <app-modal
+        [open]="cancelOpen()"
+        [title]="t('billing.cancel.title')"
+        (closed)="cancelOpen.set(false)"
+      >
+        <p class="text-muted">
+          {{
+            t('billing.cancel.body', {
+              until: v.paidUntil ? t('billing.cancel.until', { date: v.paidUntil }) : '',
+            })
+          }}
+        </p>
+        <app-error-note [message]="error()" class="mt-4" />
+        <div modal-footer class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <button type="button" class="btn btn-secondary" (click)="cancelOpen.set(false)">
+            {{ t('billing.cancel.keep') }}
+          </button>
+          <button type="button" class="btn btn-danger" [disabled]="busy()" (click)="cancel()">
+            {{ busy() ? t('billing.cancel.canceling') : t('billing.cancel.confirm') }}
+          </button>
+        </div>
+      </app-modal>
+    }
+  } @else if (loadError()) {
+    <div class="card mt-6 flex max-w-[560px] flex-col gap-3 p-5">
+      <app-error-note [message]="loadError()" />
+      <button type="button" class="btn btn-secondary self-start" (click)="load()">
+        {{ t('common.retry') }}
+      </button>
+    </div>
+  } @else {
+    <div class="mt-6 flex flex-col gap-4" aria-busy="true">
+      <div class="skeleton h-48"></div>
+      <div class="grid gap-4 lg:grid-cols-3">
+        <div class="skeleton h-72"></div>
+        <div class="skeleton h-72"></div>
+        <div class="skeleton h-72"></div>
+      </div>
+    </div>
+  }
+</div>

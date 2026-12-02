@@ -27,7 +27,7 @@ export const product = {
   modules: [
     {
       title: 'Pacientes y expediente',
-      text: 'Historia clínica visual y todas sus graduaciones en orden, con cada par que se ha llevado.',
+      text: 'Historia óptica visual y todas sus graduaciones en orden, con cada par que se ha llevado.',
     },
     {
       title: 'Examen de la vista',

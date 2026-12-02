@@ -1,0 +1,60 @@
+import { StyleSheet } from 'react-native';
+import { cardStyle } from '../../shared/components/card/card';
+import { colors, gutter, radius, themed } from '../../shared/theme';
+
+export const styles = themed(() =>
+  StyleSheet.create({
+    screen: { flex: 1 },
+    flex: { flex: 1 },
+    row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+    muted: { color: colors.muted },
+    subtle: { color: colors.subtle },
+    accent: { color: colors.accentText },
+    warning: { color: colors.warningText },
+    link: { color: colors.accentText },
+    center: { textAlign: 'center' },
+    pressed: { opacity: 0.6 },
+    dim: { opacity: 0.5 },
+    header: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      paddingHorizontal: gutter,
+      paddingTop: 8,
+      paddingBottom: 12,
+    },
+    round: {
+      ...cardStyle(),
+      width: 40,
+      height: 40,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderRadius: radius.pill,
+    },
+    scroll: { paddingHorizontal: gutter, paddingBottom: 40, gap: 14 },
+    card: { gap: 10 },
+    section: { marginTop: 8 },
+    sectionRow: { flexDirection: 'row', alignItems: 'center', marginTop: 8 },
+    gapTop: { marginTop: 14 },
+    gapTopSm: { marginTop: 10 },
+    skeletonTall: { height: 170, borderRadius: radius.lg },
+    skeletonPlans: { height: 260, borderRadius: radius.lg },
+    seats: {
+      gap: 8,
+      padding: 12,
+      borderRadius: radius.md,
+      backgroundColor: colors.surface,
+    },
+    track: { height: 8, borderRadius: 4, backgroundColor: colors.sunken, overflow: 'hidden' },
+    fill: { height: 8, borderRadius: 4, backgroundColor: colors.accent },
+    fillFull: { backgroundColor: colors.warning },
+    planCurrent: { borderWidth: 2, borderColor: colors.accent },
+    priceRow: { flexDirection: 'row', alignItems: 'baseline', gap: 6 },
+    features: { gap: 6 },
+    feature: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+    list: { paddingVertical: 4 },
+    chargeRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
+    chargeDivider: { borderTopWidth: 1, borderTopColor: colors.border },
+    secure: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
+  })
+);

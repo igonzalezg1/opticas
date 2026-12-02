@@ -1,0 +1,243 @@
+<app-auth-shell
+  [eyebrow]="t('auth.register.showcase.eyebrow', { days: 14 })"
+  [title]="t('auth.register.showcase.title')"
+  [text]="t('auth.register.showcase.text')"
+  [points]="[
+    t('auth.register.showcase.pointRecord'),
+    t('auth.register.showcase.pointSchedule'),
+    t('auth.register.showcase.pointPosture'),
+  ]"
+  [back]="true"
+>
+  <h1 class="page-title">{{ t('auth.register.title') }}</h1>
+  <p class="mt-2 mb-6 text-[15px] text-muted">
+    @if (joining()) {
+      {{ t('auth.register.leadJoin') }}
+    } @else {
+      {{ t('auth.register.leadCreate') }}
+    }
+  </p>
+
+  <app-segmented
+    class="mb-6"
+    [options]="modes()"
+    [(value)]="mode"
+    [label]="t('auth.register.modeLabel')"
+    (valueChange)="error.set('')"
+  />
+
+  <form (ngSubmit)="submit()" novalidate>
+    <div class="mb-4">
+      <label class="field-label" for="register-name">
+        {{ t('auth.register.name') }} <span class="text-danger-strong">*</span>
+      </label>
+      <div class="relative">
+        <app-icon
+          name="user"
+          class="pointer-events-none absolute top-3.5 left-3.5 size-5 text-subtle"
+        />
+        <input
+          id="register-name"
+          name="name"
+          type="text"
+          class="field pl-11"
+          [placeholder]="t('auth.register.namePlaceholder')"
+          autocomplete="name"
+          autocapitalize="words"
+          [(ngModel)]="name"
+          [attr.aria-invalid]="touched() && !valid().name"
+        />
+      </div>
+      @if (touched() && !valid().name) {
+        <p class="field-error" aria-live="polite">{{ t('auth.register.nameInvalid') }}</p>
+      }
+    </div>
+
+    <div class="mb-4">
+      <label class="field-label" for="register-email">
+        {{ t('auth.fields.email') }} <span class="text-danger-strong">*</span>
+      </label>
+      <div class="relative">
+        <app-icon
+          name="envelope"
+          class="pointer-events-none absolute top-3.5 left-3.5 size-5 text-subtle"
+        />
+        <input
+          id="register-email"
+          name="email"
+          type="email"
+          class="field pl-11"
+          [placeholder]="t('auth.fields.emailPlaceholder')"
+          autocomplete="username"
+          autocapitalize="none"
+          spellcheck="false"
+          [(ngModel)]="email"
+          [attr.aria-invalid]="touched() && !valid().email"
+        />
+      </div>
+      @if (touched() && !valid().email) {
+        <p class="field-error" aria-live="polite">{{ t('auth.fields.emailInvalid') }}</p>
+      }
+    </div>
+
+    <div class="mb-4">
+      <label class="field-label" for="register-password">
+        {{ t('auth.fields.password') }} <span class="text-danger-strong">*</span>
+        <span class="font-normal text-muted">{{ t('auth.fields.passwordHint') }}</span>
+      </label>
+      <div class="relative">
+        <app-icon
+          name="lock-closed"
+          class="pointer-events-none absolute top-3.5 left-3.5 size-5 text-subtle"
+        />
+        <input
+          id="register-password"
+          name="password"
+          type="password"
+          class="field pl-11"
+          autocomplete="new-password"
+          autocapitalize="none"
+          spellcheck="false"
+          [(ngModel)]="password"
+          [attr.aria-invalid]="touched() && !valid().password"
+        />
+      </div>
+      @if (touched() && !valid().password) {
+        <p class="field-error" aria-live="polite">{{ t('auth.fields.passwordInvalid') }}</p>
+      }
+    </div>
+
+    <div class="mb-4">
+      @if (joining()) {
+        <label class="field-label" for="register-code">
+          {{ t('auth.register.opticaCode') }} <span class="text-danger-strong">*</span>
+        </label>
+        <div class="relative">
+          <app-icon
+            name="building-office-2"
+            class="pointer-events-none absolute top-3.5 left-3.5 size-5 text-subtle"
+          />
+          <input
+            id="register-code"
+            name="opticaCode"
+            type="text"
+            class="field pl-11 uppercase"
+            placeholder="ABCD-2345"
+            maxlength="12"
+            autocomplete="off"
+            autocapitalize="characters"
+            spellcheck="false"
+            [ngModel]="opticaCode()"
+            (ngModelChange)="opticaCode.set($event.toUpperCase())"
+            [attr.aria-invalid]="touched() && !valid().optica"
+          />
+        </div>
+        @if (touched() && !valid().optica) {
+          <p class="field-error" aria-live="polite">{{ t('auth.register.opticaCodeInvalid') }}</p>
+        }
+      } @else {
+        <label class="field-label" for="register-optica">
+          {{ t('auth.register.opticaName') }} <span class="text-danger-strong">*</span>
+        </label>
+        <div class="relative">
+          <app-icon
+            name="building-office-2"
+            class="pointer-events-none absolute top-3.5 left-3.5 size-5 text-subtle"
+          />
+          <input
+            id="register-optica"
+            name="opticaName"
+            type="text"
+            class="field pl-11"
+            [placeholder]="t('auth.register.opticaNamePlaceholder')"
+            autocomplete="organization"
+            autocapitalize="words"
+            [(ngModel)]="opticaName"
+            [attr.aria-invalid]="touched() && !valid().optica"
+          />
+        </div>
+        @if (touched() && !valid().optica) {
+          <p class="field-error" aria-live="polite">
+            {{ t('auth.register.opticaNameInvalid') }}
+          </p>
+        }
+      }
+    </div>
+
+    @if (!joining()) {
+      <div class="mb-4 grid gap-4 sm:grid-cols-2">
+        <div>
+          <label class="field-label" for="register-state">
+            {{ t('auth.register.state') }} <span class="text-danger-strong">*</span>
+          </label>
+          <select
+            id="register-state"
+            name="state"
+            class="field"
+            [(ngModel)]="state"
+            [attr.aria-invalid]="touched() && !valid().place"
+          >
+            <option value="">{{ t('auth.register.stateChoose') }}</option>
+            @for (item of states(); track item.code) {
+              <option [value]="item.code">{{ item.name }}</option>
+            }
+          </select>
+        </div>
+        <div>
+          <label class="field-label" for="register-city">
+            {{ t('auth.register.city') }} <span class="text-danger-strong">*</span>
+          </label>
+          <input
+            id="register-city"
+            name="city"
+            type="text"
+            class="field"
+            maxlength="120"
+            autocomplete="address-level2"
+            [(ngModel)]="city"
+            [attr.aria-invalid]="touched() && !valid().place"
+          />
+        </div>
+        @if (touched() && !valid().place) {
+          <p class="field-error sm:col-span-2" aria-live="polite">
+            {{ t('auth.register.placeInvalid') }}
+          </p>
+        }
+      </div>
+    }
+
+    <div class="mt-1 mb-6 flex items-start gap-3">
+      <input
+        id="register-terms"
+        type="checkbox"
+        name="accepted"
+        class="mt-0.5 size-[22px] shrink-0 cursor-pointer rounded-md accent-brand"
+        [class]="touched() && !accepted() ? 'outline-2 outline-danger' : ''"
+        [(ngModel)]="accepted"
+      />
+      <label for="register-terms" class="cursor-pointer text-[15px]">
+        {{ t('auth.register.acceptBefore') }}
+        <a routerLink="/terms" target="_blank" class="link">{{ t('auth.register.acceptTerms') }}</a>
+        {{ t('auth.register.acceptBetween') }}
+        <a routerLink="/privacy" target="_blank" class="link">{{
+          t('auth.register.acceptPrivacy')
+        }}</a>.
+      </label>
+    </div>
+
+    <app-error-note class="mb-4" [message]="error()" />
+    <button type="submit" class="btn btn-dark w-full" [disabled]="loading()">
+      @if (loading()) {
+        {{ t('auth.register.submitting') }}
+      } @else {
+        {{ t('auth.register.submit') }}
+        <app-icon name="arrow-right" class="size-5" />
+      }
+    </button>
+  </form>
+
+  <p class="mt-8 text-center text-sm text-muted">
+    {{ t('auth.register.haveAccount') }}
+    <a routerLink="/panel/login" class="link">{{ t('auth.register.login') }}</a>
+  </p>
+</app-auth-shell>

@@ -3,30 +3,39 @@
 
 /*
  * Sistema de diseño Zelunko, tokens de Nítido (Zelunko/docs/sistema-de-diseno.md).
- * Mismos roles que zelunko.com, Inkify, RentaFácil y MyColumn; solo cambian los valores de
- * color. Son los mismos valores de la app (mobile/src/app/shared/theme/colors.ts).
+ * Mismos roles que zelunko.com, Inkify y RentaFácil; solo cambian los valores de color.
+ * Son los mismos valores de la app (mobile/src/app/shared/theme/colors.ts): violeta para la
+ * estructura y ámbar solo como acento.
  */
 @theme {
   --font-sans: 'Plus Jakarta Sans Variable', ui-sans-serif, system-ui, sans-serif;
 
+  /* Estructura: héroe, footer, títulos y botones oscuros. */
   --color-brand: #33207a;
   --color-brand-strong: #1a1040;
+  /* Acento: CTA y enlaces (10 % de la pantalla). */
   --color-accent: #ffc233;
   --color-accent-hover: #f5b51f;
   /* Variante de texto del acento con contraste AA sobre blanco y `surface`. */
   --color-accent-strong: #8a5b00;
   --color-on-accent: #1a1040;
   --color-accent-soft: #fff5d9;
+  /* `brand` como color de texto (pestaña activa, badges); en oscuro se aclara. */
   --color-brand-fg: #33207a;
+  /* Fondos y texto. */
   --color-bg: #ffffff;
+  /* Tarjetas, campos y paneles que flotan sobre `bg` o `surface`. */
   --color-card: #ffffff;
   --color-surface: #f7f6fb;
+  /* Un tono más que `surface`: pistas de barras, rellenos apagados. */
   --color-sunken: #eeecf6;
   --color-line: #e6e3f0;
   --color-line-strong: #d2cde3;
   --color-fg: #15102b;
   --color-muted: #5e5878;
+  /* Placeholders e íconos secundarios. */
   --color-subtle: #8f89a8;
+  /* Estados (iguales en los cuatro productos). */
   --color-success: #18a874;
   --color-success-strong: #0f7a54;
   --color-success-soft: #e7f6f0;
@@ -47,9 +56,15 @@
   --radius-card: 16px;
   --radius-control: 12px;
 
+  /* Una sola curva para todo el movimiento. */
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
 
   --animate-fade-up: fade-up 0.35s var(--ease-out-expo) both;
+  --animate-fade-in: fade-in 0.2s ease-out both;
+  --animate-pop-in: pop-in 0.3s var(--ease-out-expo) both;
+  --animate-shimmer: shimmer 1.4s linear infinite;
+  --animate-draw: draw 0.3s 0.1s ease-out both;
+  --animate-grow: grow 0.5s var(--ease-out-expo) both;
 
   @keyframes fade-up {
     from {
@@ -57,11 +72,93 @@
       transform: translateY(12px);
     }
   }
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes pop-in {
+    from {
+      opacity: 0;
+      transform: scale(0.8);
+    }
+  }
+  @keyframes shimmer {
+    to {
+      background-position: -200% 0;
+    }
+  }
+  @keyframes grow {
+    from {
+      transform: scaleX(0);
+    }
+  }
+  @keyframes draw {
+    from {
+      stroke-dashoffset: 1;
+    }
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+}
+
+/*
+ * Modo oscuro: los mismos roles con la paleta violeta de la marca. Solo en pantalla, para
+ * que los reportes se impriman siempre en claro.
+ */
+@media screen {
+  :root[data-theme='dark'] {
+    color-scheme: dark;
+    --color-brand: #46309c;
+    --color-brand-strong: #1f1450;
+    --color-brand-fg: #c9bdf7;
+    --color-accent-hover: #ffd166;
+    --color-accent-strong: #ffcf5c;
+    --color-accent-soft: #3a2f14;
+    --color-bg: #100b22;
+    --color-card: #1a1333;
+    --color-surface: #140e2a;
+    --color-sunken: #241b45;
+    --color-line: #2b2150;
+    --color-line-strong: #42357a;
+    --color-fg: #f0edfb;
+    --color-muted: #b3abcf;
+    --color-subtle: #857ca8;
+    --color-success: #2cc38c;
+    --color-success-strong: #5fdcae;
+    --color-success-soft: #0e3329;
+    --color-warning: #f0b849;
+    --color-warning-strong: #f5cd7a;
+    --color-warning-soft: #3a2d0e;
+    --color-danger: #ef6b67;
+    --color-danger-strong: #f79a97;
+    --color-danger-soft: #3d1a1c;
+    --color-info: #5aa3e8;
+    --color-info-strong: #8fc3f5;
+    --color-info-soft: #10305a;
+    --shadow-card: 0 1px 2px rgb(0 0 0 / 0.3), 0 8px 24px -12px rgb(0 0 0 / 0.5);
+    --shadow-card-hover: 0 1px 2px rgb(0 0 0 / 0.35), 0 16px 32px -14px rgb(0 0 0 / 0.6);
+    --shadow-pop: 0 4px 8px rgb(0 0 0 / 0.3), 0 24px 48px -16px rgb(0 0 0 / 0.65);
+
+    /* Sobre tarjetas oscuras el botón principal del sistema necesita el acento para destacar. */
+    .btn-dark {
+      @apply bg-accent text-on-accent hover:bg-accent-hover;
+    }
+    .skeleton {
+      background-image: linear-gradient(
+        100deg,
+        transparent 30%,
+        rgb(255 255 255 / 0.08) 50%,
+        transparent 70%
+      );
+    }
+  }
 }
 
 html {
   scroll-behavior: smooth;
-  scroll-padding-top: 88px;
+  scrollbar-color: var(--color-line-strong) transparent;
 }
 
 body {
@@ -94,6 +191,7 @@ h4 {
 }
 
 @layer components {
+  /* ---------- Tipografía (escala común) ---------- */
   .container-z {
     @apply mx-auto w-full max-w-[1248px] px-4 sm:px-6;
   }
@@ -106,6 +204,9 @@ h4 {
   .display {
     @apply text-[40px] leading-[1.05] font-extrabold tracking-[-0.03em] lg:text-[64px];
   }
+  .h1 {
+    @apply text-[34px] leading-[1.1] font-bold tracking-[-0.02em] lg:text-[48px];
+  }
   .h2 {
     @apply text-[28px] leading-[1.15] font-bold tracking-[-0.02em] lg:text-[36px];
   }
@@ -115,6 +216,7 @@ h4 {
   .lead {
     @apply text-[17px] leading-[1.6] text-muted lg:text-[19px];
   }
+  /* Encabezado de sección: eyebrow + H2 + párrafo de máx. 640 px, a la izquierda. */
   .section-head {
     @apply max-w-[640px];
     & > .h2 {
@@ -125,25 +227,321 @@ h4 {
     }
   }
 
+  /* ---------- Botones ---------- */
   .btn {
-    @apply inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-xl px-5 text-[15px] leading-tight font-semibold whitespace-nowrap transition duration-150 ease-out select-none hover:-translate-y-px active:translate-y-0 active:scale-[0.98];
+    @apply inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-xl px-5 text-[15px] leading-tight font-semibold whitespace-nowrap transition duration-150 ease-out select-none hover:-translate-y-px active:translate-y-0 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50;
+  }
+  .btn-sm {
+    @apply min-h-10 rounded-[10px] px-4 text-sm;
   }
   .btn-primary {
     @apply bg-accent text-on-accent hover:bg-accent-hover;
+  }
+  .btn-secondary,
+  .btn-outline {
+    @apply border border-line bg-card text-fg hover:border-line-strong hover:bg-surface;
+  }
+  .btn-dark {
+    @apply bg-brand text-white hover:bg-brand-strong;
+  }
+  .btn-ghost {
+    @apply bg-surface text-fg hover:bg-line;
+  }
+  .btn-danger {
+    @apply border border-danger/40 bg-card text-danger-strong hover:border-danger hover:bg-danger/5;
   }
   /* Secundario sobre fondos oscuros (héroe, footer). */
   .btn-on-dark {
     @apply border border-white/20 bg-white/5 text-white hover:border-white/40 hover:bg-white/10;
   }
+  .link {
+    @apply font-semibold text-accent-strong underline-offset-4 transition-colors duration-150 hover:underline;
+  }
 
+  /* ---------- Formularios ---------- */
+  .field {
+    @apply min-h-12 w-full rounded-xl border border-line-strong bg-card px-3.5 py-2.5 text-[16px] text-fg placeholder-muted/70 transition duration-150 focus:border-brand focus:ring-[3px] focus:ring-accent/25 focus:outline-none disabled:bg-surface disabled:text-muted aria-[invalid=true]:border-danger;
+  }
+  textarea.field {
+    @apply min-h-24;
+  }
+  .field-label {
+    @apply mb-1.5 block text-sm font-semibold text-fg;
+  }
+  .field-error {
+    @apply mt-1.5 text-sm text-danger-strong;
+  }
+  .field-hint {
+    @apply mt-1.5 text-sm text-muted;
+  }
+
+  /* ---------- Tarjetas y badges ---------- */
   .card {
     @apply rounded-2xl border border-line bg-card shadow-card;
+  }
+  .card-hover {
+    @apply transition duration-200 ease-out hover:-translate-y-0.5 hover:shadow-card-hover;
   }
   .badge {
     @apply inline-flex items-center gap-1 rounded-full bg-accent-soft px-2.5 py-1 text-[12px] leading-none font-semibold text-brand-fg;
   }
+  .badge-neutral {
+    @apply bg-surface text-fg ring-1 ring-line ring-inset;
+  }
   .badge-success {
     @apply bg-success-soft text-success-strong;
+  }
+  .badge-warning {
+    @apply bg-warning-soft text-warning-strong;
+  }
+  .badge-danger {
+    @apply bg-danger-soft text-danger-strong;
+  }
+  .badge-info {
+    @apply bg-info-soft text-info-strong;
+  }
+  .badge-dark {
+    @apply bg-brand text-white;
+  }
+  .icon-box {
+    @apply flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent-strong;
+  }
+
+  /* ---------- Sistema (/panel) ---------- */
+  /* Ancho de lectura de las pantallas del sistema. */
+  .page {
+    @apply mx-auto w-full max-w-[1120px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8;
+  }
+  .page-narrow {
+    @apply mx-auto w-full max-w-[720px] px-4 py-6 sm:px-6 lg:py-8;
+  }
+  /* Título de pantalla (escala de app: 28/34). */
+  .page-title {
+    @apply text-[28px] leading-[34px] font-bold tracking-[-0.02em];
+  }
+  .h-app-2 {
+    @apply text-[22px] leading-7 font-bold tracking-[-0.02em];
+  }
+  .h-app-3 {
+    @apply text-[18px] leading-6 font-semibold tracking-[-0.01em];
+  }
+  .over-label {
+    @apply text-[12px] leading-4 font-semibold tracking-[0.08em] text-muted uppercase;
+  }
+  .text-small {
+    @apply text-[13px] leading-[18px] font-medium;
+  }
+  /* Fila tocable de una lista dentro de una tarjeta. */
+  .row-link {
+    @apply flex w-full cursor-pointer items-center gap-3 px-4 py-3 text-left transition-colors duration-150 hover:bg-surface;
+  }
+  /* Botón redondo de ícono (regresar, cerrar, acciones de fila). */
+  .icon-btn {
+    @apply inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full text-fg transition-colors duration-150 hover:bg-sunken disabled:pointer-events-none disabled:opacity-50;
+  }
+  /* Opción tipo chip (hallazgos, técnicas, zonas). `aria-pressed=true` la marca. */
+  .chip {
+    @apply inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full border border-line-strong bg-card px-3.5 text-sm font-medium text-fg transition duration-150 select-none hover:bg-surface aria-pressed:border-brand aria-pressed:bg-brand aria-pressed:text-white;
+  }
+  /* Aviso en bloque: añade .note-info | .note-warning | .note-danger | .note-success. */
+  .note {
+    @apply flex items-start gap-3 rounded-xl p-3.5 text-sm;
+  }
+  .note-info {
+    @apply bg-info-soft text-info-strong;
+  }
+  .note-warning {
+    @apply bg-warning-soft text-warning-strong;
+  }
+  .note-danger {
+    @apply bg-danger-soft text-danger-strong;
+  }
+  .note-success {
+    @apply bg-success-soft text-success-strong;
+  }
+  .spinner {
+    @apply inline-block size-5 animate-spin rounded-full border-2 border-current border-r-transparent;
+  }
+
+  .skeleton {
+    @apply animate-shimmer rounded-xl bg-line/70;
+    background-image: linear-gradient(
+      100deg,
+      transparent 30%,
+      rgb(255 255 255 / 0.7) 50%,
+      transparent 70%
+    );
+    background-size: 200% 100%;
+  }
+
+  .no-scrollbar {
+    scrollbar-width: none;
+    &::-webkit-scrollbar {
+      display: none;
+    }
+  }
+
+  /* Pregunta frecuente con apertura animada. */
+  .faq-item::details-content {
+    block-size: 0;
+    overflow: hidden;
+    transition:
+      block-size 0.3s var(--ease-out-expo),
+      content-visibility 0.3s allow-discrete;
+  }
+  .faq-item[open]::details-content {
+    block-size: auto;
+  }
+  .faq-item summary::-webkit-details-marker {
+    display: none;
+  }
+  :root {
+    interpolate-size: allow-keywords;
+  }
+}
+
+/* ---------- Movimiento (contrato: una curva, solo opacity y transform) ---------- */
+
+/* Aparición al hacer scroll: una sola vez, 16 px, 500 ms. */
+.reveal {
+  opacity: 0;
+  transform: translateY(16px);
+  transition:
+    opacity 0.5s var(--ease-out-expo),
+    transform 0.5s var(--ease-out-expo);
+  transition-delay: var(--reveal-delay, 0ms);
+}
+.reveal-visible {
+  opacity: 1;
+  transform: none;
+}
+
+/* Entrada de página: 12 px y 350 ms. */
+.page-in {
+  animation: fade-up 0.35s var(--ease-out-expo) both;
+}
+
+/* Modales: fondo con fade de 200 ms y panel que sube 24 px en 280 ms; salida en 200 ms. */
+.overlay-in {
+  animation: fade-in 0.2s ease-out both;
+}
+.overlay-in .overlay-panel {
+  animation: panel-in 0.28s var(--ease-out-expo) both;
+}
+.overlay-out {
+  animation: fade-out 0.2s ease-in both;
+}
+.overlay-out .overlay-panel {
+  animation: panel-out 0.2s ease-in both;
+}
+
+.menu-in {
+  animation: menu-in 0.2s var(--ease-out-expo) both;
+}
+.menu-out {
+  animation: menu-in 0.15s ease-in reverse both;
+}
+
+.toast-in {
+  animation: toast-in 0.28s var(--ease-out-expo) both;
+}
+.toast-out {
+  animation: toast-out 0.2s ease-in both;
+}
+
+.step-next {
+  animation: step-next 0.28s var(--ease-out-expo) both;
+}
+.step-prev {
+  animation: step-prev 0.28s var(--ease-out-expo) both;
+}
+
+.list-in {
+  animation: list-in 0.4s var(--ease-out-expo) both;
+}
+
+/* La pieza de marca flota despacio: única animación continua de la página. */
+.hero-piece {
+  animation: hero-float 5s ease-in-out infinite;
+}
+@keyframes hero-float {
+  50% {
+    transform: translateY(-10px);
+  }
+}
+
+@keyframes list-in {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+}
+@keyframes panel-out {
+  to {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+@keyframes menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+@keyframes toast-out {
+  to {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@keyframes step-next {
+  from {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+}
+@keyframes step-prev {
+  from {
+    opacity: 0;
+    transform: translateX(-16px);
+  }
+}
+
+::view-transition-old(root) {
+  animation: page-out 0.15s ease-in both;
+}
+::view-transition-new(root) {
+  animation: page-in 0.35s var(--ease-out-expo) both;
+}
+::view-transition-group(site-header) {
+  animation: none;
+}
+@keyframes page-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes page-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
   }
 }
 
@@ -154,7 +552,18 @@ h4 {
   *,
   *::before,
   *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+  }
+  .reveal {
+    opacity: 1;
+    transform: none;
+  }
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
     animation: none !important;
-    transition: none !important;
   }
 }

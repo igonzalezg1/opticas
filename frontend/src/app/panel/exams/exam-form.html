@@ -1,0 +1,522 @@
+<div class="page page-in">
+  <div class="mx-auto max-w-[860px]">
+    <a [routerLink]="backLink()" class="link inline-flex items-center gap-1 text-sm">
+      <app-icon name="arrow-left" class="size-4" />
+      {{ t(editing() ? 'exams.form.backToExam' : 'exams.form.backToPatient') }}
+    </a>
+
+    <app-error-note class="mt-4" [message]="loadError()" />
+
+    @if (loading()) {
+      <div class="mt-6 space-y-4" aria-hidden="true">
+        <div class="skeleton h-10 max-w-sm"></div>
+        <div class="skeleton h-56"></div>
+        <div class="skeleton h-40"></div>
+      </div>
+    } @else if (!allowed()) {
+      <div class="card mt-6 p-8 text-center">
+        <p class="h-app-3">{{ t('exams.form.noAccess.title') }}</p>
+        <p class="mx-auto mt-1 max-w-sm text-muted">{{ t('exams.form.noAccess.body') }}</p>
+      </div>
+    } @else if (patient(); as person) {
+      <header class="mt-4">
+        <p class="over-label">{{ person.fullName }}</p>
+        <h1 class="page-title mt-1">
+          {{ t(editing() ? 'exams.form.editTitle' : 'exams.form.newTitle') }}
+        </h1>
+      </header>
+
+      <form class="mt-6 space-y-6" (ngSubmit)="save()" novalidate>
+        <section class="card space-y-4 p-5 sm:p-6">
+          <h2 class="h-app-3">{{ t('exams.form.sections.reason') }}</h2>
+          <div>
+            <label class="field-label" for="exam-reason">{{ t('exams.form.reason') }}</label>
+            <input
+              id="exam-reason"
+              class="field"
+              name="reason"
+              maxlength="300"
+              [placeholder]="t('exams.form.reasonPlaceholder')"
+              [(ngModel)]="form.reason"
+            />
+          </div>
+          @if (!editing()) {
+            <clinic-branch-picker [(value)]="branchId" />
+          }
+          @if (isOwner() && optometrists().length > 1) {
+            <div class="sm:max-w-xs">
+              <label class="field-label" for="exam-optometrist">{{
+                t('exams.form.optometrist')
+              }}</label>
+              <select
+                id="exam-optometrist"
+                class="field"
+                name="optometrist"
+                [(ngModel)]="optometristId"
+              >
+                @for (member of optometrists(); track member.id) {
+                  <option [ngValue]="member.id">{{ member.name }}</option>
+                }
+              </select>
+            </div>
+          }
+        </section>
+
+        <section class="card space-y-4 p-5 sm:p-6">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 class="h-app-3">{{ t('exams.form.sections.previous') }}</h2>
+            @if (!showPrevious()) {
+              <div class="flex flex-wrap gap-2">
+                @if (lastExam()) {
+                  <button type="button" class="btn btn-ghost btn-sm" (click)="bringLast()">
+                    {{ t('exams.form.previousFromLast') }}
+                  </button>
+                }
+                <button type="button" class="btn btn-ghost btn-sm" (click)="showPrevious.set(true)">
+                  {{ t('exams.form.previousAdd') }}
+                </button>
+              </div>
+            }
+          </div>
+          @if (showPrevious()) {
+            <exam-rx-input
+              [(value)]="previous"
+              [compact]="true"
+              [showMeasures]="false"
+              idPrefix="previous"
+            />
+          } @else {
+            <p class="text-small text-muted">{{ t('exams.form.previousHint') }}</p>
+          }
+        </section>
+
+        <section class="card space-y-4 p-5 sm:p-6">
+          <h2 class="h-app-3">{{ t('exams.form.sections.acuity') }}</h2>
+          <div class="grid grid-cols-[auto_1fr_1fr] items-end gap-x-3 gap-y-2">
+            <span></span>
+            <span class="over-label">{{ t('exams.form.acuity.uncorrected') }}</span>
+            <span class="over-label">{{ t('exams.form.acuity.corrected') }}</span>
+            <span class="pb-3 text-sm font-bold text-muted" aria-hidden="true">OD</span>
+            <input
+              class="field"
+              name="odUncorrected"
+              maxlength="20"
+              placeholder="20/20"
+              [attr.aria-label]="t('exams.form.acuity.odUncorrected')"
+              [(ngModel)]="form.acuity.odUncorrected"
+            />
+            <input
+              class="field"
+              name="odCorrected"
+              maxlength="20"
+              placeholder="20/20"
+              [attr.aria-label]="t('exams.form.acuity.odCorrected')"
+              [(ngModel)]="form.acuity.odCorrected"
+            />
+            <span class="pb-3 text-sm font-bold text-muted" aria-hidden="true">OI</span>
+            <input
+              class="field"
+              name="osUncorrected"
+              maxlength="20"
+              placeholder="20/20"
+              [attr.aria-label]="t('exams.form.acuity.osUncorrected')"
+              [(ngModel)]="form.acuity.osUncorrected"
+            />
+            <input
+              class="field"
+              name="osCorrected"
+              maxlength="20"
+              placeholder="20/20"
+              [attr.aria-label]="t('exams.form.acuity.osCorrected')"
+              [(ngModel)]="form.acuity.osCorrected"
+            />
+          </div>
+          <div class="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label class="field-label" for="exam-both">{{
+                t('exams.form.acuity.bothCorrected')
+              }}</label>
+              <input
+                id="exam-both"
+                class="field"
+                name="bothCorrected"
+                maxlength="20"
+                placeholder="20/20"
+                [(ngModel)]="form.acuity.bothCorrected"
+              />
+            </div>
+            <div>
+              <label class="field-label" for="exam-near">{{ t('exams.form.acuity.near') }}</label>
+              <input
+                id="exam-near"
+                class="field"
+                name="near"
+                maxlength="20"
+                placeholder="J1"
+                [(ngModel)]="form.acuity.near"
+              />
+            </div>
+          </div>
+        </section>
+
+        <section class="card space-y-4 border-brand p-5 sm:p-6">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 class="h-app-2">{{ t('exams.form.sections.final') }}</h2>
+            @if (lastExam() && !editing()) {
+              <button type="button" class="btn btn-ghost btn-sm" (click)="useLastAsFinal()">
+                {{ t('exams.form.finalFromLast') }}
+              </button>
+            }
+          </div>
+          <exam-rx-input [(value)]="prescription" idPrefix="final" />
+        </section>
+
+        <section class="card space-y-4 p-5 sm:p-6">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 class="h-app-3">{{ t('exams.form.sections.keratometry') }}</h2>
+            @if (!showKeratometry()) {
+              <button
+                type="button"
+                class="btn btn-ghost btn-sm"
+                (click)="showKeratometry.set(true)"
+              >
+                {{ t('exams.form.keratometryAdd') }}
+              </button>
+            }
+          </div>
+          @if (showKeratometry()) {
+            <div class="grid grid-cols-[auto_1fr_1fr_1fr] items-end gap-x-3 gap-y-2">
+              <span></span>
+              <span class="over-label">K1</span>
+              <span class="over-label">K2</span>
+              <span class="over-label">{{ t('exams.rx.fields.axis') }}</span>
+              <span class="pb-3 text-sm font-bold text-muted" aria-hidden="true">OD</span>
+              <input
+                class="field"
+                type="number"
+                step="0.25"
+                name="odK1"
+                inputmode="decimal"
+                [attr.aria-label]="'K1 OD'"
+                [(ngModel)]="form.keratometry.odK1"
+              />
+              <input
+                class="field"
+                type="number"
+                step="0.25"
+                name="odK2"
+                inputmode="decimal"
+                [attr.aria-label]="'K2 OD'"
+                [(ngModel)]="form.keratometry.odK2"
+              />
+              <input
+                class="field"
+                type="number"
+                min="0"
+                max="180"
+                name="odKAxis"
+                inputmode="numeric"
+                [attr.aria-label]="t('exams.form.keratometryAxis', { eye: 'OD' })"
+                [(ngModel)]="form.keratometry.odAxis"
+              />
+              <span class="pb-3 text-sm font-bold text-muted" aria-hidden="true">OI</span>
+              <input
+                class="field"
+                type="number"
+                step="0.25"
+                name="osK1"
+                inputmode="decimal"
+                [attr.aria-label]="'K1 OI'"
+                [(ngModel)]="form.keratometry.osK1"
+              />
+              <input
+                class="field"
+                type="number"
+                step="0.25"
+                name="osK2"
+                inputmode="decimal"
+                [attr.aria-label]="'K2 OI'"
+                [(ngModel)]="form.keratometry.osK2"
+              />
+              <input
+                class="field"
+                type="number"
+                min="0"
+                max="180"
+                name="osKAxis"
+                inputmode="numeric"
+                [attr.aria-label]="t('exams.form.keratometryAxis', { eye: 'OI' })"
+                [(ngModel)]="form.keratometry.osAxis"
+              />
+            </div>
+          }
+        </section>
+
+        <section class="card space-y-4 p-5 sm:p-6">
+          <h2 class="h-app-3">{{ t('exams.form.sections.iop') }}</h2>
+          <div class="grid gap-3 sm:max-w-md sm:grid-cols-2">
+            <div>
+              <label class="field-label" for="exam-iop-od">{{ t('exams.form.iopRight') }}</label>
+              <div class="relative">
+                <input
+                  id="exam-iop-od"
+                  class="field pr-16"
+                  type="number"
+                  min="0"
+                  max="80"
+                  name="iopRight"
+                  inputmode="decimal"
+                  [(ngModel)]="form.iopRight"
+                />
+                <span
+                  class="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-sm text-muted"
+                  >mmHg</span
+                >
+              </div>
+            </div>
+            <div>
+              <label class="field-label" for="exam-iop-os">{{ t('exams.form.iopLeft') }}</label>
+              <div class="relative">
+                <input
+                  id="exam-iop-os"
+                  class="field pr-16"
+                  type="number"
+                  min="0"
+                  max="80"
+                  name="iopLeft"
+                  inputmode="decimal"
+                  [(ngModel)]="form.iopLeft"
+                />
+                <span
+                  class="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-sm text-muted"
+                  >mmHg</span
+                >
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="card space-y-4 p-5 sm:p-6">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 class="h-app-3">{{ t('exams.form.sections.contactLens') }}</h2>
+            @if (!showLens()) {
+              <button type="button" class="btn btn-ghost btn-sm" (click)="showLens.set(true)">
+                {{ t('exams.form.contactLensAdd') }}
+              </button>
+            }
+          </div>
+          @if (showLens()) {
+            @for (side of ['od', 'os']; track side) {
+              @let lens = side === 'od' ? form.lens.od : form.lens.os;
+              <fieldset class="space-y-3">
+                <legend class="over-label mb-2">{{ t('exams.rx.eyeNames.' + side) }}</legend>
+                <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                  <div class="col-span-2">
+                    <label class="field-label" [for]="'cl-brand-' + side">{{
+                      t('exams.form.lens.brand')
+                    }}</label>
+                    <input
+                      class="field"
+                      maxlength="80"
+                      [id]="'cl-brand-' + side"
+                      [name]="'clBrand' + side"
+                      [(ngModel)]="lens.brand"
+                    />
+                  </div>
+                  <div>
+                    <label class="field-label" [for]="'cl-power-' + side">{{
+                      t('exams.form.lens.power')
+                    }}</label>
+                    <input
+                      class="field"
+                      type="number"
+                      step="0.25"
+                      inputmode="decimal"
+                      [id]="'cl-power-' + side"
+                      [name]="'clPower' + side"
+                      [(ngModel)]="lens.power"
+                    />
+                  </div>
+                  <div>
+                    <label class="field-label" [for]="'cl-cyl-' + side">{{
+                      t('exams.form.lens.cylinder')
+                    }}</label>
+                    <input
+                      class="field"
+                      type="number"
+                      step="0.25"
+                      inputmode="decimal"
+                      [id]="'cl-cyl-' + side"
+                      [name]="'clCyl' + side"
+                      [(ngModel)]="lens.cylinder"
+                    />
+                  </div>
+                  <div>
+                    <label class="field-label" [for]="'cl-axis-' + side">{{
+                      t('exams.form.lens.axis')
+                    }}</label>
+                    <input
+                      class="field"
+                      type="number"
+                      min="0"
+                      max="180"
+                      inputmode="numeric"
+                      [id]="'cl-axis-' + side"
+                      [name]="'clAxis' + side"
+                      [(ngModel)]="lens.axis"
+                    />
+                  </div>
+                  <div>
+                    <label class="field-label" [for]="'cl-add-' + side">{{
+                      t('exams.form.lens.add')
+                    }}</label>
+                    <input
+                      class="field"
+                      type="number"
+                      step="0.25"
+                      inputmode="decimal"
+                      [id]="'cl-add-' + side"
+                      [name]="'clAdd' + side"
+                      [(ngModel)]="lens.add"
+                    />
+                  </div>
+                  <div>
+                    <label class="field-label" [for]="'cl-bc-' + side">{{
+                      t('exams.form.lens.baseCurve')
+                    }}</label>
+                    <input
+                      class="field"
+                      type="number"
+                      step="0.1"
+                      inputmode="decimal"
+                      [id]="'cl-bc-' + side"
+                      [name]="'clBc' + side"
+                      [(ngModel)]="lens.baseCurve"
+                    />
+                  </div>
+                  <div>
+                    <label class="field-label" [for]="'cl-dia-' + side">{{
+                      t('exams.form.lens.diameter')
+                    }}</label>
+                    <input
+                      class="field"
+                      type="number"
+                      step="0.1"
+                      inputmode="decimal"
+                      [id]="'cl-dia-' + side"
+                      [name]="'clDia' + side"
+                      [(ngModel)]="lens.diameter"
+                    />
+                  </div>
+                </div>
+              </fieldset>
+            }
+            <div class="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label class="field-label" for="cl-replacement">{{
+                  t('exams.form.lens.replacement')
+                }}</label>
+                <select
+                  id="cl-replacement"
+                  class="field"
+                  name="clReplacement"
+                  [(ngModel)]="form.lens.replacement"
+                >
+                  <option value="">{{ t('exams.form.lens.replacementNone') }}</option>
+                  @for (option of replacements; track option) {
+                    <option [value]="option">{{ t('exams.replacement.' + option) }}</option>
+                  }
+                </select>
+              </div>
+              <div>
+                <label class="field-label" for="cl-notes">{{ t('exams.form.lens.notes') }}</label>
+                <input
+                  id="cl-notes"
+                  class="field"
+                  name="clNotes"
+                  maxlength="500"
+                  [(ngModel)]="form.lens.notes"
+                />
+              </div>
+            </div>
+          }
+        </section>
+
+        <section class="card space-y-4 p-5 sm:p-6">
+          <h2 class="h-app-3">{{ t('exams.form.sections.assessment') }}</h2>
+          <div>
+            <label class="field-label" for="exam-diagnosis">{{ t('exams.form.diagnosis') }}</label>
+            <textarea
+              id="exam-diagnosis"
+              class="field"
+              name="diagnosis"
+              rows="2"
+              maxlength="2000"
+              [(ngModel)]="form.diagnosis"
+            ></textarea>
+          </div>
+          <div>
+            <label class="field-label" for="exam-recommendation">{{
+              t('exams.form.recommendation')
+            }}</label>
+            <textarea
+              id="exam-recommendation"
+              class="field"
+              name="recommendation"
+              rows="3"
+              maxlength="2000"
+              [(ngModel)]="form.recommendation"
+            ></textarea>
+            <p class="field-hint">{{ t('exams.form.recommendationHint') }}</p>
+          </div>
+          <div class="grid gap-3 sm:max-w-md">
+            <div>
+              <label class="field-label" for="exam-next">{{ t('exams.form.nextExam') }}</label>
+              <input
+                id="exam-next"
+                class="field"
+                type="date"
+                name="nextExamOn"
+                [min]="today"
+                [disabled]="noNextExam()"
+                [(ngModel)]="nextExamOn"
+              />
+            </div>
+            <app-checkbox
+              [label]="t('exams.form.noNextExam')"
+              [checked]="noNextExam()"
+              (checkedChange)="noNextExam.set($event)"
+            />
+          </div>
+          <div>
+            <label class="field-label" for="exam-notes">{{ t('exams.form.notes') }}</label>
+            <textarea
+              id="exam-notes"
+              class="field"
+              name="notes"
+              rows="3"
+              maxlength="2000"
+              [(ngModel)]="form.notes"
+            ></textarea>
+          </div>
+        </section>
+
+        <div
+          class="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-20 -mx-4 space-y-3 border-t border-line bg-card px-4 py-3 sm:mx-0 sm:rounded-2xl sm:border lg:bottom-4"
+        >
+          <app-error-note [message]="error()" />
+          <div class="flex flex-wrap justify-end gap-2">
+            <a [routerLink]="backLink()" class="btn btn-ghost">{{ t('common.cancel') }}</a>
+            <button type="submit" class="btn btn-primary" [disabled]="saving()">
+              {{
+                saving()
+                  ? t('common.saving')
+                  : t(editing() ? 'exams.form.saveChanges' : 'exams.form.save')
+              }}
+            </button>
+          </div>
+        </div>
+      </form>
+    }
+  </div>
+</div>

@@ -1,0 +1,177 @@
+<div class="page-narrow page-in">
+  <div class="flex flex-wrap items-start justify-between gap-3">
+    <div>
+      <h1 class="page-title">{{ t('settings.branches.title') }}</h1>
+      <p class="mt-1 text-muted">{{ t('settings.branches.lead') }}</p>
+    </div>
+    <button type="button" class="btn btn-dark" (click)="open()">
+      <app-icon name="plus" class="size-5" />
+      {{ t('settings.branches.add') }}
+    </button>
+  </div>
+
+  <app-error-note class="mt-4" [message]="error()" />
+
+  @if (loading()) {
+    <div class="skeleton mt-6 h-28 rounded-2xl"></div>
+  } @else {
+    <ul class="mt-6 space-y-3">
+      @for (branch of branches(); track branch.id) {
+        <li class="card p-5" [class.opacity-60]="!branch.active">
+          <div class="flex items-start gap-3">
+            <span class="icon-box"><app-icon name="map-pin" class="size-5" /></span>
+            <div class="min-w-0 flex-1">
+              <div class="flex flex-wrap items-center gap-2">
+                <h2 class="font-semibold">{{ branch.name }}</h2>
+                @if (!branch.active) {
+                  <span class="badge badge-neutral">{{ t('settings.branches.inactive') }}</span>
+                }
+              </div>
+              <p class="text-small mt-0.5 text-muted">{{ place(branch) }}</p>
+              @if (branch.hours) {
+                <p class="text-small text-muted">{{ branch.hours }}</p>
+              }
+              <p class="text-small text-subtle">{{ branch.timezone }}</p>
+            </div>
+          </div>
+          <div class="mt-4 flex flex-wrap gap-2">
+            <button type="button" class="btn btn-secondary btn-sm" (click)="open(branch)">
+              {{ t('settings.branches.edit') }}
+            </button>
+            <button type="button" class="btn btn-ghost btn-sm" (click)="toggle(branch)">
+              {{ t(branch.active ? 'settings.branches.deactivate' : 'settings.branches.activate') }}
+            </button>
+          </div>
+        </li>
+      }
+    </ul>
+  }
+</div>
+
+<app-modal
+  [open]="editingId() !== null"
+  [title]="t(editingId() ? 'settings.branches.edit' : 'settings.branches.add')"
+  (closed)="editingId.set(null)"
+>
+  <form id="branch-form" class="grid gap-4 sm:grid-cols-2" (ngSubmit)="save()" novalidate>
+    <div class="sm:col-span-2">
+      <label class="field-label" for="branch-name">{{ t('settings.branches.name') }}</label>
+      <input
+        id="branch-name"
+        class="field"
+        name="name"
+        maxlength="80"
+        [(ngModel)]="form.name"
+        required
+      />
+    </div>
+    <div class="sm:col-span-2">
+      <label class="field-label" for="branch-street">{{ t('settings.branches.street') }}</label>
+      <input
+        id="branch-street"
+        class="field"
+        name="street"
+        maxlength="160"
+        [(ngModel)]="form.street"
+      />
+    </div>
+    <div>
+      <label class="field-label" for="branch-neighborhood">{{
+        t('settings.branches.neighborhood')
+      }}</label>
+      <input
+        id="branch-neighborhood"
+        class="field"
+        name="neighborhood"
+        maxlength="120"
+        [(ngModel)]="form.neighborhood"
+      />
+    </div>
+    <div>
+      <label class="field-label" for="branch-postal">{{ t('settings.branches.postalCode') }}</label>
+      <input
+        id="branch-postal"
+        class="field"
+        name="postalCode"
+        inputmode="numeric"
+        maxlength="5"
+        [(ngModel)]="form.postalCode"
+      />
+    </div>
+    <div>
+      <label class="field-label" for="branch-state">{{ t('settings.branches.state') }}</label>
+      <select
+        id="branch-state"
+        class="field"
+        name="state"
+        [ngModel]="form.state"
+        (ngModelChange)="onState($event)"
+      >
+        <option value="">{{ t('settings.branches.stateChoose') }}</option>
+        @for (state of states(); track state.code) {
+          <option [value]="state.code">{{ state.name }}</option>
+        }
+      </select>
+    </div>
+    <div>
+      <label class="field-label" for="branch-city">{{ t('settings.branches.city') }}</label>
+      <input id="branch-city" class="field" name="city" maxlength="120" [(ngModel)]="form.city" />
+    </div>
+    <div>
+      <label class="field-label" for="branch-phone">{{ t('settings.branches.phone') }}</label>
+      <input
+        id="branch-phone"
+        class="field"
+        name="phone"
+        type="tel"
+        maxlength="20"
+        [(ngModel)]="form.phone"
+      />
+    </div>
+    <div>
+      <label class="field-label" for="branch-whatsapp">{{ t('settings.branches.whatsapp') }}</label>
+      <input
+        id="branch-whatsapp"
+        class="field"
+        name="whatsapp"
+        type="tel"
+        maxlength="20"
+        [(ngModel)]="form.whatsapp"
+      />
+    </div>
+    <div class="sm:col-span-2">
+      <label class="field-label" for="branch-hours">{{ t('settings.branches.hours') }}</label>
+      <input
+        id="branch-hours"
+        class="field"
+        name="hours"
+        maxlength="160"
+        [placeholder]="t('settings.branches.hoursPlaceholder')"
+        [(ngModel)]="form.hours"
+      />
+    </div>
+    <div class="sm:col-span-2">
+      <label class="field-label" for="branch-timezone">{{ t('settings.branches.timezone') }}</label>
+      <select id="branch-timezone" class="field" name="timezone" [(ngModel)]="form.timezone">
+        @for (zone of timezones(); track zone) {
+          <option [value]="zone">{{ zone }}</option>
+        }
+      </select>
+      <p class="field-hint">{{ t('settings.branches.timezoneHint') }}</p>
+    </div>
+    <app-error-note class="sm:col-span-2" [message]="formError()" />
+  </form>
+  <div modal-footer class="flex justify-end gap-2">
+    <button type="button" class="btn btn-ghost" (click)="editingId.set(null)">
+      {{ t('settings.branches.cancel') }}
+    </button>
+    <button
+      type="submit"
+      form="branch-form"
+      class="btn btn-dark"
+      [disabled]="saving() || form.name.trim().length < 2"
+    >
+      {{ t('settings.branches.save') }}
+    </button>
+  </div>
+</app-modal>

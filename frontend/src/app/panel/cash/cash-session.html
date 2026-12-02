@@ -1,0 +1,55 @@
+<div class="page page-in">
+  <a routerLink="/panel/cash" class="link inline-flex items-center gap-1 text-sm print:hidden">
+    <app-icon name="arrow-left" class="size-4" />
+    {{ t('cash.session.back') }}
+  </a>
+
+  @if (loading()) {
+    <div class="skeleton mt-4 h-10 w-64 rounded-xl"></div>
+    <div class="skeleton mt-6 h-72 rounded-2xl"></div>
+  } @else if (error()) {
+    <app-error-note class="mt-6" [message]="error()" />
+  } @else if (session(); as data) {
+    <app-money-print>
+      <div class="mt-3 flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 class="page-title">{{ t('cash.session.title') }}</h1>
+          <p class="mt-1 text-muted">{{ data.branch.name }}</p>
+        </div>
+        <button type="button" class="btn btn-secondary print:hidden" (click)="print()">
+          <app-icon name="printer" class="size-5" />
+          {{ t('cash.session.print') }}
+        </button>
+      </div>
+
+      <dl class="mt-5 grid gap-x-8 gap-y-3 text-[15px] sm:grid-cols-2">
+        <div>
+          <dt class="over-label">{{ t('cash.session.opened') }}</dt>
+          <dd class="mt-0.5 font-semibold">{{ when(data.openedAt) }}</dd>
+          <dd class="text-small text-muted">
+            {{ t('cash.session.openedBy') }}: {{ data.openedBy.name }}
+          </dd>
+        </div>
+        <div>
+          <dt class="over-label">{{ t('cash.session.closed') }}</dt>
+          @if (data.closedAt) {
+            <dd class="mt-0.5 font-semibold">{{ when(data.closedAt) }}</dd>
+            <dd class="text-small text-muted">
+              {{ t('cash.session.closedBy') }}: {{ data.closedBy?.name }}
+            </dd>
+          } @else {
+            <dd class="mt-0.5 font-semibold">{{ t('cash.session.stillOpen') }}</dd>
+            <dd class="print:hidden">
+              <a routerLink="/panel/cash" class="link text-sm">{{ t('cash.session.goToCash') }}</a>
+            </dd>
+          }
+        </div>
+      </dl>
+
+      <div class="mt-6">
+        <app-money-cash-summary [session]="data" [zone]="zone()" />
+      </div>
+      <p class="mt-8 hidden text-[12px] text-black/60 print:block"><app-zelunko-seal /></p>
+    </app-money-print>
+  }
+</div>

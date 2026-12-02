@@ -1,0 +1,92 @@
+export const billing = {
+  title: {
+    changeCard: 'Cambiar tarjeta',
+    payment: 'Pago',
+    main: 'Plan y facturación',
+  },
+  subtitle: {
+    payment: 'Pago seguro con Conekta',
+    main: 'Tu suscripción a Nítido',
+  },
+  status: {
+    trialing: 'Prueba gratis',
+    active: 'Activo',
+    pastDue: 'Pago pendiente',
+    canceled: 'Cancelado',
+    expired: 'Vencido',
+  },
+  yearly: 'anual',
+  monthly: 'mensual',
+  everyYear: 'año',
+  everyMonth: 'mes',
+  checkout: {
+    planTitle: 'Plan {{ plan }} {{ period }}',
+    later:
+      'Hoy no se te cobra nada. El primer cargo será el {{ date }}, cuando termine tu periodo actual, y luego cada {{ every }}.',
+    now: 'Se cobra hoy y se renueva cada {{ every }}. Cancela cuando quieras.',
+    newCard: 'Los siguientes cobros se harán a la nueva tarjeta.',
+    unavailable: 'Los pagos aún no están disponibles. Intenta más tarde.',
+    processing: 'Procesando pago…',
+    secure:
+      'Tu tarjeta la procesa Conekta; Nítido nunca ve ni guarda sus datos. Precios en MXN con IVA incluido.',
+  },
+  change: {
+    nextRenewal: 'la siguiente renovación',
+    line: '{{ from }} → {{ to }} {{ period }} ({{ price }} {{ interval }}).',
+    upgradeActive:
+      'Aplica hoy: se cobra la diferencia proporcional a los días que faltan y desde el {{ when }} pagas {{ price }}.',
+    upgradeTrial: 'Aplica hoy, sin cargo extra. El primer cobro será el {{ when }}.',
+    downgrade:
+      'Conservas {{ plan }} hasta el {{ when }}; a partir de esa fecha se cobra el nuevo plan.',
+    modalTitle: 'Cambiar a {{ plan }}',
+    keepLater: 'Ahora no',
+    confirm: 'Confirmar cambio',
+    changing: 'Cambiando…',
+  },
+  current: {
+    label: 'Tu plan',
+    free: 'Gratis',
+    noCost: 'Sin costo',
+    freeBody:
+      'Por ahora Nítido no tiene costo: úsalo sin límite de tiempo ni de cuentas. Te avisaremos antes de empezar a cobrar.',
+    trial: '{{ days }} días gratis con todo el plan Básico. Termina el {{ date }}.',
+    nextCharge: 'Próximo cobro el {{ date }}',
+    accessUntil: 'Acceso hasta el {{ date }}',
+    scheduled: 'Desde la siguiente renovación: {{ plan }}.',
+    seats: 'Cuentas ligadas',
+    seatsOf: '{{ used }} de {{ max }}',
+    seatsUnlimited: '{{ used }} · ilimitadas',
+    cardEnding: '{{ brand }} terminación {{ last4 }}',
+    changeCardLink: 'Cambiar',
+    adminOnly: 'Solo el administrador de la óptica puede contratar o cambiar el plan.',
+  },
+  charges: {
+    title: 'Pagos',
+  },
+  plans: {
+    title: 'Planes',
+    period: 'Periodo de pago',
+    yourPlan: 'Tu plan',
+    equivalent: 'Equivale a {{ amount }} al mes',
+    tooSmall: 'Tienes {{ used }} cuentas activas; este plan permite {{ max }}.',
+    upgrade: 'Subir de plan',
+    switchTo: 'Cambiar a este plan',
+    choose: 'Elegir plan',
+    footnote: 'Precios en pesos mexicanos con IVA incluido. Cancela cuando quieras.',
+  },
+  cancel: {
+    open: 'Cancelar renovación',
+    title: '¿Cancelar la renovación?',
+    body: 'No se harán más cobros. Conservas el acceso completo{{ until }}; después la óptica queda en solo lectura (tu información no se borra).',
+    until: ' hasta el {{ date }}',
+    keep: 'Conservar mi plan',
+    confirm: 'Sí, cancelar',
+    canceling: 'Cancelando…',
+  },
+  toast: {
+    cardUpdated: 'Actualizamos tu tarjeta.',
+    subscribed: '¡Listo! Tu plan {{ plan }} está activo.',
+    planChanged: 'Cambiamos tu plan.',
+    canceled: 'Cancelaste la renovación.',
+  },
+};

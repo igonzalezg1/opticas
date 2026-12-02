@@ -1,0 +1,435 @@
+<form class="space-y-8" (ngSubmit)="save()" novalidate>
+  @if (showData()) {
+    <section class="space-y-4">
+      <h2 class="h-app-3">{{ t('patients.form.sections.personal') }}</h2>
+      <div class="grid gap-4 sm:grid-cols-2">
+        <div>
+          <label class="field-label" for="pf-first">{{ t('patients.form.firstName') }}</label>
+          <input
+            id="pf-first"
+            class="field"
+            name="firstName"
+            maxlength="80"
+            autocomplete="off"
+            [attr.aria-invalid]="!!errors()['firstName']"
+            [(ngModel)]="form.firstName"
+          />
+          @if (errors()['firstName']) {
+            <p class="field-error">{{ errors()['firstName'] }}</p>
+          }
+        </div>
+        <div>
+          <label class="field-label" for="pf-last">{{ t('patients.form.lastName') }}</label>
+          <input
+            id="pf-last"
+            class="field"
+            name="lastName"
+            maxlength="120"
+            autocomplete="off"
+            [(ngModel)]="form.lastName"
+          />
+        </div>
+        <div>
+          <label class="field-label" for="pf-birth">{{ t('patients.form.birthDate') }}</label>
+          <input
+            id="pf-birth"
+            class="field"
+            type="date"
+            name="birthDate"
+            [max]="today"
+            [attr.aria-invalid]="!!errors()['birthDate']"
+            [(ngModel)]="form.birthDate"
+          />
+          @if (errors()['birthDate']) {
+            <p class="field-error">{{ errors()['birthDate'] }}</p>
+          }
+        </div>
+        <div>
+          <label class="field-label" for="pf-gender">{{ t('patients.form.gender') }}</label>
+          <select id="pf-gender" class="field" name="gender" [(ngModel)]="form.gender">
+            <option value="">{{ t('patients.form.genderNone') }}</option>
+            @for (gender of genders; track gender) {
+              <option [value]="gender">{{ t('patients.gender.' + gender) }}</option>
+            }
+          </select>
+        </div>
+        <div class="sm:col-span-2">
+          <label class="field-label" for="pf-occupation">{{ t('patients.form.occupation') }}</label>
+          <input
+            id="pf-occupation"
+            class="field"
+            name="occupation"
+            maxlength="120"
+            [(ngModel)]="form.occupation"
+          />
+        </div>
+      </div>
+    </section>
+
+    <section class="space-y-4">
+      <h2 class="h-app-3">{{ t('patients.form.sections.contact') }}</h2>
+      <div class="grid gap-4 sm:grid-cols-2">
+        <div>
+          <label class="field-label" for="pf-phone">{{ t('patients.form.phone') }}</label>
+          <input
+            id="pf-phone"
+            class="field"
+            type="tel"
+            name="phone"
+            inputmode="tel"
+            maxlength="20"
+            autocomplete="off"
+            [attr.aria-invalid]="!!errors()['phone']"
+            [(ngModel)]="form.phone"
+          />
+          @if (errors()['phone']) {
+            <p class="field-error">{{ errors()['phone'] }}</p>
+          } @else {
+            <p class="field-hint">{{ t('patients.form.phoneHint') }}</p>
+          }
+        </div>
+        <div>
+          <label class="field-label" for="pf-email">{{ t('patients.form.email') }}</label>
+          <input
+            id="pf-email"
+            class="field"
+            type="email"
+            name="email"
+            maxlength="160"
+            autocomplete="off"
+            [attr.aria-invalid]="!!errors()['email']"
+            [(ngModel)]="form.email"
+          />
+          @if (errors()['email']) {
+            <p class="field-error">{{ errors()['email'] }}</p>
+          }
+        </div>
+      </div>
+
+      @if (phoneTakenId() !== null) {
+        <div class="note note-warning flex-col" role="alert">
+          <p class="font-semibold">{{ t('patients.form.phoneTaken.title') }}</p>
+          <p>{{ t('patients.form.phoneTaken.body') }}</p>
+          <div class="mt-1 flex flex-wrap gap-2">
+            <a [routerLink]="['/panel/patients', phoneTakenId()]" class="btn btn-secondary btn-sm">
+              {{ t('patients.form.phoneTaken.open') }}
+            </a>
+            <button
+              type="button"
+              class="btn btn-ghost btn-sm"
+              [disabled]="saving()"
+              (click)="save(true)"
+            >
+              {{ t('patients.form.phoneTaken.createAnyway') }}
+            </button>
+          </div>
+        </div>
+      }
+    </section>
+
+    <section class="space-y-4">
+      <h2 class="h-app-3">{{ t('patients.form.sections.address') }}</h2>
+      <div class="grid gap-4 sm:grid-cols-2">
+        <div class="sm:col-span-2">
+          <label class="field-label" for="pf-street">{{ t('patients.form.street') }}</label>
+          <input
+            id="pf-street"
+            class="field"
+            name="street"
+            maxlength="160"
+            [(ngModel)]="form.street"
+          />
+        </div>
+        <div>
+          <label class="field-label" for="pf-neighborhood">{{
+            t('patients.form.neighborhood')
+          }}</label>
+          <input
+            id="pf-neighborhood"
+            class="field"
+            name="neighborhood"
+            maxlength="120"
+            [(ngModel)]="form.neighborhood"
+          />
+        </div>
+        <div>
+          <label class="field-label" for="pf-postal">{{ t('patients.form.postalCode') }}</label>
+          <input
+            id="pf-postal"
+            class="field"
+            name="postalCode"
+            inputmode="numeric"
+            maxlength="5"
+            [attr.aria-invalid]="!!errors()['postalCode']"
+            [(ngModel)]="form.postalCode"
+          />
+          @if (errors()['postalCode']) {
+            <p class="field-error">{{ errors()['postalCode'] }}</p>
+          }
+        </div>
+        <div>
+          <label class="field-label" for="pf-state">{{ t('patients.form.state') }}</label>
+          <select id="pf-state" class="field" name="state" [(ngModel)]="form.state">
+            <option value="">{{ t('patients.form.stateChoose') }}</option>
+            @for (state of states(); track state.code) {
+              <option [value]="state.code">{{ state.name }}</option>
+            }
+          </select>
+        </div>
+        <div>
+          <label class="field-label" for="pf-city">{{ t('patients.form.city') }}</label>
+          <input id="pf-city" class="field" name="city" maxlength="120" [(ngModel)]="form.city" />
+        </div>
+      </div>
+    </section>
+
+    <section class="space-y-4">
+      <h2 class="h-app-3">{{ t('patients.form.sections.other') }}</h2>
+      <div class="grid gap-4 sm:grid-cols-2">
+        <div>
+          <label class="field-label" for="pf-source">{{ t('patients.form.source') }}</label>
+          <select id="pf-source" class="field" name="source" [(ngModel)]="form.source">
+            @for (source of sources; track source) {
+              <option [value]="source">{{ t('patients.source.' + source) }}</option>
+            }
+          </select>
+        </div>
+        <div class="sm:col-span-2">
+          <label class="field-label" for="pf-notes">{{ t('patients.form.notes') }}</label>
+          <textarea
+            id="pf-notes"
+            class="field"
+            name="notes"
+            rows="3"
+            maxlength="2000"
+            [(ngModel)]="form.notes"
+          ></textarea>
+        </div>
+      </div>
+      <app-checkbox
+        [label]="t('patients.form.fiscalToggle')"
+        [hint]="t('patients.form.fiscalHint')"
+        [checked]="withFiscal()"
+        (checkedChange)="setFiscal($event)"
+      />
+      @if (withFiscal()) {
+        <div class="grid gap-4 sm:grid-cols-2">
+          <div>
+            <label class="field-label" for="pf-rfc">{{ t('patients.form.fiscal.rfc') }}</label>
+            <input
+              id="pf-rfc"
+              class="field uppercase"
+              name="rfc"
+              maxlength="13"
+              autocapitalize="characters"
+              [(ngModel)]="form.fiscal.rfc"
+            />
+          </div>
+          <div>
+            <label class="field-label" for="pf-legal">{{
+              t('patients.form.fiscal.legalName')
+            }}</label>
+            <input
+              id="pf-legal"
+              class="field"
+              name="legalName"
+              maxlength="200"
+              [(ngModel)]="form.fiscal.legalName"
+            />
+          </div>
+          <div>
+            <label class="field-label" for="pf-regime">{{
+              t('patients.form.fiscal.taxRegime')
+            }}</label>
+            <input
+              id="pf-regime"
+              class="field"
+              name="taxRegime"
+              inputmode="numeric"
+              maxlength="3"
+              placeholder="612"
+              [(ngModel)]="form.fiscal.taxRegime"
+            />
+          </div>
+          <div>
+            <label class="field-label" for="pf-cfdi">{{ t('patients.form.fiscal.cfdiUse') }}</label>
+            <input
+              id="pf-cfdi"
+              class="field uppercase"
+              name="cfdiUse"
+              maxlength="3"
+              placeholder="D01"
+              [(ngModel)]="form.fiscal.cfdiUse"
+            />
+          </div>
+          <div>
+            <label class="field-label" for="pf-fiscal-postal">{{
+              t('patients.form.fiscal.postalCode')
+            }}</label>
+            <input
+              id="pf-fiscal-postal"
+              class="field"
+              name="fiscalPostalCode"
+              inputmode="numeric"
+              maxlength="5"
+              [(ngModel)]="form.fiscal.postalCode"
+            />
+          </div>
+          @if (errors()['fiscal']) {
+            <p class="field-error sm:col-span-2">{{ errors()['fiscal'] }}</p>
+          }
+        </div>
+      }
+    </section>
+
+    <section class="space-y-1">
+      <h2 class="h-app-3 mb-3">{{ t('patients.form.sections.consent') }}</h2>
+      @if (privacyDate(); as accepted) {
+        <p class="note note-success items-center">
+          {{ t('patients.form.privacyAccepted', { date: calendarDate(accepted.slice(0, 10)) }) }}
+        </p>
+      } @else {
+        <app-checkbox
+          [label]="t('patients.form.acceptPrivacy')"
+          [hint]="t('patients.form.acceptPrivacyHint')"
+          [checked]="form.acceptPrivacy"
+          (checkedChange)="form.acceptPrivacy = $event"
+        />
+      }
+      <app-checkbox
+        [label]="t('patients.form.marketingConsent')"
+        [hint]="t('patients.form.marketingConsentHint')"
+        [checked]="form.marketingConsent"
+        (checkedChange)="form.marketingConsent = $event"
+      />
+    </section>
+  }
+
+  @if (showHistory()) {
+    <section class="space-y-4">
+      <h2 class="h-app-3">{{ t('patients.form.sections.conditions') }}</h2>
+      <div class="grid sm:grid-cols-2 sm:gap-x-6">
+        <app-checkbox
+          [label]="t('patients.form.history.diabetes')"
+          [checked]="form.history.diabetes"
+          (checkedChange)="form.history.diabetes = $event"
+        />
+        <app-checkbox
+          [label]="t('patients.form.history.hypertension')"
+          [checked]="form.history.hypertension"
+          (checkedChange)="form.history.hypertension = $event"
+        />
+        <app-checkbox
+          [label]="t('patients.form.history.glaucoma')"
+          [checked]="form.history.glaucoma"
+          (checkedChange)="form.history.glaucoma = $event"
+        />
+        <app-checkbox
+          [label]="t('patients.form.history.cataracts')"
+          [checked]="form.history.cataracts"
+          (checkedChange)="form.history.cataracts = $event"
+        />
+        <app-checkbox
+          [label]="t('patients.form.history.usesGlasses')"
+          [checked]="form.history.usesGlasses"
+          (checkedChange)="form.history.usesGlasses = $event"
+        />
+        <app-checkbox
+          [label]="t('patients.form.history.usesContactLenses')"
+          [checked]="form.history.usesContactLenses"
+          (checkedChange)="form.history.usesContactLenses = $event"
+        />
+      </div>
+      <div class="grid gap-4 sm:grid-cols-2">
+        <div>
+          <label class="field-label" for="pf-screen">{{
+            t('patients.form.history.screenHours')
+          }}</label>
+          <input
+            id="pf-screen"
+            class="field"
+            type="number"
+            name="screenHours"
+            min="0"
+            max="24"
+            step="0.5"
+            inputmode="decimal"
+            [(ngModel)]="form.history.screenHours"
+          />
+        </div>
+        <div>
+          <label class="field-label" for="pf-allergies">{{
+            t('patients.form.history.allergies')
+          }}</label>
+          <input
+            id="pf-allergies"
+            class="field"
+            name="allergies"
+            maxlength="500"
+            [(ngModel)]="form.history.allergies"
+          />
+        </div>
+        <div>
+          <label class="field-label" for="pf-medications">{{
+            t('patients.form.history.medications')
+          }}</label>
+          <input
+            id="pf-medications"
+            class="field"
+            name="medications"
+            maxlength="500"
+            [(ngModel)]="form.history.medications"
+          />
+        </div>
+        <div>
+          <label class="field-label" for="pf-surgeries">{{
+            t('patients.form.history.eyeSurgeries')
+          }}</label>
+          <input
+            id="pf-surgeries"
+            class="field"
+            name="eyeSurgeries"
+            maxlength="500"
+            [(ngModel)]="form.history.eyeSurgeries"
+          />
+        </div>
+        <div class="sm:col-span-2">
+          <label class="field-label" for="pf-family">{{
+            t('patients.form.history.familyHistory')
+          }}</label>
+          <input
+            id="pf-family"
+            class="field"
+            name="familyHistory"
+            maxlength="500"
+            [(ngModel)]="form.history.familyHistory"
+          />
+        </div>
+        <div class="sm:col-span-2">
+          <label class="field-label" for="pf-history-notes">{{
+            t('patients.form.history.notes')
+          }}</label>
+          <textarea
+            id="pf-history-notes"
+            class="field"
+            name="historyNotes"
+            rows="3"
+            maxlength="1000"
+            [(ngModel)]="form.history.notes"
+          ></textarea>
+        </div>
+      </div>
+    </section>
+  }
+
+  <app-error-note [message]="error()" />
+
+  <div class="flex flex-wrap justify-end gap-2">
+    <button type="button" class="btn btn-ghost" (click)="cancelled.emit()">
+      {{ t('common.cancel') }}
+    </button>
+    <button type="submit" class="btn btn-primary" [disabled]="saving()">
+      {{ saving() ? t('common.saving') : t(patient() ? 'common.save' : 'patients.form.create') }}
+    </button>
+  </div>
+</form>

@@ -9,20 +9,109 @@ x-logging: &logging
     max-size: 10m
     max-file: "5"
 
+x-api: &api
+  image: nitido-api
+  logging: *logging
+  build:
+    context: ..
+    dockerfile: backend/Dockerfile
+  environment: &api-env
+    PORT: 3000
+    DB_HOST: db
+    DB_PORT: 5432
+    DB_USER: nitido
+    DB_PASSWORD: ${POSTGRES_PASSWORD:?Falta POSTGRES_PASSWORD en deploy/.env}
+    DB_NAME: nitido
+    DB_POOL_SIZE: ${DB_POOL_SIZE:-20}
+    # El esquema lo aplica `prepare` con migraciones; las instancias no lo tocan.
+    DB_SYNCHRONIZE: "false"
+    JWT_SECRET: ${JWT_SECRET:?Falta JWT_SECRET en deploy/.env}
+    JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-12h}
+    JWT_REMEMBER_EXPIRES_IN: ${JWT_REMEMBER_EXPIRES_IN:-30d}
+    # true = sin Brevo ni Conekta: códigos fijos (000000), correo y avisos al log, cobros de
+    # prueba. Con false, SMTP_HOST y CONEKTA_PRIVATE_KEY son obligatorias.
+    SIMULATED_SERVICES: ${SIMULATED_SERVICES:-true}
+    # Correo de los códigos de acceso y las invitaciones del personal (Brevo por SMTP).
+    SMTP_HOST: ${SMTP_HOST:-}
+    SMTP_PORT: ${SMTP_PORT:-587}
+    SMTP_USER: ${SMTP_USER:-}
+    SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+    MAIL_FROM: ${MAIL_FROM:-Nítido <no-reply@nitido.zelunko.com>}
+    APP_NAME: ${APP_NAME:-Nítido}
+    # Dirección que aparece al pie de los correos.
+    APP_URL: ${APP_URL:-https://nitido.zelunko.com}
+    PAYLOAD_PRIVATE_KEY: ${PAYLOAD_PRIVATE_KEY:?Falta PAYLOAD_PRIVATE_KEY en deploy/.env}
+    PAYLOAD_ENCRYPTION_REQUIRED: ${PAYLOAD_ENCRYPTION_REQUIRED:-true}
+    CORS_ORIGIN: ${CORS_ORIGIN:-https://nitido.zelunko.com}
+    # Cobro de la suscripción de cada óptica.
+    CONEKTA_PUBLIC_KEY: ${CONEKTA_PUBLIC_KEY:-}
+    CONEKTA_PRIVATE_KEY: ${CONEKTA_PRIVATE_KEY:-}
+    # Dos saltos: el proxy de Zelunko (zelunko-edge) y el `web` de Nítido.
+    TRUST_PROXY: 2
+    # La documentación del API (/api/docs) muestra todas las rutas: apagada en el servidor.
+    SWAGGER_ENABLED: ${SWAGGER_ENABLED:-false}
+    THROTTLE_LIMIT: ${THROTTLE_LIMIT:-300}
+    TZ: ${TZ:-America/Mexico_City}
+
 services:
-  api:
-    image: nitido-api
+  db:
+    image: postgres:17-alpine
+    restart: always
     logging: *logging
-    build:
-      context: ..
-      dockerfile: backend/Dockerfile
+    environment:
+      POSTGRES_DB: nitido
+      POSTGRES_USER: nitido
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Falta POSTGRES_PASSWORD en deploy/.env}
+    # Valores moderados: el servidor lo comparten los productos de Zelunko.
+    command:
+      - postgres
+      - -c
+      - max_connections=100
+      - -c
+      - shared_buffers=512MB
+      - -c
+      - effective_cache_size=2GB
+      - -c
+      - work_mem=8MB
+      - -c
+      - random_page_cost=1.1
+      - -c
+      - wal_compression=on
+    shm_size: 256mb
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nitido -d nitido"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # Corre una vez por despliegue: aplica migraciones y crea el administrador si hay ADMIN_*.
+  prepare:
+    <<: *api
+    command: ["node", "dist/database/prepare.js"]
+    restart: "no"
+    environment:
+      <<: *api-env
+      DB_RESET_ON_DEPLOY: ${DB_RESET_ON_DEPLOY:-false}
+      SEED_DEMO: ${SEED_DEMO:-false}
+      SEED_DEMO_PASSWORD: ${SEED_DEMO_PASSWORD:-}
+      ADMIN_NAME: ${ADMIN_NAME:-}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    <<: *api
     restart: always
     init: true
-    environment:
-      PORT: 3000
-      TZ: ${TZ:-America/Mexico_City}
     deploy:
       replicas: ${API_REPLICAS:-2}
+    depends_on:
+      prepare:
+        condition: service_completed_successfully
 
   web:
     image: nitido-web
@@ -30,6 +119,11 @@ services:
     build:
       context: ..
       dockerfile: deploy/web.Dockerfile
+      args:
+        LEGAL_NAME: ${LEGAL_NAME:-}
+        LEGAL_ADDRESS: ${LEGAL_ADDRESS:-}
+        LEGAL_EMAIL: ${LEGAL_EMAIL:-}
+        PAYLOAD_PUBLIC_KEY: ${PAYLOAD_PUBLIC_KEY:?Falta PAYLOAD_PUBLIC_KEY en deploy/.env}
     restart: always
     # Sin puertos propios: el HTTPS y los puertos 80/443 los atiende el proxy de Zelunko
     # (repositorio zelunko-edge), que llega aquí por la red `zelunko` con este alias.
@@ -44,10 +138,30 @@ services:
     depends_on:
       - api
 
+  backup:
+    image: postgres:17-alpine
+    restart: always
+    logging: *logging
+    entrypoint: ["/bin/sh", "/backup.sh"]
+    environment:
+      PGHOST: db
+      PGUSER: nitido
+      PGDATABASE: nitido
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Falta POSTGRES_PASSWORD en deploy/.env}
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-7}
+    volumes:
+      - ./backup.sh:/backup.sh:ro
+      - backups:/backups
+    depends_on:
+      prepare:
+        condition: service_completed_successfully
+
 networks:
   zelunko:
     external: true
 
 volumes:
+  db-data:
   caddy-data:
   caddy-config:
+  backups:

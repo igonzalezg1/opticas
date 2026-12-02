@@ -1,0 +1,111 @@
+<div class="container-z page-in pt-24 pb-16 lg:pt-28 lg:pb-24">
+  @if (loading()) {
+    <div class="flex items-center gap-4">
+      <div class="skeleton size-20 rounded-2xl"></div>
+      <div class="skeleton h-10 w-64"></div>
+    </div>
+    <div class="skeleton mt-8 h-40"></div>
+  } @else if (notFound()) {
+    <div class="max-w-[560px] py-10">
+      <h1 class="h1">{{ t('portal.optica.notFound') }}</h1>
+      <p class="mt-3 text-[17px] text-muted">{{ t('portal.optica.notFoundText') }}</p>
+      <a routerLink="/opticas" class="btn btn-dark mt-6">{{ t('portal.optica.backToList') }}</a>
+    </div>
+  } @else if (error()) {
+    <app-error-note [message]="error()" />
+  } @else if (optica(); as optica) {
+    <header class="flex flex-col gap-6 sm:flex-row sm:items-start">
+      @if (logo(); as src) {
+        <img
+          [src]="src"
+          [alt]="t('portal.opticaCard.logoAlt', { name: optica.name })"
+          class="size-20 shrink-0 rounded-2xl border border-line bg-card object-contain"
+        />
+      } @else {
+        <app-avatar [name]="optica.name" [size]="80" [colorKey]="optica.name.length" />
+      }
+      <div class="min-w-0">
+        <h1 class="h1">{{ optica.name }}</h1>
+        @if (optica.description) {
+          <p class="mt-3 max-w-[680px] text-[17px] whitespace-pre-line text-muted">
+            {{ optica.description }}
+          </p>
+        }
+        <div class="mt-5 flex flex-wrap gap-x-6 gap-y-2 text-[15px]">
+          @if (optica.whatsapp) {
+            <a
+              [href]="opticaWhatsapp(optica.whatsapp, optica.name)"
+              target="_blank"
+              rel="noopener"
+              class="link"
+            >
+              {{ t('portal.optica.whatsapp') }}
+            </a>
+          }
+          @if (optica.phone) {
+            <a [href]="'tel:' + optica.phone" class="link">{{ formatPhone(optica.phone) }}</a>
+          }
+          @if (optica.website) {
+            <a [href]="optica.website" target="_blank" rel="noopener" class="link">
+              {{ t('portal.optica.website') }}
+            </a>
+          }
+        </div>
+      </div>
+    </header>
+
+    <section class="mt-14" aria-labelledby="sucursales">
+      <h2 id="sucursales" class="h2">{{ t('portal.optica.branches') }}</h2>
+      <ul class="mt-6 grid gap-4 md:grid-cols-2">
+        @for (branch of optica.branches; track branch.id) {
+          <li class="card p-5">
+            <h3 class="h-app-3">{{ branch.name }}</h3>
+            <p class="mt-2 text-[15px] text-muted">{{ addressLine(branch) }}</p>
+            @if (branch.hours) {
+              <p class="text-small mt-1 text-muted">{{ branch.hours }}</p>
+            }
+            @if (branch.phone) {
+              <p class="text-small mt-1">
+                <a [href]="'tel:' + branch.phone" class="text-muted hover:underline">
+                  {{ formatPhone(branch.phone) }}
+                </a>
+              </p>
+            }
+            <div class="mt-4 flex flex-wrap gap-2">
+              @if (branch.whatsapp) {
+                <a
+                  [href]="whatsapp(branch, optica.name)"
+                  target="_blank"
+                  rel="noopener"
+                  class="btn btn-secondary btn-sm"
+                >
+                  <app-icon name="chat-bubble-left-right" class="size-4" />
+                  {{ t('portal.optica.whatsapp') }}
+                </a>
+              }
+              @if (mapsLink(branch); as map) {
+                <a [href]="map" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">
+                  <app-icon name="map-pin" class="size-4" />
+                  {{ t('portal.optica.directions') }}
+                </a>
+              }
+            </div>
+          </li>
+        }
+      </ul>
+    </section>
+
+    <section class="mt-16" aria-labelledby="catalogo">
+      <h2 id="catalogo" class="h2 mb-8">{{ t('portal.optica.catalog') }}</h2>
+      <app-portal-catalog [opticaSlug]="optica.slug" [branches]="optica.branches" />
+    </section>
+
+    <section class="mt-16 max-w-[720px]" aria-labelledby="contacto">
+      <h2 id="contacto" class="h2">{{ t('portal.optica.contactTitle') }}</h2>
+      <p class="mt-2 mb-6 text-[17px] text-muted">
+        {{ t('portal.optica.contactLead', { name: optica.name }) }}
+      </p>
+      <app-portal-contact-form [opticaSlug]="optica.slug" [opticaName]="optica.name" />
+    </section>
+  }
+</div>

@@ -1,0 +1,165 @@
+<div class="page page-in">
+  <div class="flex flex-wrap items-end justify-between gap-3">
+    <div>
+      <h1 class="page-title">{{ t('lab.board.title') }}</h1>
+      <p class="mt-1 text-muted">{{ t('lab.board.lead') }}</p>
+    </div>
+    @if (board(); as summary) {
+      @if (summary.late > 0) {
+        <p class="badge badge-danger text-[13px]">
+          {{ tCount('lab.board.lateCount', summary.late) }}
+        </p>
+      }
+    }
+  </div>
+
+  <div class="mt-6 grid gap-3 sm:grid-cols-[minmax(0,1fr)_14rem_auto] sm:items-end">
+    <div>
+      <label class="field-label" for="lab-search">{{ t('lab.board.searchLabel') }}</label>
+      <div class="relative">
+        <app-icon
+          name="magnifying-glass"
+          class="pointer-events-none absolute top-1/2 left-3.5 size-5 -translate-y-1/2 text-subtle"
+        />
+        <input
+          id="lab-search"
+          class="field pl-11"
+          type="search"
+          autocomplete="off"
+          [placeholder]="t('lab.board.search')"
+          [ngModel]="search()"
+          (ngModelChange)="onSearch($event)"
+        />
+      </div>
+    </div>
+    @if (showBranch()) {
+      <div>
+        <label class="field-label" for="lab-branch">{{ t('lab.board.branch') }}</label>
+        <select
+          id="lab-branch"
+          class="field"
+          [ngModel]="branchId()"
+          (ngModelChange)="branchId.set($event)"
+        >
+          <option [ngValue]="null">{{ t('sales.list.allBranches') }}</option>
+          @for (branch of branches(); track branch.id) {
+            <option [ngValue]="branch.id">{{ branch.name }}</option>
+          }
+        </select>
+      </div>
+    }
+    <button
+      type="button"
+      class="chip min-h-12"
+      [attr.aria-pressed]="onlyLate()"
+      (click)="onlyLate.set(!onlyLate())"
+    >
+      {{ t('lab.board.onlyLate') }}
+    </button>
+  </div>
+
+  <app-error-note class="mt-4" [message]="error()" />
+
+  @if (loading()) {
+    <div class="mt-6 grid gap-4 lg:grid-cols-5">
+      @for (column of [1, 2, 3, 4, 5]; track column) {
+        <div class="skeleton h-64 rounded-2xl"></div>
+      }
+    </div>
+  } @else if (!total() && !filtered()) {
+    <div class="card mt-6 p-8">
+      <p class="h-app-3">{{ t('lab.board.emptyAll') }}</p>
+      <p class="mt-1 text-muted">{{ t('lab.board.emptyAllHint') }}</p>
+    </div>
+  } @else {
+    <div
+      class="mt-6 flex gap-2 overflow-x-auto pb-1 no-scrollbar lg:hidden"
+      role="tablist"
+      [attr.aria-label]="t('lab.board.tabs')"
+    >
+      @for (status of statuses; track status) {
+        <button
+          type="button"
+          role="tab"
+          class="chip shrink-0"
+          [attr.aria-selected]="tab() === status"
+          [attr.aria-pressed]="tab() === status"
+          (click)="tab.set(status)"
+        >
+          {{ t('lab.status.' + status) }}
+          <span class="tabular-nums">{{ board()?.counts?.[status] ?? 0 }}</span>
+        </button>
+      }
+    </div>
+
+    <div class="mt-4 grid gap-4 lg:grid-cols-5 lg:items-start">
+      @for (status of statuses; track status) {
+        <section
+          class="min-w-0 lg:block lg:rounded-2xl lg:bg-surface lg:p-3"
+          [class.hidden]="tab() !== status"
+          [attr.aria-label]="t('lab.status.' + status)"
+        >
+          <h2 class="over-label mb-3 hidden items-center justify-between lg:flex">
+            <span>{{ t('lab.status.' + status) }}</span>
+            <span class="tabular-nums">{{ board()?.counts?.[status] ?? 0 }}</span>
+          </h2>
+          <ul class="space-y-3">
+            @for (order of columns()[status]; track order.id) {
+              <li class="card p-3.5" [class.border-danger]="order.late">
+                <a
+                  [routerLink]="['/panel/lab', order.id]"
+                  class="block"
+                  [attr.aria-label]="t('lab.board.open', { folio: order.folio })"
+                >
+                  <span class="flex flex-wrap items-start justify-between gap-x-2 gap-y-1">
+                    <span class="font-semibold whitespace-nowrap tabular-nums">{{
+                      order.folio
+                    }}</span>
+                    @if (order.late) {
+                      <span class="badge badge-danger">{{ t('lab.board.late') }}</span>
+                    }
+                  </span>
+                  <span class="mt-1 block truncate font-medium">
+                    {{ order.patient?.name ?? t('lab.detail.noPatient') }}
+                  </span>
+                  <span class="text-small mt-0.5 block text-muted">
+                    {{
+                      order.promisedOn
+                        ? t('lab.board.promised', { date: formatLocalDate(order.promisedOn) })
+                        : t('lab.board.noDate')
+                    }}
+                  </span>
+                  <span class="text-small block truncate text-muted">
+                    {{ order.labName ?? t('lab.board.noLab') }}
+                  </span>
+                </a>
+                @if (canManage() && nextStatus(order.status); as next) {
+                  <button
+                    type="button"
+                    class="btn btn-secondary btn-sm mt-3 w-full"
+                    [disabled]="busyId() !== null"
+                    (click)="advance(order)"
+                  >
+                    @if (busyId() === order.id) {
+                      <span class="spinner"></span>
+                    }
+                    {{ t('lab.advance.' + next) }}
+                  </button>
+                }
+              </li>
+            } @empty {
+              <li
+                class="text-small rounded-xl border border-dashed border-line-strong p-4 text-muted"
+              >
+                {{ filtered() ? t('lab.board.emptyFiltered') : t('lab.board.emptyColumn') }}
+              </li>
+            }
+          </ul>
+          @if (status === 'delivered' && (board()?.counts?.delivered ?? 0) > 20) {
+            <p class="text-small mt-2 text-muted">{{ t('lab.board.moreDelivered') }}</p>
+          }
+        </section>
+      }
+    </div>
+  }
+</div>

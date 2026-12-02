@@ -1,0 +1,321 @@
+<div class="page page-in">
+  <a routerLink="/panel/patients" class="link inline-flex items-center gap-1 text-sm">
+    <app-icon name="arrow-left" class="size-4" />
+    {{ t('patients.back') }}
+  </a>
+
+  <app-error-note class="mt-4" [message]="error()" />
+
+  @if (loading()) {
+    <div class="mt-6 space-y-4" aria-hidden="true">
+      <div class="skeleton h-16 max-w-md"></div>
+      <div class="skeleton h-12 max-w-xl"></div>
+      <div class="skeleton h-64"></div>
+    </div>
+  } @else if (patient(); as person) {
+    <header class="mt-4 flex flex-wrap items-start justify-between gap-x-6 gap-y-4">
+      <div class="flex min-w-0 items-center gap-4">
+        <app-avatar [name]="person.fullName" [size]="64" [colorKey]="person.id" />
+        <div class="min-w-0">
+          <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <h1 class="page-title">{{ person.fullName }}</h1>
+            @if (person.isProspect) {
+              <span class="badge badge-info">{{ t('patients.prospect') }}</span>
+            }
+          </div>
+          <p class="text-muted">
+            @if (person.summary.age !== null) {
+              {{ t('patients.age', { age: person.summary.age }) }}
+              ·
+            }
+            {{ person.phone ? formatPhone(person.phone) : t('patients.noPhone') }}
+          </p>
+          @if (details().length) {
+            <p class="text-small text-muted">{{ details().join(' · ') }}</p>
+          }
+        </div>
+      </div>
+
+      <div class="flex flex-wrap gap-2">
+        @if (canExam()) {
+          <a [routerLink]="['/panel/patients', person.id, 'exams', 'new']" class="btn btn-primary">
+            <app-icon name="eye" class="size-5" />
+            {{ t('patients.detail.actions.newExam') }}
+          </a>
+        }
+        @if (canSell()) {
+          <a
+            routerLink="/panel/sales/new"
+            [queryParams]="{ patientId: person.id }"
+            class="btn"
+            [class]="canExam() ? 'btn-secondary' : 'btn-primary'"
+          >
+            <app-icon name="shopping-bag" class="size-5" />
+            {{ t('patients.detail.actions.newSale') }}
+          </a>
+        }
+        <a
+          routerLink="/panel/agenda/new"
+          [queryParams]="{ patientId: person.id }"
+          class="btn btn-secondary"
+        >
+          <app-icon name="calendar-days" class="size-5" />
+          {{ t('patients.detail.actions.newAppointment') }}
+        </a>
+        @if (whatsapp(); as link) {
+          <a [href]="link" target="_blank" rel="noopener" class="btn btn-secondary">
+            <app-icon name="chat-bubble-left-right" class="size-5" />
+            {{ t('patients.detail.actions.whatsapp') }}
+          </a>
+        }
+      </div>
+    </header>
+
+    <div class="mt-8 grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,1fr)_340px]">
+      <aside
+        class="lg:col-start-2 lg:row-start-1"
+        [attr.aria-label]="t('patients.detail.summary.title')"
+      >
+        <div class="card divide-y divide-line">
+          <div class="p-5">
+            <p class="over-label">{{ t('patients.detail.summary.lastRx') }}</p>
+            @if (person.summary.lastExam; as last) {
+              <div class="mt-2 space-y-0.5 text-[17px] font-semibold tabular-nums">
+                <p>
+                  <span class="mr-2 text-[13px] text-muted">OD</span
+                  >{{ describeEye(last.prescription.od) }}
+                </p>
+                <p>
+                  <span class="mr-2 text-[13px] text-muted">OI</span
+                  >{{ describeEye(last.prescription.os) }}
+                </p>
+              </div>
+              <a [routerLink]="['/panel/exams', last.id]" class="link text-small mt-2 inline-block">
+                {{ t('patients.detail.summary.lastRxOn', { date: whenLong(last.examinedAt) }) }}
+              </a>
+            } @else {
+              <p class="mt-1 text-muted">{{ t('patients.detail.summary.noRx') }}</p>
+            }
+          </div>
+          <dl class="space-y-3 p-5">
+            <div class="flex items-baseline justify-between gap-4">
+              <dt class="text-muted">{{ t('patients.detail.summary.balance') }}</dt>
+              <dd
+                class="font-semibold tabular-nums"
+                [class.text-warning-strong]="person.summary.pendingBalance > 0"
+              >
+                {{
+                  person.summary.pendingBalance > 0
+                    ? pesos(person.summary.pendingBalance)
+                    : t('patients.detail.summary.noBalance')
+                }}
+              </dd>
+            </div>
+            <div class="flex items-baseline justify-between gap-4">
+              <dt class="text-muted">{{ t('patients.detail.summary.nextAppointment') }}</dt>
+              <dd class="text-right font-semibold">
+                @if (person.summary.nextAppointment; as next) {
+                  <a
+                    routerLink="/panel/agenda"
+                    [queryParams]="{ date: dayOf(next.startsAt) }"
+                    class="link"
+                    >{{ whenSession(next.startsAt) }}</a
+                  >
+                } @else {
+                  <span class="font-medium text-muted">{{
+                    t('patients.detail.summary.noAppointment')
+                  }}</span>
+                }
+              </dd>
+            </div>
+            <div class="flex items-baseline justify-between gap-4">
+              <dt class="text-muted">{{ t('patients.detail.summary.followUps') }}</dt>
+              <dd class="font-semibold tabular-nums">
+                @if (person.summary.pendingFollowUps) {
+                  <a
+                    routerLink="/panel/follow-ups"
+                    [queryParams]="{ patientId: person.id }"
+                    class="link"
+                    >{{ person.summary.pendingFollowUps }}</a
+                  >
+                } @else {
+                  <span class="font-medium text-muted">0</span>
+                }
+              </dd>
+            </div>
+            <div class="flex items-baseline justify-between gap-4">
+              <dt class="text-muted">{{ t('patients.detail.summary.reservations') }}</dt>
+              <dd class="font-semibold tabular-nums">{{ person.summary.activeReservations }}</dd>
+            </div>
+            <div class="flex items-baseline justify-between gap-4">
+              <dt class="text-muted">{{ t('patients.detail.summary.sales') }}</dt>
+              <dd class="font-semibold tabular-nums">{{ person.summary.salesCount }}</dd>
+            </div>
+          </dl>
+        </div>
+      </aside>
+
+      <section
+        class="min-w-0 lg:col-start-1 lg:row-start-1"
+        [attr.aria-label]="t('patients.detail.sections')"
+      >
+        <div class="no-scrollbar -mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+          <app-segmented
+            class="min-w-[420px]"
+            [options]="tabs()"
+            [(value)]="tab"
+            [label]="t('patients.detail.sections')"
+          />
+        </div>
+        <app-error-note class="mt-4" [message]="tabError()" />
+
+        <div class="mt-5">
+          @switch (tab()) {
+            @case ('exams') {
+              @if (exams(); as list) {
+                @if (list.length) {
+                  <ul class="card divide-y divide-line overflow-hidden">
+                    @for (exam of list; track exam.id) {
+                      <li>
+                        <a
+                          [routerLink]="['/panel/exams', exam.id]"
+                          class="row-link items-start py-4"
+                        >
+                          <span class="min-w-0 flex-1">
+                            <span class="flex flex-wrap items-baseline gap-x-3">
+                              <span class="font-semibold">{{ examDay(exam) }}</span>
+                              <span class="text-small text-muted">
+                                {{ exam.optometrist.name ?? '' }}
+                              </span>
+                            </span>
+                            @if (exam.reason) {
+                              <span class="text-small block truncate text-muted">{{
+                                exam.reason
+                              }}</span>
+                            }
+                            <span class="mt-1.5 block text-[15px] font-medium tabular-nums">
+                              {{ describePrescription(exam.prescription) }}
+                            </span>
+                          </span>
+                          <app-icon name="chevron-right" class="mt-1 size-5 text-subtle" />
+                        </a>
+                      </li>
+                    }
+                  </ul>
+                } @else {
+                  <div class="card p-8 text-center">
+                    <p class="h-app-3">{{ t('patients.detail.exams.empty') }}</p>
+                    <p class="mx-auto mt-1 max-w-sm text-muted">
+                      {{ t('patients.detail.exams.emptyBody') }}
+                    </p>
+                    @if (canExam()) {
+                      <a
+                        [routerLink]="['/panel/patients', person.id, 'exams', 'new']"
+                        class="btn btn-secondary mt-5"
+                      >
+                        {{ t('patients.detail.actions.newExam') }}
+                      </a>
+                    }
+                  </div>
+                }
+              }
+            }
+            @case ('timeline') {
+              @if (timeline(); as items) {
+                @if (items.length) {
+                  <ol class="card divide-y divide-line overflow-hidden">
+                    @for (item of items; track item.type + item.id) {
+                      <li>
+                        @if (link(item); as target) {
+                          <a
+                            [routerLink]="target.commands"
+                            [queryParams]="target.query"
+                            class="row-link items-start py-3.5"
+                          >
+                            <span class="icon-box">
+                              <app-icon [name]="timelineIcons[item.type]" class="size-5" />
+                            </span>
+                            <span class="min-w-0 flex-1">
+                              <span class="block font-semibold">{{ item.title }}</span>
+                              @if (item.detail) {
+                                <span class="text-small block text-muted">{{ item.detail }}</span>
+                              }
+                              <span class="text-small block text-subtle">
+                                {{ t('patients.detail.timeline.types.' + item.type) }} ·
+                                {{ whenLong(item.at) }}
+                              </span>
+                            </span>
+                            <app-icon name="chevron-right" class="mt-2 size-5 text-subtle" />
+                          </a>
+                        }
+                      </li>
+                    }
+                  </ol>
+                } @else {
+                  <div class="card p-8 text-center">
+                    <p class="h-app-3">{{ t('patients.detail.timeline.empty') }}</p>
+                    <p class="mx-auto mt-1 max-w-sm text-muted">
+                      {{ t('patients.detail.timeline.emptyBody') }}
+                    </p>
+                  </div>
+                }
+              } @else if (!tabError()) {
+                <div class="space-y-2" aria-hidden="true">
+                  <div class="skeleton h-16"></div>
+                  <div class="skeleton h-16"></div>
+                  <div class="skeleton h-16"></div>
+                </div>
+              }
+            }
+            @case ('data') {
+              <patient-form
+                [patient]="person"
+                mode="data"
+                (saved)="onSaved($event)"
+                (cancelled)="tab.set('exams')"
+              />
+              @if (isOwner()) {
+                <div class="mt-10 border-t border-line pt-6">
+                  <h2 class="h-app-3">{{ t('patients.detail.delete.title') }}</h2>
+                  <p class="mt-1 max-w-lg text-muted">{{ t('patients.detail.delete.hint') }}</p>
+                  <button
+                    type="button"
+                    class="btn btn-danger mt-4"
+                    (click)="confirmingDelete.set(true)"
+                  >
+                    {{ t('patients.detail.delete.button') }}
+                  </button>
+                </div>
+              }
+            }
+            @case ('history') {
+              <patient-form
+                [patient]="person"
+                mode="history"
+                (saved)="onSaved($event)"
+                (cancelled)="tab.set('exams')"
+              />
+            }
+          }
+        </div>
+      </section>
+    </div>
+  }
+</div>
+
+<app-modal
+  size="sm"
+  [open]="confirmingDelete()"
+  [title]="t('patients.detail.delete.confirmTitle', { name: patient()?.fullName ?? '' })"
+  (closed)="confirmingDelete.set(false)"
+>
+  <p class="text-muted">{{ t('patients.detail.delete.confirmBody') }}</p>
+  <div modal-footer class="flex justify-end gap-2">
+    <button type="button" class="btn btn-ghost" (click)="confirmingDelete.set(false)">
+      {{ t('common.cancel') }}
+    </button>
+    <button type="button" class="btn btn-danger" [disabled]="deleting()" (click)="remove()">
+      {{ t('patients.detail.delete.confirm') }}
+    </button>
+  </div>
+</app-modal>

@@ -1,0 +1,76 @@
+<app-auth-shell
+  [eyebrow]="t('auth.verify.showcase.eyebrow')"
+  [title]="t('auth.verify.showcase.title')"
+  [text]="t('auth.verify.showcase.text')"
+  [back]="!pending()"
+>
+  @if (pending()) {
+    <div class="flex flex-col items-center text-center">
+      <span
+        class="mb-5 flex size-14 items-center justify-center rounded-2xl bg-success-soft text-success-strong"
+      >
+        <app-icon name="check-circle" class="size-7" />
+      </span>
+      <h1 class="h-app-2">{{ t('auth.verify.confirmedTitle') }}</h1>
+      <p class="mt-2 mb-8 text-[15px] text-muted">
+        {{ t('auth.verify.confirmedText') }}
+      </p>
+      <a routerLink="/panel/login" [queryParams]="{ email: email() }" class="btn btn-dark w-full">
+        {{ t('auth.verify.backToLogin') }}
+      </a>
+    </div>
+  } @else {
+    <h1 class="page-title">{{ t('auth.verify.title') }}</h1>
+    <p class="mt-2 mb-6 text-[15px] text-muted">
+      {{ t('auth.verify.leadBefore') }}
+      <strong class="font-semibold text-fg">{{ email() }}</strong>.
+      @if (pendingApproval()) {
+        {{ t('auth.verify.leadApproval') }}
+      }
+    </p>
+
+    <form (ngSubmit)="verify()" novalidate>
+      <div class="mb-4">
+        <label class="field-label" for="verify-code">
+          {{ t('auth.fields.code') }} <span class="text-danger-strong">*</span>
+        </label>
+        <div class="relative">
+          <app-icon
+            name="shield-check"
+            class="pointer-events-none absolute top-3.5 left-3.5 size-5 text-subtle"
+          />
+          <input
+            id="verify-code"
+            name="code"
+            type="text"
+            inputmode="numeric"
+            class="field pl-11 tracking-[0.3em]"
+            placeholder="000000"
+            maxlength="6"
+            autocomplete="one-time-code"
+            autofocus
+            [ngModel]="code()"
+            (ngModelChange)="code.set($event.replace(nonDigits, ''))"
+            [attr.aria-invalid]="touched() && !codeValid()"
+          />
+        </div>
+        @if (touched() && !codeValid()) {
+          <p class="field-error" aria-live="polite">{{ t('auth.fields.codeInvalid') }}</p>
+        }
+      </div>
+
+      <app-error-note class="mb-4" [message]="error()" />
+      <button type="submit" class="btn btn-dark w-full" [disabled]="loading()">
+        {{ t(loading() ? 'auth.verify.submitting' : 'auth.verify.submit') }}
+      </button>
+      <button
+        type="button"
+        class="btn btn-ghost mt-3 w-full"
+        [disabled]="wait() > 0"
+        (click)="resend()"
+      >
+        {{ wait() > 0 ? t('auth.verify.resendIn', { seconds: wait() }) : t('auth.verify.resend') }}
+      </button>
+    </form>
+  }
+</app-auth-shell>

@@ -1,0 +1,567 @@
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  Logger,
+  NotFoundException,
+  OnModuleDestroy,
+  OnModuleInit,
+} from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { InjectRepository } from '@nestjs/typeorm';
+import {
+  Between,
+  FindOptionsWhere,
+  In,
+  LessThan,
+  MoreThan,
+  Not,
+  Repository,
+} from 'typeorm';
+import { Branch } from '../branches/branch.entity';
+import { BranchesService } from '../branches/branches.service';
+import type { AuthUser } from '../common/auth';
+import { addDays, localDate, localRange } from '../common/dates';
+import { normalizePhone } from '../common/mexico';
+import { opticaOf } from '../common/optica-staff';
+import { NotificationsService } from '../notifications/notifications.service';
+import { Optica } from '../opticas/optica.entity';
+import { Patient, patientFullName } from '../patients/patient.entity';
+import { PatientsService } from '../patients/patients.service';
+import { Reservation } from '../portal/reservation.entity';
+import { User, UserRole } from '../users/user.entity';
+import { Appointment, AppointmentStatus } from './appointment.entity';
+import {
+  AppointmentStatusDto,
+  AvailabilityQueryDto,
+  CreateAppointmentDto,
+  ListAppointmentsQueryDto,
+  UpdateAppointmentDto,
+} from './dto/appointment.dto';
+import { formatLocalDay, formatLocalTime, zonedInstant } from './zoned-time';
+
+const MINUTE = 60_000;
+const DEFAULT_DURATION = 30;
+const MAX_RANGE_DAYS = 62;
+const DAY_START_MINUTES = 9 * 60;
+const DAY_END_MINUTES = 19 * 60;
+const SLOT_STEP_MINUTES = 30;
+const REMINDER_WINDOW_MS = 24 * 60 * MINUTE;
+const REMINDER_INTERVAL_MS = 30 * MINUTE;
+const REMINDER_BATCH = 200;
+const EDITABLE: AppointmentStatus[] = ['scheduled', 'confirmed'];
+const FINAL: AppointmentStatus[] = ['done', 'cancelled'];
+
+type AppointmentWithPatient = Appointment & { patient?: Patient | null };
+
+@Injectable()
+export class AppointmentsService implements OnModuleInit, OnModuleDestroy {
+  private readonly logger = new Logger(AppointmentsService.name);
+  private timer?: NodeJS.Timeout;
+
+  constructor(
+    @InjectRepository(Appointment)
+    private readonly appointments: Repository<Appointment>,
+    @InjectRepository(User) private readonly users: Repository<User>,
+    @InjectRepository(Optica) private readonly opticas: Repository<Optica>,
+    @InjectRepository(Branch) private readonly branchRepo: Repository<Branch>,
+    @InjectRepository(Reservation)
+    private readonly reservations: Repository<Reservation>,
+    private readonly branches: BranchesService,
+    private readonly patients: PatientsService,
+    private readonly notifications: NotificationsService,
+    private readonly config: ConfigService,
+  ) {}
+
+  onModuleInit(): void {
+    if (this.config.get<string>('NODE_ENV') === 'test') return;
+    this.timer = setInterval(() => {
+      this.sendDueReminders().catch((error: unknown) =>
+        this.logger.error(`Recordatorios de citas: ${String(error)}`),
+      );
+    }, REMINDER_INTERVAL_MS);
+    this.timer.unref();
+  }
+
+  onModuleDestroy(): void {
+    clearInterval(this.timer);
+  }
+
+  async list(user: AuthUser, query: ListAppointmentsQueryDto) {
+    const opticaId = opticaOf(user);
+    const branch = await this.branches.resolve(user, query.branchId);
+    const today = localDate(new Date(), branch.timezone);
+    const from = query.from ?? today;
+    const to = query.to ?? from;
+    const days = (Date.parse(to) - Date.parse(from)) / 86_400_000 + 1;
+    if (days < 1) {
+      throw new BadRequestException('"to" no puede ser anterior a "from"');
+    }
+    if (days > MAX_RANGE_DAYS) {
+      throw new BadRequestException(
+        `El rango no puede pasar de ${MAX_RANGE_DAYS} días`,
+      );
+    }
+    const { start, end } = localRange(from, to, branch.timezone);
+    const items = await this.appointments.find({
+      where: {
+        opticaId,
+        branchId: branch.id,
+        startsAt: Between(start, new Date(end.getTime() - 1)),
+        ...(query.optometristId ? { optometristId: query.optometristId } : {}),
+        ...(query.status ? { status: query.status } : {}),
+      },
+      relations: { patient: true },
+      order: { startsAt: 'ASC', id: 'ASC' },
+    });
+    return {
+      branchId: branch.id,
+      timezone: branch.timezone,
+      from,
+      to,
+      items: await this.views(items),
+    };
+  }
+
+  async create(user: AuthUser, dto: CreateAppointmentDto) {
+    const opticaId = opticaOf(user);
+    const branch = await this.branches.resolve(user, dto.branchId);
+    const startsAt = this.futureDate(dto.startsAt);
+    const endsAt = new Date(
+      startsAt.getTime() + (dto.durationMinutes ?? DEFAULT_DURATION) * MINUTE,
+    );
+    const optometristId = await this.validOptometrist(
+      opticaId,
+      dto.optometristId,
+    );
+    let patientId: number | null = null;
+    let customerName: string | null = null;
+    let customerPhone: string | null = null;
+    if (dto.patientId) {
+      patientId = (await this.patients.findOwned(opticaId, dto.patientId)).id;
+    } else {
+      customerName = (dto.customerName ?? '').trim();
+      customerPhone = normalizePhone(dto.customerPhone);
+      if (!customerName) {
+        throw new BadRequestException('Falta el nombre de quien va a la cita');
+      }
+      if (!customerPhone) {
+        throw new BadRequestException('El teléfono debe tener 10 dígitos');
+      }
+    }
+    if (dto.reservationId) {
+      const reservation = await this.reservations.findOneBy({
+        id: dto.reservationId,
+        opticaId,
+      });
+      if (!reservation) throw new NotFoundException('Apartado no encontrado');
+    }
+    if (!dto.force) {
+      await this.assertFree(
+        opticaId,
+        branch.id,
+        optometristId,
+        startsAt,
+        endsAt,
+      );
+    }
+    const saved = await this.appointments.save(
+      this.appointments.create({
+        opticaId,
+        branchId: branch.id,
+        patientId,
+        customerName,
+        customerPhone,
+        optometristId,
+        startsAt,
+        endsAt,
+        type: dto.type ?? 'exam',
+        status: 'scheduled',
+        notes: dto.notes?.trim() || null,
+        reservationId: dto.reservationId ?? null,
+        reminderSentAt: null,
+        createdByUserId: user.id,
+      }),
+    );
+    return this.viewOf(opticaId, saved.id);
+  }
+
+  async update(user: AuthUser, id: number, dto: UpdateAppointmentDto) {
+    const opticaId = opticaOf(user);
+    const appointment = await this.findOwned(opticaId, id);
+    if (!EDITABLE.includes(appointment.status)) {
+      throw new ConflictException({
+        message: 'Esta cita ya no se puede modificar',
+        code: 'NOT_EDITABLE',
+      });
+    }
+    const currentMinutes =
+      (appointment.endsAt.getTime() - appointment.startsAt.getTime()) / MINUTE;
+    let startsAt = appointment.startsAt;
+    let optometristId = appointment.optometristId;
+    let scheduleChanged = false;
+    if (dto.startsAt !== undefined) {
+      startsAt = this.futureDate(dto.startsAt);
+      scheduleChanged = true;
+    }
+    if (dto.durationMinutes !== undefined) scheduleChanged = true;
+    if (dto.optometristId !== undefined) {
+      optometristId = await this.validOptometrist(opticaId, dto.optometristId);
+      scheduleChanged = true;
+    }
+    const endsAt = new Date(
+      startsAt.getTime() + (dto.durationMinutes ?? currentMinutes) * MINUTE,
+    );
+    if (scheduleChanged && !dto.force) {
+      await this.assertFree(
+        opticaId,
+        appointment.branchId,
+        optometristId,
+        startsAt,
+        endsAt,
+        appointment.id,
+      );
+    }
+    if (dto.startsAt !== undefined) appointment.reminderSentAt = null;
+    appointment.startsAt = startsAt;
+    appointment.endsAt = endsAt;
+    appointment.optometristId = optometristId;
+    if (dto.type !== undefined) appointment.type = dto.type;
+    if (dto.notes !== undefined) appointment.notes = dto.notes?.trim() || null;
+    await this.appointments.save(appointment);
+    return this.viewOf(opticaId, id);
+  }
+
+  async setStatus(user: AuthUser, id: number, dto: AppointmentStatusDto) {
+    const opticaId = opticaOf(user);
+    const appointment = await this.findOwned(opticaId, id);
+    if (
+      FINAL.includes(appointment.status) &&
+      appointment.status !== dto.status
+    ) {
+      throw new ConflictException({
+        message: 'Esta cita ya está cerrada y no cambia de estado',
+        code: 'INVALID_STATUS',
+      });
+    }
+    appointment.status = dto.status;
+    await this.appointments.save(appointment);
+    return this.viewOf(opticaId, id);
+  }
+
+  async availability(user: AuthUser, query: AvailabilityQueryDto) {
+    const opticaId = opticaOf(user);
+    const branch = await this.branches.resolve(user, query.branchId);
+    const optometristId = await this.validOptometrist(
+      opticaId,
+      query.optometristId,
+    );
+    const duration = query.durationMinutes ?? DEFAULT_DURATION;
+    const dayStart = zonedInstant(query.date, 0, branch.timezone);
+    const dayEnd = zonedInstant(addDays(query.date, 1), 0, branch.timezone);
+    const busy = await this.appointments.find({
+      where: {
+        opticaId,
+        status: Not('cancelled'),
+        startsAt: LessThan(dayEnd),
+        endsAt: MoreThan(dayStart),
+        ...(optometristId ? { optometristId } : { branchId: branch.id }),
+      },
+    });
+    const now = Date.now();
+    const slots: { startsAt: Date; time: string }[] = [];
+    for (
+      let minutes = DAY_START_MINUTES;
+      minutes + duration <= DAY_END_MINUTES;
+      minutes += SLOT_STEP_MINUTES
+    ) {
+      const startsAt = zonedInstant(query.date, minutes, branch.timezone);
+      if (startsAt.getTime() <= now) continue;
+      const endsAt = new Date(startsAt.getTime() + duration * MINUTE);
+      const taken = busy.some((other) =>
+        this.collides(other, optometristId, startsAt, endsAt),
+      );
+      if (!taken) {
+        slots.push({
+          startsAt,
+          time: formatLocalTime(startsAt, branch.timezone),
+        });
+      }
+    }
+    return {
+      branchId: branch.id,
+      timezone: branch.timezone,
+      date: query.date,
+      durationMinutes: duration,
+      slots,
+    };
+  }
+
+  async remind(user: AuthUser, id: number) {
+    const opticaId = opticaOf(user);
+    const appointment = await this.appointments.findOne({
+      where: { id, opticaId },
+      relations: { patient: true },
+    });
+    if (!appointment) throw new NotFoundException('Cita no encontrada');
+    if (!EDITABLE.includes(appointment.status)) {
+      throw new ConflictException({
+        message: 'Solo se recuerdan las citas agendadas o confirmadas',
+        code: 'NOT_REMINDABLE',
+      });
+    }
+    const [branch, optica] = await Promise.all([
+      this.branchRepo.findOneByOrFail({ id: appointment.branchId }),
+      this.opticas.findOneByOrFail({ id: opticaId }),
+    ]);
+    const phone = this.phoneOf(appointment);
+    if (!phone) {
+      throw new BadRequestException({
+        message: 'La cita no tiene un teléfono al que avisar',
+        code: 'NO_PHONE',
+      });
+    }
+    const body = this.reminderText(appointment, branch, optica);
+    const message = await this.notifications.send({
+      opticaId,
+      channel: 'whatsapp',
+      to: phone,
+      body,
+      refType: 'appointment',
+      refId: appointment.id,
+    });
+    const reminderSentAt = message ? new Date() : null;
+    if (reminderSentAt) {
+      await this.appointments.update({ id }, { reminderSentAt });
+    }
+    return {
+      sent: !!message,
+      reminderSentAt,
+      body,
+      whatsappLink: NotificationsService.whatsappLink(phone, body),
+    };
+  }
+
+  /** Avisa de las citas que empiezan en las próximas 24 h. Devuelve cuántos avisos salieron. */
+  async sendDueReminders(now = new Date()): Promise<number> {
+    const until = new Date(now.getTime() + REMINDER_WINDOW_MS);
+    const claimed: unknown = await this.appointments.query(
+      `UPDATE appointments SET "reminderSentAt" = $1
+       WHERE id IN (
+         SELECT a.id FROM appointments a
+         WHERE a.status IN ('scheduled', 'confirmed')
+           AND a."reminderSentAt" IS NULL
+           AND a."startsAt" > $1 AND a."startsAt" <= $2
+           AND (a."customerPhone" IS NOT NULL OR EXISTS (
+             SELECT 1 FROM patients p WHERE p.id = a."patientId" AND p.phone IS NOT NULL))
+         ORDER BY a."startsAt"
+         LIMIT $3
+         FOR UPDATE OF a SKIP LOCKED)
+       RETURNING id`,
+      [now, until, REMINDER_BATCH],
+    );
+    const rows = (
+      Array.isArray(claimed) && Array.isArray(claimed[0]) ? claimed[0] : claimed
+    ) as { id: number }[];
+    if (!rows.length) return 0;
+
+    const due = await this.appointments.find({
+      where: { id: In(rows.map((row) => row.id)) },
+      relations: { patient: true },
+    });
+    const branches = new Map(
+      (
+        await this.branchRepo.findBy({
+          id: In([...new Set(due.map((item) => item.branchId))]),
+        })
+      ).map((branch) => [branch.id, branch]),
+    );
+    const opticas = new Map(
+      (
+        await this.opticas.findBy({
+          id: In([...new Set(due.map((item) => item.opticaId))]),
+        })
+      ).map((optica) => [optica.id, optica]),
+    );
+    let sent = 0;
+    for (const appointment of due) {
+      const branch = branches.get(appointment.branchId);
+      const optica = opticas.get(appointment.opticaId);
+      const phone = this.phoneOf(appointment);
+      const message =
+        branch && optica && phone
+          ? await this.notifications.send({
+              opticaId: appointment.opticaId,
+              channel: 'whatsapp',
+              to: phone,
+              body: this.reminderText(appointment, branch, optica),
+              refType: 'appointment',
+              refId: appointment.id,
+            })
+          : null;
+      if (message) sent += 1;
+      else {
+        await this.appointments.update(
+          { id: appointment.id },
+          { reminderSentAt: null },
+        );
+      }
+    }
+    return sent;
+  }
+
+  private async findOwned(opticaId: number, id: number): Promise<Appointment> {
+    const appointment = await this.appointments.findOneBy({ id, opticaId });
+    if (!appointment) throw new NotFoundException('Cita no encontrada');
+    return appointment;
+  }
+
+  private async viewOf(opticaId: number, id: number) {
+    const appointment = await this.appointments.findOneOrFail({
+      where: { id, opticaId },
+      relations: { patient: true },
+    });
+    return (await this.views([appointment]))[0];
+  }
+
+  private async views(appointments: AppointmentWithPatient[]) {
+    const ids = [
+      ...new Set(
+        appointments.flatMap((item) =>
+          item.optometristId ? [item.optometristId] : [],
+        ),
+      ),
+    ];
+    const staff = ids.length ? await this.users.findBy({ id: In(ids) }) : [];
+    const names = new Map(staff.map((member) => [member.id, member.name]));
+    return appointments.map((item) => ({
+      id: item.id,
+      branchId: item.branchId,
+      patient: item.patient
+        ? {
+            id: item.patient.id,
+            fullName: patientFullName(item.patient),
+            phone: item.patient.phone,
+          }
+        : null,
+      customerName: item.customerName,
+      customerPhone: item.customerPhone,
+      optometrist: item.optometristId
+        ? {
+            id: item.optometristId,
+            name: names.get(item.optometristId) ?? null,
+          }
+        : null,
+      startsAt: item.startsAt,
+      endsAt: item.endsAt,
+      type: item.type,
+      status: item.status,
+      notes: item.notes,
+      reservationId: item.reservationId,
+      reminderSentAt: item.reminderSentAt,
+      createdAt: item.createdAt,
+    }));
+  }
+
+  private futureDate(raw: string): Date {
+    const date = new Date(raw);
+    if (date.getTime() < Date.now()) {
+      throw new BadRequestException({
+        message: 'No se puede agendar una cita en el pasado',
+        code: 'PAST_DATE',
+      });
+    }
+    return date;
+  }
+
+  private async validOptometrist(
+    opticaId: number,
+    id: number | null | undefined,
+  ): Promise<number | null> {
+    if (!id) return null;
+    const member = await this.users.findOneBy({
+      id,
+      opticaId,
+      active: true,
+      role: In([UserRole.Optometrist, UserRole.Owner]),
+    });
+    if (!member) {
+      throw new BadRequestException(
+        'Ese optometrista no existe o no está activo en tu óptica',
+      );
+    }
+    return member.id;
+  }
+
+  /** Con optometrista choca si se traslapa con otra suya; sin él, si la sucursal ya tiene una a esa hora. */
+  private collides(
+    other: Appointment,
+    optometristId: number | null,
+    startsAt: Date,
+    endsAt: Date,
+  ): boolean {
+    if (optometristId) {
+      return (
+        other.optometristId === optometristId &&
+        other.startsAt < endsAt &&
+        other.endsAt > startsAt
+      );
+    }
+    return other.startsAt.getTime() === startsAt.getTime();
+  }
+
+  private async assertFree(
+    opticaId: number,
+    branchId: number,
+    optometristId: number | null,
+    startsAt: Date,
+    endsAt: Date,
+    exceptId?: number,
+  ): Promise<void> {
+    const base: FindOptionsWhere<Appointment> = {
+      opticaId,
+      status: Not('cancelled'),
+      ...(exceptId ? { id: Not(exceptId) } : {}),
+    };
+    const conflict = await this.appointments.findOne({
+      where: optometristId
+        ? {
+            ...base,
+            optometristId,
+            startsAt: LessThan(endsAt),
+            endsAt: MoreThan(startsAt),
+          }
+        : { ...base, branchId, startsAt },
+    });
+    if (conflict) {
+      throw new ConflictException({
+        message: optometristId
+          ? 'El optometrista ya tiene una cita en ese horario'
+          : 'La sucursal ya tiene una cita a esa hora',
+        code: 'SLOT_TAKEN',
+        appointmentId: conflict.id,
+      });
+    }
+  }
+
+  private phoneOf(appointment: AppointmentWithPatient): string | null {
+    return appointment.patient?.phone ?? appointment.customerPhone;
+  }
+
+  private reminderText(
+    appointment: AppointmentWithPatient,
+    branch: Branch,
+    optica: Optica,
+  ): string {
+    const name = (
+      appointment.patient?.firstName ??
+      appointment.customerName ??
+      ''
+    )
+      .trim()
+      .split(/\s+/)[0];
+    const day = formatLocalDay(appointment.startsAt, branch.timezone);
+    const time = formatLocalTime(appointment.startsAt, branch.timezone);
+    return `Hola${name ? ` ${name}` : ''}, te recordamos tu cita en ${optica.name} (sucursal ${branch.name}) el ${day} a las ${time}. Si no puedes asistir, avísanos por este medio.`;
+  }
+}

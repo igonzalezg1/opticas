@@ -5,14 +5,34 @@
   "scripts": {
     "android": "react-native run-android",
     "ios": "react-native run-ios",
-    "lint": "eslint . && tsc --noEmit",
     "start": "react-native start",
-    "test": "jest"
+    "lint": "eslint . && tsc --noEmit",
+    "test": "jest",
+    "icons": "node scripts/generate-icons.mjs",
+    "env": "node scripts/generate-environment.mjs",
+    "prestart": "npm run env",
+    "preandroid": "npm run env",
+    "preios": "npm run env",
+    "pretest": "npm run env",
+    "prelint": "npm run env"
   },
   "dependencies": {
+    "@noble/ciphers": "^2.4.0",
+    "@noble/curves": "^2.4.0",
+    "@noble/hashes": "^2.4.0",
+    "@react-native-async-storage/async-storage": "^3.1.1",
+    "@react-navigation/bottom-tabs": "^7.20.0",
+    "@react-navigation/native": "^7.5.0",
+    "@react-navigation/native-stack": "^7.20.0",
     "react": "19.2.3",
     "react-native": "0.87.1",
-    "react-native-safe-area-context": "^5.5.2"
+    "react-native-get-random-values": "^2.1.0",
+    "react-native-image-picker": "^8.2.1",
+    "react-native-keychain": "^11.0.0",
+    "react-native-safe-area-context": "^5.5.2",
+    "react-native-screens": "^4.28.0",
+    "react-native-svg": "^15.15.5",
+    "react-native-webview": "^13.17.0"
   },
   "devDependencies": {
     "@babel/core": "^7.25.2",
@@ -33,7 +53,8 @@
     "jest": "^29.6.3",
     "prettier": "2.8.8",
     "react-test-renderer": "19.2.3",
-    "typescript": "^6.0.3"
+    "typescript": "^6.0.3",
+    "heroicons": "^2.2.0"
   },
   "engines": {
     "node": ">= 22.11.0"

@@ -1,0 +1,238 @@
+<div class="page page-in print:!m-0 print:!max-w-none print:!p-0">
+  <div class="mx-auto max-w-[860px] print:max-w-none">
+    <div class="print:hidden">
+      @if (print(); as info) {
+        <a
+          [routerLink]="['/panel/patients', info.patient.id]"
+          class="link inline-flex items-center gap-1 text-sm"
+        >
+          <app-icon name="arrow-left" class="size-4" />
+          {{ t('exams.detail.backToPatient', { name: info.patient.fullName }) }}
+        </a>
+      } @else {
+        <a routerLink="/panel/patients" class="link inline-flex items-center gap-1 text-sm">
+          <app-icon name="arrow-left" class="size-4" />
+          {{ t('patients.back') }}
+        </a>
+      }
+
+      <app-error-note class="mt-4" [message]="error()" />
+
+      @if (loading()) {
+        <div class="mt-6 space-y-4" aria-hidden="true">
+          <div class="skeleton h-12 max-w-md"></div>
+          <div class="skeleton h-40"></div>
+          <div class="skeleton h-56"></div>
+        </div>
+      }
+
+      @if (exam(); as current) {
+        <header class="mt-4 flex flex-wrap items-start justify-between gap-x-6 gap-y-4">
+          <div class="min-w-0">
+            <p class="over-label">{{ t('exams.detail.overline') }}</p>
+            <h1 class="page-title mt-1">{{ examDate() }}</h1>
+            <p class="text-muted">
+              {{ print()?.patient?.fullName }}
+              @if (current.optometrist.name) {
+                · {{ current.optometrist.name }}
+              }
+            </p>
+            @if (current.reason) {
+              <p class="text-small mt-1 text-muted">{{ current.reason }}</p>
+            }
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" class="btn btn-primary" (click)="printRx()">
+              <app-icon name="printer" class="size-5" />
+              {{ t('exams.detail.print') }}
+            </button>
+            @if (canSell()) {
+              <a
+                routerLink="/panel/sales/new"
+                [queryParams]="{ patientId: current.patientId, examId: current.id }"
+                class="btn btn-secondary"
+              >
+                <app-icon name="shopping-bag" class="size-5" />
+                {{ t('exams.detail.sell') }}
+              </a>
+            }
+            @if (canEdit()) {
+              <a [routerLink]="['/panel/exams', current.id, 'edit']" class="btn btn-secondary">
+                <app-icon name="pencil-square" class="size-5" />
+                {{ t('common.edit') }}
+              </a>
+            }
+          </div>
+        </header>
+
+        <div class="mt-6">
+          <app-segmented [options]="tabs()" [(value)]="tab" [label]="t('exams.detail.sections')" />
+        </div>
+      }
+    </div>
+
+    @if (exam(); as current) {
+      @if (tab() === 'exam') {
+        <div class="mt-6 space-y-8 print:hidden">
+          <section aria-labelledby="exam-final">
+            <h2 id="exam-final" class="h-app-2">{{ t('exams.detail.final') }}</h2>
+            <div class="card mt-3 px-4 py-2 sm:px-6">
+              <exam-rx-table
+                [prescription]="current.prescription"
+                [large]="true"
+                [caption]="t('exams.detail.final')"
+              />
+            </div>
+          </section>
+
+          @if (current.previousPrescription; as previous) {
+            <section aria-labelledby="exam-previous">
+              <h2 id="exam-previous" class="h-app-3">{{ t('exams.detail.previous') }}</h2>
+              <div class="card mt-3 px-4 py-2 sm:px-6">
+                <exam-rx-table [prescription]="previous" [caption]="t('exams.detail.previous')" />
+              </div>
+            </section>
+          }
+
+          @if (acuity().length) {
+            <section aria-labelledby="exam-acuity">
+              <h2 id="exam-acuity" class="h-app-3">{{ t('exams.detail.acuity') }}</h2>
+              <dl class="card mt-3 divide-y divide-line">
+                @for (row of acuity(); track row.key) {
+                  <div class="flex items-baseline justify-between gap-4 px-4 py-3 sm:px-6">
+                    <dt class="text-muted">{{ t('exams.form.acuity.' + row.key) }}</dt>
+                    <dd class="font-semibold tabular-nums">{{ row.value }}</dd>
+                  </div>
+                }
+              </dl>
+            </section>
+          }
+
+          @if (keratometry().length || current.iopRight !== null || current.iopLeft !== null) {
+            <section aria-labelledby="exam-measures">
+              <h2 id="exam-measures" class="h-app-3">{{ t('exams.detail.measurements') }}</h2>
+              <dl class="card mt-3 divide-y divide-line">
+                @for (row of keratometry(); track row.eye) {
+                  <div class="flex items-baseline justify-between gap-4 px-4 py-3 sm:px-6">
+                    <dt class="text-muted">
+                      {{ t('exams.detail.keratometry', { eye: t('exams.rx.eyes.' + row.eye) }) }}
+                    </dt>
+                    <dd class="font-semibold tabular-nums">
+                      {{ row.k1 ?? '—' }} / {{ row.k2 ?? '—' }}
+                      @if (row.axis !== null && row.axis !== undefined) {
+                        × {{ row.axis }}°
+                      }
+                    </dd>
+                  </div>
+                }
+                @if (current.iopRight !== null || current.iopLeft !== null) {
+                  <div class="flex items-baseline justify-between gap-4 px-4 py-3 sm:px-6">
+                    <dt class="text-muted">{{ t('exams.detail.iop') }}</dt>
+                    <dd class="font-semibold tabular-nums">
+                      OD {{ current.iopRight ?? '—' }} · OI {{ current.iopLeft ?? '—' }} mmHg
+                    </dd>
+                  </div>
+                }
+              </dl>
+            </section>
+          }
+
+          @if (lensEyes().length) {
+            <section aria-labelledby="exam-lens">
+              <h2 id="exam-lens" class="h-app-3">{{ t('exams.detail.contactLens') }}</h2>
+              <dl class="card mt-3 divide-y divide-line">
+                @for (row of lensEyes(); track row.eye) {
+                  <div class="px-4 py-3 sm:px-6">
+                    <dt class="over-label">{{ t('exams.rx.eyeNames.' + row.eye) }}</dt>
+                    <dd class="mt-1 font-semibold tabular-nums">
+                      {{ row.data.brand ?? '' }}
+                      @if (row.data.power !== null) {
+                        {{ t('exams.detail.lens.power') }} {{ row.data.power }}
+                      }
+                      @if (row.data.cylinder) {
+                        · {{ t('exams.detail.lens.cylinder') }} {{ row.data.cylinder }}
+                      }
+                      @if (row.data.axis !== null && row.data.axis !== undefined) {
+                        · {{ t('exams.detail.lens.axis') }} {{ row.data.axis }}°
+                      }
+                      @if (row.data.add) {
+                        · ADD {{ row.data.add }}
+                      }
+                      @if (row.data.baseCurve) {
+                        · {{ t('exams.detail.lens.baseCurve') }} {{ row.data.baseCurve }}
+                      }
+                      @if (row.data.diameter) {
+                        · {{ t('exams.detail.lens.diameter') }} {{ row.data.diameter }}
+                      }
+                    </dd>
+                  </div>
+                }
+                @if (current.contactLens?.replacement) {
+                  <div class="flex items-baseline justify-between gap-4 px-4 py-3 sm:px-6">
+                    <dt class="text-muted">{{ t('exams.form.lens.replacement') }}</dt>
+                    <dd class="font-semibold">
+                      {{ t('exams.replacement.' + current.contactLens?.replacement) }}
+                    </dd>
+                  </div>
+                }
+                @if (current.contactLens?.notes) {
+                  <div class="px-4 py-3 sm:px-6">
+                    <dd class="whitespace-pre-line text-muted">{{ current.contactLens?.notes }}</dd>
+                  </div>
+                }
+              </dl>
+            </section>
+          }
+
+          <section class="space-y-5" aria-labelledby="exam-assessment">
+            <h2 id="exam-assessment" class="h-app-3">{{ t('exams.detail.assessment') }}</h2>
+            @if (current.diagnosis) {
+              <div>
+                <p class="over-label">{{ t('exams.form.diagnosis') }}</p>
+                <p class="mt-1 whitespace-pre-line">{{ current.diagnosis }}</p>
+              </div>
+            }
+            @if (current.recommendation) {
+              <div>
+                <p class="over-label">{{ t('exams.form.recommendation') }}</p>
+                <p class="mt-1 whitespace-pre-line">{{ current.recommendation }}</p>
+              </div>
+            }
+            <div>
+              <p class="over-label">{{ t('exams.form.nextExam') }}</p>
+              <p class="mt-1">
+                {{
+                  current.nextExamOn
+                    ? calendarDate(current.nextExamOn)
+                    : t('exams.detail.noNextExam')
+                }}
+              </p>
+            </div>
+            @if (current.notes) {
+              <div>
+                <p class="over-label">{{ t('exams.form.notes') }}</p>
+                <p class="mt-1 whitespace-pre-line text-muted">{{ current.notes }}</p>
+              </div>
+            }
+            @if (!current.diagnosis && !current.recommendation && !current.notes) {
+              <p class="text-muted">{{ t('exams.detail.noAssessment') }}</p>
+            }
+          </section>
+        </div>
+      }
+    }
+
+    @if (print(); as info) {
+      <div
+        [class]="
+          tab() === 'rx'
+            ? 'mt-6 print:-mb-[4.5rem] print:mt-0'
+            : 'hidden print:-mb-[4.5rem] print:block'
+        "
+      >
+        <p class="mb-3 text-muted print:hidden">{{ t('exams.detail.rxHint') }}</p>
+        <exam-print-sheet [print]="info" [stateName]="stateName()" />
+      </div>
+    }
+  </div>
+</div>

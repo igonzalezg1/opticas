@@ -1,0 +1,131 @@
+@if (patient(); as chosen) {
+  <div class="flex items-center gap-3">
+    <div class="min-w-0 flex-1">
+      <p class="truncate font-semibold">{{ chosen.fullName }}</p>
+      <p class="text-small truncate text-muted">
+        @if (chosen.phone) {
+          {{ formatPhone(chosen.phone) }}
+        }
+        @if (chosen.fiscal) {
+          <span class="badge badge-neutral ml-1">{{ t('sales.pos.patient.fiscal') }}</span>
+        }
+      </p>
+    </div>
+    @if (!disabled()) {
+      <button type="button" class="btn btn-secondary btn-sm" (click)="clear()">
+        {{ t('sales.pos.patient.change') }}
+      </button>
+    }
+  </div>
+} @else if (creating()) {
+  <form class="space-y-3" (ngSubmit)="create()" novalidate>
+    <p class="text-small font-semibold">{{ t('sales.pos.patient.quickTitle') }}</p>
+    <div class="grid gap-3 sm:grid-cols-2">
+      <div>
+        <label class="field-label" for="qp-first">{{ t('sales.pos.patient.firstName') }}</label>
+        <input
+          id="qp-first"
+          class="field"
+          name="firstName"
+          maxlength="60"
+          autocomplete="off"
+          [(ngModel)]="form.firstName"
+        />
+      </div>
+      <div>
+        <label class="field-label" for="qp-last">{{ t('sales.pos.patient.lastName') }}</label>
+        <input
+          id="qp-last"
+          class="field"
+          name="lastName"
+          maxlength="80"
+          autocomplete="off"
+          [(ngModel)]="form.lastName"
+        />
+      </div>
+    </div>
+    <div>
+      <label class="field-label" for="qp-phone">{{ t('sales.pos.patient.phone') }}</label>
+      <input
+        id="qp-phone"
+        class="field"
+        name="phone"
+        type="tel"
+        inputmode="tel"
+        autocomplete="off"
+        [attr.aria-invalid]="!phoneValid()"
+        [(ngModel)]="form.phone"
+      />
+    </div>
+    <label class="flex min-h-11 cursor-pointer items-center gap-3 text-[15px]">
+      <input
+        type="checkbox"
+        name="acceptPrivacy"
+        class="size-5 accent-[var(--color-brand)]"
+        [(ngModel)]="form.acceptPrivacy"
+      />
+      {{ t('sales.pos.patient.privacy') }}
+    </label>
+    <app-error-note [message]="error()" />
+    <div class="flex flex-wrap gap-2">
+      <button
+        type="submit"
+        class="btn btn-dark btn-sm"
+        [disabled]="saving() || form.firstName.trim().length < 2 || !phoneValid()"
+      >
+        {{ t('sales.pos.patient.create') }}
+      </button>
+      <button type="button" class="btn btn-ghost btn-sm" (click)="creating.set(false)">
+        {{ t('common.cancel') }}
+      </button>
+    </div>
+  </form>
+} @else {
+  <div>
+    <label class="field-label" for="patient-search">{{ t('sales.pos.patient.searchLabel') }}</label>
+    <div class="relative">
+      <app-icon
+        name="magnifying-glass"
+        class="pointer-events-none absolute top-1/2 left-3.5 size-5 -translate-y-1/2 text-subtle"
+      />
+      <input
+        id="patient-search"
+        class="field pl-11"
+        type="search"
+        autocomplete="off"
+        [placeholder]="t('sales.pos.patient.search')"
+        [disabled]="disabled()"
+        [ngModel]="query()"
+        (ngModelChange)="onQuery($event)"
+      />
+    </div>
+    <p class="field-hint">{{ t('sales.pos.patient.hint') }}</p>
+    <app-error-note class="mt-2" [message]="error()" />
+
+    @if (results().length) {
+      <ul class="card mt-2 divide-y divide-line overflow-hidden">
+        @for (option of results(); track option.id) {
+          <li>
+            <button type="button" class="row-link min-h-14" (click)="choose(option)">
+              <span class="min-w-0 flex-1">
+                <span class="block truncate font-semibold">{{ option.fullName }}</span>
+                <span class="text-small block truncate text-muted">
+                  {{ option.phone ? formatPhone(option.phone) : (option.email ?? '') }}
+                </span>
+              </span>
+            </button>
+          </li>
+        }
+      </ul>
+    }
+    @if (searched() && !results().length && !searching()) {
+      <p class="mt-2 text-sm text-muted">{{ t('sales.pos.patient.empty') }}</p>
+    }
+    @if (!disabled()) {
+      <button type="button" class="btn btn-secondary btn-sm mt-3" (click)="openCreate()">
+        <app-icon name="user-plus" class="size-5" />
+        {{ t('sales.pos.patient.quickAdd') }}
+      </button>
+    }
+  </div>
+}

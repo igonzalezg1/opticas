@@ -1,0 +1,154 @@
+<div class="page-narrow page-in">
+  <a routerLink="/panel/agenda" class="link inline-flex items-center gap-1 text-sm">
+    <app-icon name="arrow-left" class="size-4" />
+    {{ t('agenda.title') }}
+  </a>
+  <h1 class="page-title mt-3">{{ t('agenda.newAppointment') }}</h1>
+  <p class="mt-1 mb-8 text-muted">{{ t('agenda.new.lead') }}</p>
+
+  <form class="space-y-8" (ngSubmit)="save()" novalidate>
+    <section class="space-y-4">
+      <h2 class="h-app-3">{{ t('agenda.new.who') }}</h2>
+      @if (patient(); as person) {
+        <div class="card flex items-center gap-3 p-4">
+          <app-avatar [name]="person.fullName" [size]="44" [colorKey]="person.id" />
+          <div class="min-w-0 flex-1">
+            <p class="truncate font-semibold">{{ person.fullName }}</p>
+            <p class="text-small text-muted">
+              {{ person.phone ? formatPhone(person.phone) : t('patients.noPhone') }}
+            </p>
+          </div>
+          <button type="button" class="btn btn-ghost btn-sm" (click)="patient.set(null)">
+            {{ t('agenda.new.change') }}
+          </button>
+        </div>
+      } @else if (guest()) {
+        <div class="grid gap-4 sm:grid-cols-2">
+          <div>
+            <label class="field-label" for="guest-name">{{ t('agenda.new.customerName') }}</label>
+            <input
+              id="guest-name"
+              class="field"
+              name="customerName"
+              maxlength="120"
+              [(ngModel)]="customerName"
+            />
+          </div>
+          <div>
+            <label class="field-label" for="guest-phone">{{ t('agenda.new.customerPhone') }}</label>
+            <input
+              id="guest-phone"
+              class="field"
+              type="tel"
+              name="customerPhone"
+              inputmode="tel"
+              maxlength="20"
+              [(ngModel)]="customerPhone"
+            />
+          </div>
+        </div>
+        <button type="button" class="link text-sm" (click)="setGuest(false)">
+          {{ t('agenda.new.searchPatient') }}
+        </button>
+      } @else {
+        <patient-search (picked)="patient.set($event)" />
+        <button type="button" class="link text-sm" (click)="setGuest(true)">
+          {{ t('agenda.new.notPatient') }}
+        </button>
+      }
+    </section>
+
+    <section class="space-y-4">
+      <h2 class="h-app-3">{{ t('agenda.new.details') }}</h2>
+      <div class="grid gap-4 sm:grid-cols-2">
+        <div>
+          <label class="field-label" for="appt-type">{{ t('agenda.new.type') }}</label>
+          <select id="appt-type" class="field" name="type" [(ngModel)]="type">
+            @for (option of types; track option) {
+              <option [value]="option">{{ t('agenda.types.' + option) }}</option>
+            }
+          </select>
+        </div>
+        <div>
+          <label class="field-label" for="appt-duration">{{ t('agenda.new.duration') }}</label>
+          <select
+            id="appt-duration"
+            class="field"
+            name="duration"
+            [ngModel]="duration()"
+            (ngModelChange)="setDuration($event)"
+          >
+            @for (minutes of durations; track minutes) {
+              <option [ngValue]="minutes">{{ t('agenda.new.minutes', { minutes }) }}</option>
+            }
+          </select>
+        </div>
+        @if (optometrists().length > 1) {
+          <div>
+            <label class="field-label" for="appt-optometrist">{{ t('agenda.optometrist') }}</label>
+            <select
+              id="appt-optometrist"
+              class="field"
+              name="optometrist"
+              [ngModel]="optometristId()"
+              (ngModelChange)="setOptometrist($event)"
+            >
+              <option [ngValue]="null">{{ t('agenda.anyOptometrist') }}</option>
+              @for (member of optometrists(); track member.id) {
+                <option [ngValue]="member.id">{{ member.name }}</option>
+              }
+            </select>
+          </div>
+        }
+        <clinic-branch-picker class="self-end" [(value)]="branchId" />
+      </div>
+    </section>
+
+    <section class="space-y-4">
+      <h2 class="h-app-3">{{ t('agenda.new.when') }}</h2>
+      <clinic-slot-picker
+        [branchId]="branchId()"
+        [optometristId]="optometristId()"
+        [durationMinutes]="duration()"
+        [(date)]="day"
+        [(startsAt)]="startsAt"
+      />
+    </section>
+
+    <section>
+      <label class="field-label" for="appt-notes">{{ t('common.notes') }}</label>
+      <textarea
+        id="appt-notes"
+        class="field"
+        name="notes"
+        rows="3"
+        maxlength="500"
+        [placeholder]="t('agenda.new.notesPlaceholder')"
+        [(ngModel)]="notes"
+      ></textarea>
+    </section>
+
+    @if (slotTaken()) {
+      <div class="note note-warning flex-col" role="alert">
+        <p class="font-semibold">{{ t('agenda.slotTaken.title') }}</p>
+        <p>{{ t('agenda.slotTaken.body') }}</p>
+        <button
+          type="button"
+          class="btn btn-secondary btn-sm mt-1"
+          [disabled]="saving()"
+          (click)="save(true)"
+        >
+          {{ t('agenda.slotTaken.force') }}
+        </button>
+      </div>
+    }
+    <app-error-note [message]="error()" />
+
+    <div class="flex flex-wrap justify-end gap-2">
+      <a routerLink="/panel/agenda" class="btn btn-ghost">{{ t('common.cancel') }}</a>
+      <button type="submit" class="btn btn-primary" [disabled]="saving()">
+        {{ saving() ? t('common.saving') : t('agenda.new.save') }}
+      </button>
+    </div>
+  </form>
+</div>

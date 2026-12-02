@@ -1,0 +1,410 @@
+<div class="page page-in">
+  <div class="flex flex-wrap items-start justify-between gap-3">
+    <div>
+      <h1 class="page-title">{{ t('agenda.title') }}</h1>
+      <p class="mt-1 text-muted">{{ t('agenda.lead') }}</p>
+    </div>
+    <a
+      routerLink="/panel/agenda/new"
+      [queryParams]="{ date: selected() || undefined }"
+      class="btn btn-primary"
+    >
+      <app-icon name="plus" class="size-5" />
+      {{ t('agenda.newAppointment') }}
+    </a>
+  </div>
+
+  <div class="mt-6 flex flex-wrap items-center gap-x-3 gap-y-3">
+    <div class="flex items-center gap-1">
+      <button
+        type="button"
+        class="icon-btn border border-line"
+        [attr.aria-label]="t('agenda.previous')"
+        (click)="shift(-1)"
+      >
+        <app-icon name="chevron-left" class="size-5" />
+      </button>
+      <button
+        type="button"
+        class="icon-btn border border-line"
+        [attr.aria-label]="t('agenda.next')"
+        (click)="shift(1)"
+      >
+        <app-icon name="chevron-right" class="size-5" />
+      </button>
+    </div>
+    <button type="button" class="btn btn-secondary btn-sm" (click)="goToday()">
+      {{ t('common.today') }}
+    </button>
+    <h2 class="h-app-3 min-w-0 flex-1 basis-40 capitalize">{{ title() }}</h2>
+    <div class="flex flex-wrap items-center gap-2">
+      <clinic-branch-picker [(value)]="branchId" (loaded)="onBranches($event)" />
+      @if (optometrists().length > 1) {
+        <div>
+          <label class="sr-only" for="agenda-optometrist">{{ t('agenda.optometrist') }}</label>
+          <select
+            id="agenda-optometrist"
+            class="field min-h-10 py-1.5"
+            [ngModel]="optometristId()"
+            (ngModelChange)="optometristId.set($event)"
+          >
+            <option [ngValue]="null">{{ t('agenda.allOptometrists') }}</option>
+            @for (member of optometrists(); track member.id) {
+              <option [ngValue]="member.id">{{ member.name }}</option>
+            }
+          </select>
+        </div>
+      }
+      <div class="hidden w-52 lg:block">
+        <app-segmented
+          [options]="views"
+          [value]="view()"
+          (valueChange)="selectView($event)"
+          [label]="t('agenda.view.label')"
+          [small]="true"
+        />
+      </div>
+    </div>
+  </div>
+
+  @if (selected()) {
+    <div class="mt-4 flex flex-wrap items-center gap-3 lg:hidden">
+      <label class="sr-only" for="agenda-date">{{ t('common.date') }}</label>
+      <input
+        #dayBox
+        id="agenda-date"
+        class="field min-h-10 max-w-[180px] py-1.5"
+        type="date"
+        [value]="selected()"
+        (change)="pickDay(dayBox.value)"
+      />
+    </div>
+    <div class="card mt-3 px-2 py-2 sm:px-4 lg:mt-4">
+      <app-calendar-grid
+        [weeks]="weeks()"
+        [selected]="selected()"
+        [today]="today()"
+        [counts]="counts()"
+        (picked)="pickDay($event)"
+      />
+    </div>
+  }
+
+  <app-error-note class="mt-4" [message]="error()" />
+
+  @if (loading()) {
+    <div class="mt-6 space-y-2" aria-hidden="true">
+      <div class="skeleton h-20"></div>
+      <div class="skeleton h-20"></div>
+      <div class="skeleton h-20"></div>
+    </div>
+  } @else if (selected()) {
+    <section class="mt-6" [class]="view() === 'week' ? 'lg:hidden' : ''" aria-live="polite">
+      @if (dayItems().length) {
+        <ul class="space-y-2">
+          @for (item of dayItems(); track item.id) {
+            <li
+              class="card flex items-stretch overflow-hidden"
+              [class.opacity-60]="
+                item.status === 'cancelled' || item.status === 'no_show' || item.status === 'done'
+              "
+            >
+              <button
+                type="button"
+                class="row-link min-w-0 flex-1 items-start py-4"
+                (click)="open(item)"
+              >
+                <span class="w-[72px] shrink-0">
+                  <span class="block text-[17px] leading-6 font-bold tabular-nums">
+                    {{ clockTime(item.startsAt, timezone()) }}
+                  </span>
+                  <span class="text-small block text-muted tabular-nums">
+                    {{ clockTime(item.endsAt, timezone()) }}
+                  </span>
+                </span>
+                <span class="min-w-0 flex-1">
+                  <span
+                    class="block truncate font-semibold"
+                    [class.line-through]="item.status === 'cancelled'"
+                  >
+                    {{ appointmentName(item) }}
+                  </span>
+                  <span class="text-small block truncate text-muted">
+                    {{ t('agenda.types.' + item.type) }}
+                    @if (item.optometrist?.name) {
+                      · {{ item.optometrist?.name }}
+                    }
+                    @if (!item.patient) {
+                      · {{ t('agenda.notPatient') }}
+                    }
+                  </span>
+                  <span class="badge mt-2" [class]="statusBadge(item.status)">
+                    {{ t('agenda.status.' + item.status) }}
+                  </span>
+                </span>
+              </button>
+              @if (nextAction(item); as action) {
+                <div class="flex items-center pr-3">
+                  <button
+                    type="button"
+                    class="btn btn-dark btn-sm"
+                    [disabled]="busy()"
+                    (click)="setStatus(item, action)"
+                  >
+                    {{ t('agenda.statusAction.' + action) }}
+                  </button>
+                </div>
+              }
+            </li>
+          }
+        </ul>
+      } @else {
+        <div class="card p-8 text-center">
+          <p class="h-app-3">{{ t('agenda.empty.day') }}</p>
+          <p class="mx-auto mt-1 max-w-sm text-muted">{{ t('agenda.empty.body') }}</p>
+          <a
+            routerLink="/panel/agenda/new"
+            [queryParams]="{ date: selected() }"
+            class="btn btn-secondary mt-5"
+          >
+            {{ t('agenda.newAppointment') }}
+          </a>
+        </div>
+      }
+    </section>
+
+    @if (view() === 'week') {
+      <section
+        class="mt-6 hidden grid-cols-7 gap-3 lg:grid"
+        [attr.aria-label]="t('agenda.view.week')"
+      >
+        @for (column of weekColumns(); track column.day) {
+          <div class="min-w-0">
+            <button
+              type="button"
+              class="mb-2 w-full rounded-xl px-2 py-2 text-left transition-colors hover:bg-sunken"
+              [class.bg-accent-soft]="column.day === today()"
+              (click)="pickDay(column.day); selectView('day')"
+            >
+              <span class="over-label block">{{ weekdayDay(column.day) }}</span>
+              <span class="text-small text-muted">{{
+                tCount('shared.calendarGrid.appointments', column.items.length)
+              }}</span>
+            </button>
+            <ul class="space-y-2">
+              @for (item of column.items; track item.id) {
+                <li>
+                  <button
+                    type="button"
+                    class="card card-hover w-full px-3 py-2 text-left"
+                    [class.opacity-60]="
+                      item.status === 'cancelled' ||
+                      item.status === 'no_show' ||
+                      item.status === 'done'
+                    "
+                    (click)="open(item)"
+                  >
+                    <span class="block text-sm font-bold tabular-nums">{{
+                      clockTime(item.startsAt, timezone())
+                    }}</span>
+                    <span class="block truncate text-sm font-semibold">{{
+                      appointmentName(item)
+                    }}</span>
+                    <span class="badge mt-1" [class]="statusBadge(item.status)">
+                      {{ t('agenda.status.' + item.status) }}
+                    </span>
+                  </button>
+                </li>
+              }
+            </ul>
+          </div>
+        }
+      </section>
+    }
+  }
+</div>
+
+<app-modal
+  [open]="current() !== null"
+  [title]="modalTitle()"
+  [subtitle]="modalSubtitle()"
+  (closed)="close()"
+>
+  @if (current(); as item) {
+    @switch (mode()) {
+      @case ('view') {
+        <div class="space-y-5">
+          <p>
+            <span class="badge" [class]="statusBadge(item.status)">{{
+              t('agenda.status.' + item.status)
+            }}</span>
+          </p>
+          <dl class="space-y-2">
+            <div class="flex justify-between gap-4">
+              <dt class="text-muted">{{ t('agenda.detail.type') }}</dt>
+              <dd class="font-semibold">{{ t('agenda.types.' + item.type) }}</dd>
+            </div>
+            <div class="flex justify-between gap-4">
+              <dt class="text-muted">{{ t('agenda.optometrist') }}</dt>
+              <dd class="font-semibold">
+                {{ item.optometrist?.name ?? t('agenda.anyOptometrist') }}
+              </dd>
+            </div>
+            @if (phoneOf(item); as phone) {
+              <div class="flex justify-between gap-4">
+                <dt class="text-muted">{{ t('common.phone') }}</dt>
+                <dd class="font-semibold tabular-nums">{{ formatPhone(phone) }}</dd>
+              </div>
+            }
+            <div class="flex justify-between gap-4">
+              <dt class="text-muted">{{ t('agenda.detail.reminder') }}</dt>
+              <dd class="font-semibold">
+                {{
+                  item.reminderSentAt
+                    ? t('agenda.detail.reminderSent')
+                    : t('agenda.detail.reminderNone')
+                }}
+              </dd>
+            </div>
+          </dl>
+          @if (item.notes) {
+            <p class="whitespace-pre-line text-muted">{{ item.notes }}</p>
+          }
+
+          @if (reminder(); as result) {
+            <div class="note note-info flex-col" role="status">
+              <p>{{ result.sent ? t('agenda.remind.sent') : t('agenda.remind.manual') }}</p>
+              <a [href]="result.whatsappLink" target="_blank" rel="noopener" class="link">
+                {{ t('agenda.remind.open') }}
+              </a>
+            </div>
+          }
+          <app-error-note [message]="modalError()" />
+
+          <div class="flex flex-wrap gap-2">
+            @for (status of nextStatuses(item.status); track status) {
+              @if (status !== 'cancelled') {
+                <button
+                  type="button"
+                  class="btn btn-sm"
+                  [class]="$first ? 'btn-dark' : 'btn-secondary'"
+                  [disabled]="busy()"
+                  (click)="setStatus(item, status)"
+                >
+                  {{ t('agenda.statusAction.' + status) }}
+                </button>
+              }
+            }
+            @if (isOpen(item)) {
+              <button
+                type="button"
+                class="btn btn-secondary btn-sm"
+                (click)="startReschedule(item)"
+              >
+                {{ t('agenda.reschedule.button') }}
+              </button>
+              @if (phoneOf(item)) {
+                <button
+                  type="button"
+                  class="btn btn-secondary btn-sm"
+                  [disabled]="busy()"
+                  (click)="remind(item)"
+                >
+                  <app-icon name="chat-bubble-left-right" class="size-4" />
+                  {{ t('agenda.remind.button') }}
+                </button>
+              }
+            }
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
+            <div class="flex flex-wrap gap-x-4 gap-y-1">
+              @if (item.patient; as person) {
+                <a
+                  [routerLink]="['/panel/patients', person.id]"
+                  class="link text-sm"
+                  (click)="close()"
+                >
+                  {{ t('agenda.detail.openPatient') }}
+                </a>
+                @if (item.type === 'exam' && canExam()) {
+                  <a
+                    [routerLink]="['/panel/patients', person.id, 'exams', 'new']"
+                    class="link text-sm"
+                    (click)="close()"
+                  >
+                    {{ t('agenda.detail.startExam') }}
+                  </a>
+                }
+              }
+            </div>
+            @if (nextStatuses(item.status).includes('cancelled')) {
+              <button type="button" class="btn btn-danger btn-sm" (click)="mode.set('cancel')">
+                {{ t('agenda.cancel.button') }}
+              </button>
+            }
+          </div>
+        </div>
+      }
+      @case ('reschedule') {
+        <div class="space-y-4">
+          <clinic-slot-picker
+            [branchId]="item.branchId"
+            [optometristId]="item.optometrist?.id ?? null"
+            [durationMinutes]="duration(item)"
+            [(date)]="newDate"
+            [(startsAt)]="newStart"
+          />
+          @if (slotTaken()) {
+            <div class="note note-warning flex-col" role="alert">
+              <p class="font-semibold">{{ t('agenda.slotTaken.title') }}</p>
+              <p>{{ t('agenda.slotTaken.moveBody') }}</p>
+              <button
+                type="button"
+                class="btn btn-secondary btn-sm mt-1"
+                [disabled]="busy()"
+                (click)="reschedule(item, true)"
+              >
+                {{ t('agenda.slotTaken.moveAnyway') }}
+              </button>
+            </div>
+          }
+          <app-error-note [message]="modalError()" />
+          <div class="flex justify-end gap-2">
+            <button type="button" class="btn btn-ghost" (click)="mode.set('view')">
+              {{ t('common.back') }}
+            </button>
+            <button
+              type="button"
+              class="btn btn-primary"
+              [disabled]="busy() || !newStart()"
+              (click)="reschedule(item)"
+            >
+              {{ t('agenda.reschedule.save') }}
+            </button>
+          </div>
+        </div>
+      }
+      @case ('cancel') {
+        <div class="space-y-4">
+          <p class="h-app-3">{{ t('agenda.cancel.title') }}</p>
+          <p class="text-muted">{{ t('agenda.cancel.body') }}</p>
+          <app-error-note [message]="modalError()" />
+          <div class="flex justify-end gap-2">
+            <button type="button" class="btn btn-ghost" (click)="mode.set('view')">
+              {{ t('agenda.cancel.keep') }}
+            </button>
+            <button
+              type="button"
+              class="btn btn-danger"
+              [disabled]="busy()"
+              (click)="setStatus(item, 'cancelled')"
+            >
+              {{ t('agenda.cancel.confirm') }}
+            </button>
+          </div>
+        </div>
+      }
+    }
+  }
+</app-modal>

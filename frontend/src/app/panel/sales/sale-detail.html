@@ -1,0 +1,546 @@
+<div class="page page-in print:hidden">
+  <a routerLink="/panel/sales" class="link inline-flex items-center gap-1 text-sm">
+    <app-icon name="arrow-left" class="size-4" />
+    {{ t('sales.detail.back') }}
+  </a>
+
+  @if (loading()) {
+    <div class="skeleton mt-4 h-10 w-64 rounded-xl"></div>
+    <div class="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
+      <div class="skeleton h-72 rounded-2xl"></div>
+      <div class="skeleton h-72 rounded-2xl"></div>
+    </div>
+  } @else if (error()) {
+    <app-error-note class="mt-6" [message]="error()" />
+  } @else if (sale(); as sale) {
+    <div class="mt-3 flex flex-wrap items-start justify-between gap-4">
+      <div>
+        <div class="flex flex-wrap items-center gap-3">
+          <h1 class="page-title tabular-nums">{{ sale.folio }}</h1>
+          <app-sale-status [status]="sale.status" />
+        </div>
+        <p class="mt-1 text-muted">
+          {{ when(sale.createdAt) }} · {{ sale.branch.name }} · {{ sale.seller.name }}
+        </p>
+      </div>
+      @if (actions(); as actions) {
+        <div class="flex flex-wrap gap-2">
+          @if (actions.canConvert && canSell()) {
+            <button type="button" class="btn btn-primary" (click)="openModal('convert')">
+              {{ t('sales.detail.actions.convert') }}
+            </button>
+          }
+          @if (actions.canPay && canSell()) {
+            <button type="button" class="btn btn-primary" (click)="openModal('pay')">
+              {{ t('sales.detail.actions.pay') }}
+            </button>
+          }
+          @if (actions.canDeliver && canSell()) {
+            <button type="button" class="btn btn-dark" (click)="openModal('deliver')">
+              {{ t('sales.detail.actions.deliver') }}
+            </button>
+          }
+          <button
+            type="button"
+            class="btn btn-secondary"
+            [disabled]="ticketLoading()"
+            (click)="printTicket()"
+          >
+            <app-icon name="printer" class="size-5" />
+            {{ t('sales.detail.actions.ticket') }}
+          </button>
+        </div>
+      }
+    </div>
+
+    <app-error-note class="mt-4" [message]="modal() ? '' : actionError()" />
+
+    @if (sale.status === 'cancelled') {
+      <p class="note note-danger mt-5">
+        {{
+          t('sales.detail.cancelledInfo', {
+            date: sale.cancelledAt ? when(sale.cancelledAt) : '',
+            reason: sale.cancelReason ?? '',
+          })
+        }}
+      </p>
+    }
+
+    <div class="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start">
+      <div class="space-y-6">
+        <section class="card p-5" aria-labelledby="sd-items">
+          <h2 id="sd-items" class="h-app-3 mb-1">{{ t('sales.detail.items') }}</h2>
+          <ul class="divide-y divide-line">
+            @for (item of sale.items; track item.id) {
+              <li class="flex flex-wrap items-start justify-between gap-x-4 gap-y-1 py-3">
+                <div class="min-w-0 flex-1 basis-56">
+                  <p class="font-semibold">{{ item.description }}</p>
+                  <p class="text-small text-muted">
+                    {{ t('sales.kinds.' + item.kind) }}
+                    @if (item.warrantyMonths) {
+                      · {{ t('sales.detail.warranty', { months: item.warrantyMonths }) }}
+                    }
+                  </p>
+                  @if (lensText(item.lensDetail)) {
+                    <p class="text-small mt-0.5 text-muted">{{ lensText(item.lensDetail) }}</p>
+                  }
+                </div>
+                <div class="text-right">
+                  <p class="font-semibold tabular-nums">{{ pesos(item.total) }}</p>
+                  <p class="text-small text-muted tabular-nums">
+                    {{ item.quantity }} × {{ pesos(item.unitPrice) }}
+                    @if (item.discount > 0) {
+                      · -{{ pesos(item.discount) }}
+                    }
+                  </p>
+                </div>
+              </li>
+            }
+          </ul>
+          <dl class="mt-2 space-y-1.5 border-t border-line pt-3 text-[15px]">
+            @if (sale.discount > 0) {
+              <div class="flex justify-between gap-3">
+                <dt class="text-muted">{{ t('sales.detail.subtotal') }}</dt>
+                <dd class="tabular-nums">{{ pesos(sale.subtotal) }}</dd>
+              </div>
+              <div class="flex justify-between gap-3">
+                <dt class="text-muted">{{ t('sales.detail.generalDiscount') }}</dt>
+                <dd class="tabular-nums">-{{ pesos(sale.discount) }}</dd>
+              </div>
+            }
+            <div class="flex items-baseline justify-between gap-3">
+              <dt class="font-semibold">{{ t('sales.detail.total') }}</dt>
+              <dd class="h-app-2 tabular-nums">{{ pesos(sale.total) }}</dd>
+            </div>
+          </dl>
+        </section>
+
+        @if (hasRx()) {
+          <section class="card p-5" aria-labelledby="sd-rx">
+            <h2 id="sd-rx" class="h-app-3 mb-3">{{ t('sales.detail.rx') }}</h2>
+            <app-rx-view [rx]="sale.prescription" />
+          </section>
+        }
+
+        @if (sale.notes) {
+          <section class="card p-5">
+            <h2 class="h-app-3 mb-2">{{ t('sales.detail.notes') }}</h2>
+            <p class="whitespace-pre-line text-muted">{{ sale.notes }}</p>
+          </section>
+        }
+      </div>
+
+      <div class="space-y-6">
+        <section class="card p-5" aria-labelledby="sd-pay">
+          <h2 id="sd-pay" class="h-app-3">{{ t('sales.detail.payments') }}</h2>
+          @if (!sale.payments.length) {
+            <p class="mt-2 text-muted">{{ t('sales.detail.noPayments') }}</p>
+          } @else {
+            <ul class="mt-2 divide-y divide-line">
+              @for (payment of sale.payments; track payment.id) {
+                <li class="py-3" [class.opacity-60]="payment.voidedAt">
+                  <div class="flex items-start justify-between gap-3">
+                    <div class="min-w-0">
+                      <p class="font-semibold">
+                        {{ t('sales.methods.' + payment.method) }}
+                        @if (payment.voidedAt) {
+                          <span class="badge badge-neutral ml-1">{{
+                            t('sales.detail.voided')
+                          }}</span>
+                        }
+                      </p>
+                      <p class="text-small text-muted">
+                        {{ when(payment.createdAt) }}
+                        @if (payment.receivedBy.name) {
+                          · {{ t('sales.detail.receivedBy', { name: payment.receivedBy.name }) }}
+                        }
+                      </p>
+                      @if (payment.reference) {
+                        <p class="text-small text-muted">{{ payment.reference }}</p>
+                      }
+                    </div>
+                    <p class="font-semibold tabular-nums" [class.line-through]="payment.voidedAt">
+                      {{ pesos(payment.amount) }}
+                    </p>
+                  </div>
+                  @if (!payment.voidedAt && canVoid() && sale.status !== 'cancelled') {
+                    <button type="button" class="link mt-1 text-sm" (click)="askVoid(payment)">
+                      {{ t('sales.detail.voidPayment') }}
+                    </button>
+                  }
+                </li>
+              }
+            </ul>
+          }
+          <dl class="mt-3 space-y-1.5 border-t border-line pt-3 text-[15px]">
+            <div class="flex justify-between gap-3">
+              <dt class="text-muted">{{ t('sales.detail.paid') }}</dt>
+              <dd class="tabular-nums">{{ pesos(sale.paid) }}</dd>
+            </div>
+            <div class="flex items-baseline justify-between gap-3">
+              <dt class="font-semibold">{{ t('sales.detail.balance') }}</dt>
+              <dd class="h-app-3 tabular-nums">{{ pesos(sale.balance) }}</dd>
+            </div>
+          </dl>
+        </section>
+
+        <section class="card p-5" aria-labelledby="sd-info">
+          <h2 id="sd-info" class="h-app-3 mb-3">{{ t('sales.detail.patient') }}</h2>
+          <p class="font-semibold">{{ sale.patient?.name ?? t('sales.publicSale') }}</p>
+          @if (sale.patient?.phone) {
+            <p class="text-small text-muted">{{ formatPhone(sale.patient?.phone) }}</p>
+          }
+          @if (sale.patient) {
+            <a
+              [routerLink]="['/panel/patients', sale.patient.id]"
+              class="link mt-1 inline-block text-sm"
+            >
+              {{ t('common.view') }}
+            </a>
+          }
+          <p class="text-small mt-3 text-muted">
+            {{
+              sale.deliveredAt
+                ? t('sales.detail.deliveredAt', { date: when(sale.deliveredAt) })
+                : t('sales.detail.notDelivered')
+            }}
+          </p>
+          @if (sale.reservation) {
+            <p class="text-small mt-1 text-muted">
+              {{ t('sales.detail.reservation', { code: sale.reservation.code }) }}
+            </p>
+          }
+
+          @if (sale.labOrders.length) {
+            <h3 class="over-label mt-5 mb-1">{{ t('sales.detail.labOrders') }}</h3>
+            <ul>
+              @for (order of sale.labOrders; track order.id) {
+                <li>
+                  <a [routerLink]="['/panel/lab', order.id]" class="link text-sm">
+                    {{ t('sales.detail.labOrderOpen', { folio: order.folio }) }}
+                  </a>
+                  <span class="text-small text-muted">
+                    · {{ t('lab.status.' + order.status) }}</span
+                  >
+                </li>
+              }
+            </ul>
+          }
+          @if (sale.invoice) {
+            <h3 class="over-label mt-5 mb-1">{{ t('sales.detail.invoice') }}</h3>
+            <a [routerLink]="['/panel/invoices', sale.invoice.id]" class="link text-sm">
+              {{
+                t('sales.detail.invoiceOpen', {
+                  folio: sale.invoice.folio,
+                })
+              }}
+            </a>
+            @if (sale.invoice.status === 'cancelled') {
+              <span class="text-small text-muted"> · {{ t('sales.detail.invoiceCancelled') }}</span>
+            }
+          }
+        </section>
+
+        @if (actions(); as actions) {
+          <section class="card p-5" aria-labelledby="sd-actions">
+            <h2 id="sd-actions" class="h-app-3 mb-3">{{ t('sales.detail.actions.title') }}</h2>
+            <div class="grid gap-2">
+              @if (canPayLab() && !sale.labOrders.length) {
+                <button
+                  type="button"
+                  class="btn btn-secondary btn-sm justify-start"
+                  (click)="openModal('lab')"
+                >
+                  <app-icon name="beaker" class="size-5" />
+                  {{ t('sales.detail.actions.lab') }}
+                </button>
+              }
+              @if (actions.canInvoice && canInvoice()) {
+                <button
+                  type="button"
+                  class="btn btn-secondary btn-sm justify-start"
+                  (click)="invoiceOpen.set(true)"
+                >
+                  <app-icon name="document-text" class="size-5" />
+                  {{ t('sales.detail.actions.invoice') }}
+                </button>
+              }
+              @if (canSell()) {
+                <button
+                  type="button"
+                  class="btn btn-secondary btn-sm justify-start"
+                  (click)="openModal('notes')"
+                >
+                  <app-icon name="pencil-square" class="size-5" />
+                  {{ t('sales.detail.actions.notes') }}
+                </button>
+              }
+              @if (actions.canCancel && canCancelSale()) {
+                <button
+                  type="button"
+                  class="btn btn-danger btn-sm justify-start"
+                  (click)="openModal('cancel')"
+                >
+                  <app-icon name="x-circle" class="size-5" />
+                  {{ t('sales.detail.actions.cancel') }}
+                </button>
+              }
+            </div>
+          </section>
+        }
+      </div>
+    </div>
+
+    @if (ticketLoading()) {
+      <p class="sr-only" role="status">{{ t('sales.detail.ticket.loading') }}</p>
+    }
+
+    <app-modal
+      [open]="modal() === 'pay'"
+      [title]="t('sales.detail.pay.title')"
+      [subtitle]="t('sales.detail.pay.balance', { amount: pesos(sale.balance) })"
+      (closed)="closeModal()"
+    >
+      <app-sale-payment-lines
+        [(lines)]="payLines"
+        [due]="sale.balance"
+        [single]="true"
+        idPrefix="abono"
+      />
+      <app-error-note class="mt-3" [message]="actionError()" />
+      @if (cashClosed()) {
+        <a routerLink="/panel/cash" class="btn btn-secondary btn-sm mt-3">
+          {{ t('sales.detail.pay.openCash') }}
+        </a>
+      }
+      <div modal-footer class="flex justify-end gap-2">
+        <button type="button" class="btn btn-ghost" (click)="closeModal()">
+          {{ t('common.cancel') }}
+        </button>
+        <button
+          type="button"
+          class="btn btn-primary"
+          [disabled]="saving() || !payValid()"
+          (click)="pay()"
+        >
+          {{ t('sales.detail.pay.submit') }}
+        </button>
+      </div>
+    </app-modal>
+
+    <app-modal
+      [open]="modal() === 'void'"
+      [title]="t('sales.detail.voidTitle')"
+      size="sm"
+      (closed)="closeModal()"
+    >
+      @if (voidTarget(); as target) {
+        <p class="text-muted">{{ t('sales.detail.voidText', { amount: pesos(target.amount) }) }}</p>
+      }
+      <app-error-note class="mt-3" [message]="actionError()" />
+      <div modal-footer class="flex justify-end gap-2">
+        <button type="button" class="btn btn-ghost" (click)="closeModal()">
+          {{ t('common.cancel') }}
+        </button>
+        <button type="button" class="btn btn-danger" [disabled]="saving()" (click)="voidPayment()">
+          {{ t('sales.detail.voidConfirm') }}
+        </button>
+      </div>
+    </app-modal>
+
+    <app-modal
+      [open]="modal() === 'deliver'"
+      [title]="t('sales.detail.deliver.title')"
+      size="sm"
+      (closed)="closeModal()"
+    >
+      <p class="text-muted">{{ t('sales.detail.deliver.text') }}</p>
+      @if (sale.balance > 0) {
+        <p class="note note-warning mt-3">
+          {{ t('sales.detail.deliver.pending', { amount: pesos(sale.balance) }) }}
+          @if (!isOwner()) {
+            {{ t('sales.detail.deliver.forceHint') }}
+          }
+        </p>
+      }
+      <app-error-note class="mt-3" [message]="actionError()" />
+      <div modal-footer class="flex justify-end gap-2">
+        <button type="button" class="btn btn-ghost" (click)="closeModal()">
+          {{ t('common.cancel') }}
+        </button>
+        <button
+          type="button"
+          class="btn btn-dark"
+          [disabled]="saving() || (sale.balance > 0 && !isOwner())"
+          (click)="deliver()"
+        >
+          {{
+            sale.balance > 0
+              ? t('sales.detail.deliver.ownerForce')
+              : t('sales.detail.deliver.confirm')
+          }}
+        </button>
+      </div>
+    </app-modal>
+
+    <app-modal
+      [open]="modal() === 'cancel'"
+      [title]="t('sales.detail.cancel.title')"
+      (closed)="closeModal()"
+    >
+      <p class="text-muted">{{ t('sales.detail.cancel.text') }}</p>
+      <div class="mt-4">
+        <label class="field-label" for="cancel-reason">{{ t('sales.detail.cancel.reason') }}</label>
+        <textarea
+          id="cancel-reason"
+          class="field"
+          maxlength="200"
+          [placeholder]="t('sales.detail.cancel.reasonPlaceholder')"
+          [(ngModel)]="cancelReason"
+        ></textarea>
+      </div>
+      <app-error-note class="mt-3" [message]="actionError()" />
+      <div modal-footer class="flex justify-end gap-2">
+        <button type="button" class="btn btn-ghost" (click)="closeModal()">
+          {{ t('sales.detail.cancel.keep') }}
+        </button>
+        <button
+          type="button"
+          class="btn btn-danger"
+          [disabled]="saving() || cancelReason.trim().length < 3"
+          (click)="cancel()"
+        >
+          {{ t('sales.detail.cancel.confirm') }}
+        </button>
+      </div>
+    </app-modal>
+
+    <app-modal
+      [open]="modal() === 'convert'"
+      size="lg"
+      [title]="t('sales.detail.convert.title')"
+      [subtitle]="t('sales.detail.convert.text')"
+      (closed)="closeModal()"
+    >
+      <h3 class="font-semibold">{{ t('sales.pos.pay.title') }}</h3>
+      <p class="text-small mb-3 text-muted">{{ t('sales.pos.pay.lead') }}</p>
+      <app-sale-payment-lines [(lines)]="convertLines" [due]="sale.total" idPrefix="convert" />
+      @if (hasRx() && canManageLab()) {
+        <label class="mt-4 flex min-h-11 cursor-pointer items-center gap-3">
+          <input
+            type="checkbox"
+            class="size-5 accent-[var(--color-brand)]"
+            [(ngModel)]="convertLab"
+          />
+          <span class="font-semibold">{{ t('sales.detail.convert.lab') }}</span>
+        </label>
+        @if (convertLab) {
+          <div class="mt-2 grid gap-3 sm:grid-cols-2">
+            <div>
+              <label class="field-label" for="cv-lab">{{ t('sales.pos.lab.labName') }}</label>
+              <input id="cv-lab" class="field" maxlength="80" [(ngModel)]="labDraft.labName" />
+            </div>
+            <div>
+              <label class="field-label" for="cv-date">{{ t('sales.pos.lab.promisedOn') }}</label>
+              <input id="cv-date" class="field" type="date" [(ngModel)]="labDraft.promisedOn" />
+            </div>
+          </div>
+        }
+      } @else if (canManageLab()) {
+        <p class="text-small mt-4 text-muted">{{ t('sales.detail.convert.labNeedsRx') }}</p>
+      }
+      <app-error-note class="mt-3" [message]="actionError()" />
+      @if (cashClosed()) {
+        <a routerLink="/panel/cash" class="btn btn-secondary btn-sm mt-3">
+          {{ t('sales.detail.pay.openCash') }}
+        </a>
+      }
+      <div modal-footer class="flex justify-end gap-2">
+        <button type="button" class="btn btn-ghost" (click)="closeModal()">
+          {{ t('common.cancel') }}
+        </button>
+        <button type="button" class="btn btn-primary" [disabled]="saving()" (click)="convert()">
+          {{ t('sales.detail.convert.confirm') }}
+        </button>
+      </div>
+    </app-modal>
+
+    <app-modal
+      [open]="modal() === 'lab'"
+      [title]="t('sales.detail.lab.title')"
+      [subtitle]="t('sales.detail.lab.text')"
+      (closed)="closeModal()"
+    >
+      <div class="grid gap-3 sm:grid-cols-2">
+        <div>
+          <label class="field-label" for="lb-name">{{ t('sales.pos.lab.labName') }}</label>
+          <input id="lb-name" class="field" maxlength="80" [(ngModel)]="labDraft.labName" />
+        </div>
+        <div>
+          <label class="field-label" for="lb-date">{{ t('sales.pos.lab.promisedOn') }}</label>
+          <input id="lb-date" class="field" type="date" [(ngModel)]="labDraft.promisedOn" />
+        </div>
+        <div class="sm:col-span-2">
+          <label class="field-label" for="lb-frame">{{ t('sales.pos.lab.frame') }}</label>
+          <input
+            id="lb-frame"
+            class="field"
+            maxlength="200"
+            [(ngModel)]="labDraft.frameDescription"
+          />
+        </div>
+        <div class="sm:col-span-2">
+          <label class="field-label" for="lb-notes">{{ t('sales.pos.lab.notes') }}</label>
+          <textarea
+            id="lb-notes"
+            class="field"
+            maxlength="500"
+            [(ngModel)]="labDraft.notes"
+          ></textarea>
+        </div>
+      </div>
+      <app-error-note class="mt-3" [message]="actionError()" />
+      <div modal-footer class="flex justify-end gap-2">
+        <button type="button" class="btn btn-ghost" (click)="closeModal()">
+          {{ t('common.cancel') }}
+        </button>
+        <button type="button" class="btn btn-dark" [disabled]="saving()" (click)="createLab()">
+          {{ t('sales.detail.lab.create') }}
+        </button>
+      </div>
+    </app-modal>
+
+    <app-modal
+      [open]="modal() === 'notes'"
+      [title]="t('sales.detail.notesModal.title')"
+      (closed)="closeModal()"
+    >
+      <label class="sr-only" for="sale-notes">{{ t('sales.detail.notes') }}</label>
+      <textarea id="sale-notes" class="field" maxlength="500" [(ngModel)]="notesText"></textarea>
+      <app-error-note class="mt-3" [message]="actionError()" />
+      <div modal-footer class="flex justify-end gap-2">
+        <button type="button" class="btn btn-ghost" (click)="closeModal()">
+          {{ t('common.cancel') }}
+        </button>
+        <button type="button" class="btn btn-dark" [disabled]="saving()" (click)="saveNotes()">
+          {{ t('sales.detail.notesModal.save') }}
+        </button>
+      </div>
+    </app-modal>
+
+    <app-sale-invoice-form
+      [open]="invoiceOpen()"
+      [sale]="sale"
+      (closed)="invoiceOpen.set(false)"
+      (created)="onInvoiceCreated($event)"
+    />
+  }
+</div>
+
+@if (ticket(); as data) {
+  <div class="hidden print:block">
+    <app-money-print>
+      <app-sale-ticket [ticket]="data" />
+    </app-money-print>
+  </div>
+}

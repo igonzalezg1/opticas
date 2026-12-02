@@ -1,0 +1,450 @@
+<div class="page page-in print:hidden">
+  <a routerLink="/panel/lab" class="link inline-flex items-center gap-1 text-sm">
+    <app-icon name="arrow-left" class="size-4" />
+    {{ t('lab.detail.back') }}
+  </a>
+
+  @if (loading()) {
+    <div class="skeleton mt-4 h-10 w-64 rounded-xl"></div>
+    <div class="skeleton mt-6 h-72 rounded-2xl"></div>
+  } @else if (error()) {
+    <app-error-note class="mt-6" [message]="error()" />
+  } @else if (order(); as order) {
+    <div class="mt-3 flex flex-wrap items-start justify-between gap-4">
+      <div>
+        <div class="flex flex-wrap items-center gap-3">
+          <h1 class="page-title tabular-nums">{{ order.folio }}</h1>
+          <span class="badge" [class]="badge(order.status)">{{
+            t('lab.status.' + order.status)
+          }}</span>
+          @if (order.late) {
+            <span class="badge badge-danger">{{ t('lab.board.late') }}</span>
+          }
+        </div>
+        <p class="mt-1 text-muted">
+          {{ order.patient?.name ?? t('lab.detail.noPatient') }} · {{ order.branch.name }}
+        </p>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        @if (order.whatsappLink) {
+          <a
+            class="btn btn-secondary"
+            target="_blank"
+            rel="noopener"
+            [href]="order.whatsappLink"
+            [title]="t('lab.detail.whatsappHint')"
+          >
+            <app-icon name="chat-bubble-left-right" class="size-5" />
+            {{ t('lab.detail.whatsapp') }}
+          </a>
+        }
+        <button type="button" class="btn btn-secondary" (click)="print()">
+          <app-icon name="printer" class="size-5" />
+          {{ t('lab.detail.print') }}
+        </button>
+        @if (canManage() && !closed()) {
+          <button type="button" class="btn btn-secondary" (click)="openEdit()">
+            <app-icon name="pencil-square" class="size-5" />
+            {{ t('lab.detail.edit') }}
+          </button>
+        }
+      </div>
+    </div>
+
+    @if (order.late) {
+      <p class="note note-danger mt-5">{{ t('lab.detail.lateInfo') }}</p>
+    }
+
+    <ol class="mt-6 grid grid-cols-5 gap-1" [attr.aria-label]="t('lab.board.tabs')">
+      @for (step of flow; track step; let index = $index) {
+        <li class="min-w-0">
+          <div
+            class="h-1.5 rounded-full"
+            [class]="
+              order.status === 'cancelled'
+                ? 'bg-line'
+                : flow.indexOf(order.status) >= index
+                  ? 'bg-brand'
+                  : 'bg-line'
+            "
+          ></div>
+          <p
+            class="text-small mt-1.5 truncate"
+            [class]="order.status === step ? 'font-bold text-fg' : 'text-muted'"
+            [attr.aria-current]="order.status === step ? 'step' : null"
+          >
+            {{ t('lab.status.' + step) }}
+          </p>
+        </li>
+      }
+    </ol>
+
+    <div class="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start">
+      <div class="space-y-6">
+        <section class="card p-5" aria-labelledby="ld-rx">
+          <h2 id="ld-rx" class="h-app-3 mb-3">{{ t('lab.detail.rx') }}</h2>
+          <app-rx-view [rx]="order.prescription" />
+        </section>
+
+        <section class="card p-5" aria-labelledby="ld-lens">
+          <h2 id="ld-lens" class="h-app-3 mb-3">{{ t('lab.detail.lens') }}</h2>
+          @if (lensIsEmpty(order.lensDetail)) {
+            <p class="text-muted">{{ t('lab.detail.noLens') }}</p>
+          } @else {
+            <dl class="grid gap-x-6 gap-y-3 sm:grid-cols-2">
+              @if (order.lensDetail.design) {
+                <div>
+                  <dt class="over-label">{{ t('lab.detail.design') }}</dt>
+                  <dd class="mt-0.5 font-semibold">{{ order.lensDetail.design }}</dd>
+                </div>
+              }
+              @if (order.lensDetail.material) {
+                <div>
+                  <dt class="over-label">{{ t('lab.detail.material') }}</dt>
+                  <dd class="mt-0.5 font-semibold">{{ order.lensDetail.material }}</dd>
+                </div>
+              }
+              @if (order.lensDetail.treatments?.length) {
+                <div>
+                  <dt class="over-label">{{ t('lab.detail.treatments') }}</dt>
+                  <dd class="mt-0.5 font-semibold">
+                    {{ order.lensDetail.treatments?.join(', ') }}
+                  </dd>
+                </div>
+              }
+              @if (order.lensDetail.tint) {
+                <div>
+                  <dt class="over-label">{{ t('lab.detail.tint') }}</dt>
+                  <dd class="mt-0.5 font-semibold">{{ order.lensDetail.tint }}</dd>
+                </div>
+              }
+              @if (order.lensDetail.notes) {
+                <div class="sm:col-span-2">
+                  <dt class="over-label">{{ t('lab.detail.notes') }}</dt>
+                  <dd class="mt-0.5 whitespace-pre-line">{{ order.lensDetail.notes }}</dd>
+                </div>
+              }
+            </dl>
+          }
+        </section>
+
+        <section class="card p-5" aria-labelledby="ld-frame">
+          <h2 id="ld-frame" class="h-app-3 mb-3">{{ t('lab.detail.frame') }}</h2>
+          <p [class.text-muted]="!order.frameDescription">
+            {{ order.frameDescription ?? t('lab.detail.noFrame') }}
+          </p>
+          @if (order.notes) {
+            <h3 class="over-label mt-4 mb-1">{{ t('lab.detail.notes') }}</h3>
+            <p class="whitespace-pre-line">{{ order.notes }}</p>
+          }
+        </section>
+      </div>
+
+      <div class="space-y-6">
+        @if (canManage() && !closed()) {
+          <section class="card p-5" aria-labelledby="ld-status">
+            <h2 id="ld-status" class="h-app-3 mb-3">{{ t('lab.detail.status.title') }}</h2>
+            <form (ngSubmit)="submitStatus()">
+              <label class="field-label" for="ld-next">{{ t('lab.detail.status.label') }}</label>
+              <select id="ld-next" class="field" name="status" [(ngModel)]="statusChoice">
+                @for (status of choices(); track status) {
+                  <option [value]="status">{{ t('lab.status.' + status) }}</option>
+                }
+              </select>
+              @if (statusChoice === 'ready') {
+                <p class="field-hint">{{ t('lab.detail.status.readyHint') }}</p>
+              }
+              <label class="field-label mt-3" for="ld-note">{{
+                t('lab.detail.status.note')
+              }}</label>
+              <textarea
+                id="ld-note"
+                class="field"
+                name="note"
+                maxlength="300"
+                [placeholder]="t('lab.detail.status.notePlaceholder')"
+                [(ngModel)]="statusNote"
+              ></textarea>
+              <app-error-note class="mt-3" [message]="modal() ? '' : actionError()" />
+              <div class="mt-3 flex flex-wrap gap-2">
+                <button type="submit" class="btn btn-dark" [disabled]="saving() || !statusChoice">
+                  {{ t('lab.detail.status.submit') }}
+                </button>
+                <button type="button" class="btn btn-danger" (click)="openCancel()">
+                  {{ t('lab.detail.status.cancelOrder') }}
+                </button>
+              </div>
+            </form>
+          </section>
+        }
+
+        <section class="card p-5" aria-labelledby="ld-info">
+          <h2 id="ld-info" class="h-app-3 mb-3">{{ t('lab.detail.sale') }}</h2>
+          <a [routerLink]="['/panel/sales', order.saleId]" class="link">
+            {{ t('lab.detail.saleOpen', { folio: order.sale.folio ?? '' }) }}
+          </a>
+          @if (order.sale.balance > 0) {
+            <p class="text-small mt-1 text-warning-strong">
+              {{ t('lab.detail.saleBalance', { amount: pesos(order.sale.balance) }) }}
+            </p>
+          }
+          <dl class="mt-4 space-y-2 text-[15px]">
+            <div class="flex justify-between gap-3">
+              <dt class="text-muted">{{ t('lab.detail.labName') }}</dt>
+              <dd class="text-right font-semibold">{{ order.labName ?? t('lab.board.noLab') }}</dd>
+            </div>
+            <div class="flex justify-between gap-3">
+              <dt class="text-muted">{{ t('lab.detail.promisedOn') }}</dt>
+              <dd class="text-right font-semibold">
+                {{ order.promisedOn ? formatLocalDate(order.promisedOn) : t('lab.board.noDate') }}
+              </dd>
+            </div>
+            <div class="flex justify-between gap-3">
+              <dt class="text-muted">{{ t('lab.detail.createdAt') }}</dt>
+              <dd class="text-right">{{ when(order.createdAt) }}</dd>
+            </div>
+            @if (order.patient?.phone) {
+              <div class="flex justify-between gap-3">
+                <dt class="text-muted">{{ t('common.phone') }}</dt>
+                <dd class="text-right">{{ formatPhone(order.patient?.phone) }}</dd>
+              </div>
+            }
+          </dl>
+          @if (order.notifiedAt) {
+            <p class="text-small mt-3 text-success-strong">
+              {{ t('lab.detail.notified', { date: when(order.notifiedAt) }) }}
+            </p>
+          }
+        </section>
+
+        <section class="card p-5" aria-labelledby="ld-history">
+          <h2 id="ld-history" class="h-app-3 mb-3">{{ t('lab.detail.history') }}</h2>
+          <ol class="space-y-4">
+            @for (entry of order.history.slice().reverse(); track $index) {
+              <li class="flex gap-3">
+                <span class="mt-1.5 size-2.5 shrink-0 rounded-full bg-brand"></span>
+                <div class="min-w-0">
+                  <p class="font-semibold">{{ t('lab.status.' + entry.status) }}</p>
+                  <p class="text-small text-muted">
+                    {{ when(entry.at) }}
+                    @if (entry.userName) {
+                      · {{ t('lab.detail.historyBy', { name: entry.userName }) }}
+                    }
+                  </p>
+                  @if (entry.note) {
+                    <p class="mt-0.5 text-[15px]">{{ entry.note }}</p>
+                  }
+                </div>
+              </li>
+            }
+          </ol>
+        </section>
+      </div>
+    </div>
+
+    <app-modal
+      [open]="modal() === 'edit'"
+      size="lg"
+      [title]="t('lab.detail.editModal.title')"
+      (closed)="closeModal()"
+    >
+      <form id="lab-edit" class="grid gap-3 sm:grid-cols-2" (ngSubmit)="saveEdit()" novalidate>
+        <div>
+          <label class="field-label" for="le-lab">{{ t('lab.detail.labName') }}</label>
+          <input
+            id="le-lab"
+            class="field"
+            name="labName"
+            maxlength="80"
+            [(ngModel)]="form.labName"
+          />
+        </div>
+        <div>
+          <label class="field-label" for="le-date">{{ t('lab.detail.promisedOn') }}</label>
+          <input
+            id="le-date"
+            class="field"
+            name="promisedOn"
+            type="date"
+            [(ngModel)]="form.promisedOn"
+          />
+        </div>
+        <div class="sm:col-span-2">
+          <label class="field-label" for="le-frame">{{ t('lab.detail.frame') }}</label>
+          <input
+            id="le-frame"
+            class="field"
+            name="frame"
+            maxlength="200"
+            [(ngModel)]="form.frameDescription"
+          />
+        </div>
+        <div>
+          <label class="field-label" for="le-design">{{ t('lab.detail.design') }}</label>
+          <input
+            id="le-design"
+            class="field"
+            name="design"
+            maxlength="40"
+            [(ngModel)]="form.design"
+          />
+        </div>
+        <div>
+          <label class="field-label" for="le-material">{{ t('lab.detail.material') }}</label>
+          <input
+            id="le-material"
+            class="field"
+            name="material"
+            maxlength="80"
+            [(ngModel)]="form.material"
+          />
+        </div>
+        <div>
+          <label class="field-label" for="le-treat">{{ t('lab.detail.treatments') }}</label>
+          <input id="le-treat" class="field" name="treatments" [(ngModel)]="form.treatments" />
+          <p class="field-hint">{{ t('lab.detail.editModal.treatmentsHint') }}</p>
+        </div>
+        <div>
+          <label class="field-label" for="le-tint">{{ t('lab.detail.tint') }}</label>
+          <input id="le-tint" class="field" name="tint" maxlength="80" [(ngModel)]="form.tint" />
+        </div>
+        <div class="sm:col-span-2">
+          <label class="field-label" for="le-lensnotes">{{ t('lab.detail.notes') }}</label>
+          <textarea
+            id="le-lensnotes"
+            class="field"
+            name="lensNotes"
+            maxlength="500"
+            [(ngModel)]="form.lensNotes"
+          ></textarea>
+        </div>
+        <div class="sm:col-span-2">
+          <label class="field-label" for="le-notes">{{ t('common.notes') }}</label>
+          <textarea
+            id="le-notes"
+            class="field"
+            name="notes"
+            maxlength="500"
+            [(ngModel)]="form.notes"
+          ></textarea>
+        </div>
+      </form>
+      <app-error-note class="mt-3" [message]="actionError()" />
+      <div modal-footer class="flex justify-end gap-2">
+        <button type="button" class="btn btn-ghost" (click)="closeModal()">
+          {{ t('common.cancel') }}
+        </button>
+        <button type="submit" form="lab-edit" class="btn btn-dark" [disabled]="saving()">
+          {{ t('lab.detail.editModal.save') }}
+        </button>
+      </div>
+    </app-modal>
+
+    <app-modal
+      [open]="modal() === 'cancel'"
+      size="sm"
+      [title]="t('lab.detail.status.cancelTitle')"
+      (closed)="closeModal()"
+    >
+      <p class="text-muted">{{ t('lab.detail.status.cancelText') }}</p>
+      <label class="field-label mt-4" for="lc-note">{{ t('lab.detail.status.note') }}</label>
+      <textarea id="lc-note" class="field" maxlength="300" [(ngModel)]="statusNote"></textarea>
+      <app-error-note class="mt-3" [message]="actionError()" />
+      <div modal-footer class="flex justify-end gap-2">
+        <button type="button" class="btn btn-ghost" (click)="closeModal()">
+          {{ t('lab.detail.status.keep') }}
+        </button>
+        <button
+          type="button"
+          class="btn btn-danger"
+          [disabled]="saving()"
+          (click)="changeStatus('cancelled', statusNote)"
+        >
+          {{ t('lab.detail.status.cancelConfirm') }}
+        </button>
+      </div>
+    </app-modal>
+  }
+</div>
+
+@if (order(); as order) {
+  <div class="hidden print:block">
+    <app-money-print>
+      <article class="p-6 text-[13px] leading-snug text-black">
+        <header class="flex items-start justify-between gap-4 border-b border-black pb-3">
+          <div>
+            <p class="text-[18px] font-bold">{{ t('lab.detail.sheet.title') }}</p>
+            <p class="text-[22px] font-bold tabular-nums">{{ order.folio }}</p>
+          </div>
+          <div class="text-right">
+            <p>{{ order.branch.name }}</p>
+            <p>{{ t('lab.detail.createdAt') }}: {{ when(order.createdAt) }}</p>
+            <p>
+              {{ t('lab.detail.promisedOn') }}:
+              <strong>{{
+                order.promisedOn ? formatLocalDate(order.promisedOn) : t('lab.board.noDate')
+              }}</strong>
+            </p>
+          </div>
+        </header>
+        <dl class="mt-3 grid grid-cols-2 gap-x-6 gap-y-1">
+          <div>
+            <dt class="font-semibold">{{ t('lab.detail.labName') }}</dt>
+            <dd>{{ order.labName ?? t('lab.board.noLab') }}</dd>
+          </div>
+          <div>
+            <dt class="font-semibold">{{ t('common.patient') }}</dt>
+            <dd>{{ order.patient?.name ?? t('lab.detail.noPatient') }}</dd>
+          </div>
+          <div class="col-span-2">
+            <dt class="font-semibold">{{ t('lab.detail.frame') }}</dt>
+            <dd>{{ order.frameDescription ?? t('lab.detail.noFrame') }}</dd>
+          </div>
+        </dl>
+        <h2 class="mt-4 mb-1 text-[15px] font-bold">{{ t('lab.detail.rx') }}</h2>
+        <app-rx-view [rx]="order.prescription" />
+        <h2 class="mt-4 mb-1 text-[15px] font-bold">{{ t('lab.detail.lens') }}</h2>
+        @if (lensIsEmpty(order.lensDetail)) {
+          <p>{{ t('lab.detail.noLens') }}</p>
+        } @else {
+          <ul class="space-y-0.5">
+            @if (order.lensDetail.design) {
+              <li>
+                <strong>{{ t('lab.detail.design') }}:</strong> {{ order.lensDetail.design }}
+              </li>
+            }
+            @if (order.lensDetail.material) {
+              <li>
+                <strong>{{ t('lab.detail.material') }}:</strong> {{ order.lensDetail.material }}
+              </li>
+            }
+            @if (order.lensDetail.treatments?.length) {
+              <li>
+                <strong>{{ t('lab.detail.treatments') }}:</strong>
+                {{ order.lensDetail.treatments?.join(', ') }}
+              </li>
+            }
+            @if (order.lensDetail.tint) {
+              <li>
+                <strong>{{ t('lab.detail.tint') }}:</strong> {{ order.lensDetail.tint }}
+              </li>
+            }
+            @if (order.lensDetail.notes) {
+              <li>
+                <strong>{{ t('lab.detail.notes') }}:</strong> {{ order.lensDetail.notes }}
+              </li>
+            }
+          </ul>
+        }
+        @if (order.notes) {
+          <h2 class="mt-4 mb-1 text-[15px] font-bold">{{ t('lab.detail.notes') }}</h2>
+          <p class="whitespace-pre-line">{{ order.notes }}</p>
+        }
+        <p class="mt-10 border-t border-black pt-1 text-[12px]">
+          {{ t('lab.detail.sheet.signature') }}
+        </p>
+        <p class="mt-4 text-[11px] text-black/60"><app-zelunko-seal /></p>
+      </article>
+    </app-money-print>
+  </div>
+}

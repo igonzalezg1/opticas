@@ -1,0 +1,115 @@
+<div class="flex flex-wrap gap-x-2" role="group" [attr.aria-label]="t('exams.rx.groupLabel')">
+  @for (column of columns(); track column.field) {
+    <div
+      class="min-w-0"
+      [class]="
+        compact()
+          ? 'basis-[calc(50%-4px)] sm:grow sm:basis-0'
+          : 'basis-[calc(33.333%-6px)] sm:grow sm:basis-0'
+      "
+    >
+      <p class="over-label mb-1.5">{{ t('exams.rx.fields.' + column.field) }}</p>
+      @for (eye of eyes; track eye) {
+        <div class="relative mb-2">
+          <span
+            class="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-[11px] font-bold text-muted"
+            aria-hidden="true"
+          >
+            {{ t('exams.rx.eyes.' + eye) }}
+          </span>
+          @if (column.kind === 'base') {
+            <select
+              #picker
+              class="field py-1.5 pr-1 pl-8 text-[15px]"
+              [id]="inputId(eye + '.' + column.field)"
+              [attr.aria-label]="label(eye, column.field)"
+              [disabled]="readonly()"
+              [value]="text(eye + '.' + column.field)"
+              (change)="setText(eye + '.' + column.field, picker.value)"
+            >
+              <option value="">{{ t('exams.rx.noBase') }}</option>
+              @for (base of prismBases; track base) {
+                <option [value]="base">{{ t('exams.rx.bases.' + base) }}</option>
+              }
+            </select>
+          } @else {
+            <input
+              #box
+              class="field py-1.5 pr-2 pl-8 text-right tabular-nums"
+              [class.text-[15px]]="column.kind === 'acuity'"
+              [id]="inputId(eye + '.' + column.field)"
+              [attr.aria-label]="label(eye, column.field)"
+              [attr.aria-invalid]="invalid(eye + '.' + column.field)"
+              [attr.inputmode]="column.kind === 'axis' ? 'numeric' : 'text'"
+              [attr.placeholder]="column.kind === 'acuity' ? '20/20' : null"
+              [attr.maxlength]="column.kind === 'acuity' ? 20 : 7"
+              autocomplete="off"
+              autocapitalize="off"
+              spellcheck="false"
+              [readOnly]="readonly()"
+              [value]="text(eye + '.' + column.field)"
+              (input)="setText(eye + '.' + column.field, box.value)"
+              (keydown)="onKeydown($event, eye, column)"
+              (blur)="onBlur(eye, column)"
+            />
+          }
+        </div>
+      }
+    </div>
+  }
+</div>
+
+@if (!readonly()) {
+  <div class="mt-1 flex flex-wrap items-center gap-2">
+    @for (eye of eyes; track eye) {
+      @if (canTranspose(eye)) {
+        <button type="button" class="btn btn-ghost btn-sm" (click)="transpose(eye)">
+          {{ t('exams.rx.transpose', { eye: t('exams.rx.eyes.' + eye) }) }}
+        </button>
+      }
+    }
+    <p class="text-small text-muted">{{ t('exams.rx.keyboardHint') }}</p>
+  </div>
+}
+
+@if (showMeasures()) {
+  <div class="mt-5">
+    <p class="over-label mb-2">{{ t('exams.rx.measuresTitle') }}</p>
+    <div class="grid grid-cols-2 gap-3 sm:grid-cols-5">
+      @for (key of measures; track key) {
+        <div>
+          <label class="field-label" [for]="inputId(key)">{{
+            t('exams.rx.measures.' + key)
+          }}</label>
+          <div class="relative">
+            <input
+              #measure
+              class="field pr-10 tabular-nums"
+              inputmode="decimal"
+              autocomplete="off"
+              maxlength="5"
+              [id]="inputId(key)"
+              [attr.aria-invalid]="invalid(key)"
+              [readOnly]="readonly()"
+              [value]="text(key)"
+              (input)="setMeasure(key, measure.value)"
+            />
+            <span
+              class="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-sm text-muted"
+              aria-hidden="true"
+              >mm</span
+            >
+          </div>
+        </div>
+      }
+    </div>
+  </div>
+}
+
+@if (problemList().length) {
+  <ul class="note note-danger mt-4 flex-col gap-1" role="alert">
+    @for (problem of problemList(); track problem) {
+      <li>{{ problem }}</li>
+    }
+  </ul>
+}

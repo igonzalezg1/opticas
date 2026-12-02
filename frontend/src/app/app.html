@@ -1,1 +1,49 @@
 <router-outlet />
+
+<div
+  class="pointer-events-none fixed right-4 bottom-4 z-[70] flex w-[min(22rem,calc(100vw-2rem))] flex-col gap-3"
+  role="status"
+  aria-live="polite"
+>
+  @for (toast of toasts.toasts(); track toast.id) {
+    <div
+      class="pointer-events-auto flex items-start gap-3 rounded-2xl border border-line border-l-4 bg-card p-4 text-fg shadow-pop"
+      [class]="
+        toast.kind === 'success'
+          ? 'border-l-success'
+          : toast.kind === 'error'
+            ? 'border-l-danger'
+            : 'border-l-accent'
+      "
+      animate.enter="toast-in"
+      animate.leave="toast-out"
+    >
+      <app-icon
+        [name]="
+          toast.kind === 'success'
+            ? 'check-circle'
+            : toast.kind === 'error'
+              ? 'exclamation-circle'
+              : 'information-circle'
+        "
+        class="size-5 shrink-0"
+        [class]="
+          toast.kind === 'success'
+            ? 'text-success'
+            : toast.kind === 'error'
+              ? 'text-danger'
+              : 'text-accent-strong'
+        "
+      />
+      <p class="flex-1 text-sm">{{ toast.message }}</p>
+      <button
+        type="button"
+        class="cursor-pointer text-muted transition-colors hover:text-fg"
+        [attr.aria-label]="t('common.closeNotification')"
+        (click)="toasts.dismiss(toast.id)"
+      >
+        <app-icon name="x-mark" class="size-4" />
+      </button>
+    </div>
+  }
+</div>

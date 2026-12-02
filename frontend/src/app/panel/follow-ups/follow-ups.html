@@ -1,0 +1,303 @@
+<div class="page-narrow page-in">
+  <div class="flex flex-wrap items-start justify-between gap-3">
+    <div>
+      <h1 class="page-title">{{ t('crm.title') }}</h1>
+      <p class="mt-1 text-muted">{{ t('crm.lead') }}</p>
+    </div>
+    <button type="button" class="btn btn-primary" (click)="openAction('create')">
+      <app-icon name="plus" class="size-5" />
+      {{ t('crm.new.button') }}
+    </button>
+  </div>
+
+  <div class="mt-6 flex flex-wrap items-center justify-between gap-3">
+    <div class="flex flex-wrap gap-2" role="group" [attr.aria-label]="t('crm.filters.label')">
+      @for (option of filters; track option) {
+        <button
+          type="button"
+          class="chip"
+          [attr.aria-pressed]="filter() === option"
+          (click)="filter.set(option)"
+        >
+          {{ t('crm.filters.' + option) }}
+          @if (count(option) !== null) {
+            <span class="tabular-nums opacity-80">{{ count(option) }}</span>
+          }
+        </button>
+      }
+    </div>
+    <div class="flex flex-wrap items-center gap-2">
+      <clinic-branch-picker [(value)]="branchId" (loaded)="onBranches($event)" />
+      <label class="sr-only" for="crm-type">{{ t('crm.type') }}</label>
+      <select
+        id="crm-type"
+        class="field min-h-10 py-1.5 sm:w-auto"
+        [ngModel]="type()"
+        (ngModelChange)="type.set($event)"
+      >
+        <option value="">{{ t('crm.allTypes') }}</option>
+        @for (option of types; track option) {
+          <option [value]="option">{{ t('crm.types.' + option) }}</option>
+        }
+      </select>
+    </div>
+  </div>
+
+  @if (summary(); as figures) {
+    <p class="text-small mt-4 text-muted">
+      @if (figures.birthdaysThisWeek) {
+        <a href="#cumpleanos" class="link">{{
+          tCount('crm.summary.birthdays', figures.birthdaysThisWeek)
+        }}</a>
+      }
+      @if (figures.birthdaysThisWeek && figures.uncontactedProspects) {
+        ·
+      }
+      @if (figures.uncontactedProspects) {
+        <button type="button" class="link" (click)="showProspects()">
+          {{ tCount('crm.summary.prospects', figures.uncontactedProspects) }}
+        </button>
+      }
+    </p>
+  }
+
+  @if (focusPatient(); as person) {
+    <p class="note note-info mt-4 items-center">
+      {{ t('crm.onlyPatient', { name: person.fullName }) }}
+      <a routerLink="/panel/follow-ups" class="link ml-auto">{{ t('crm.seeAll') }}</a>
+    </p>
+  }
+
+  <app-error-note class="mt-4" [message]="error() || list.error()" />
+
+  @if (list.loading()) {
+    <div class="mt-6 space-y-2" aria-hidden="true">
+      <div class="skeleton h-24"></div>
+      <div class="skeleton h-24"></div>
+      <div class="skeleton h-24"></div>
+    </div>
+  } @else if (list.items().length === 0 && !list.error()) {
+    <div class="card mt-6 p-8 text-center">
+      <p class="h-app-3">{{ t('crm.empty.title') }}</p>
+      <p class="mx-auto mt-1 max-w-sm text-muted">{{ t('crm.empty.body') }}</p>
+    </div>
+  } @else {
+    <ul class="mt-6 space-y-3">
+      @for (item of list.items(); track item.id) {
+        <li class="card p-4 sm:p-5">
+          <div class="flex items-start gap-3">
+            @if (item.patient; as person) {
+              <app-avatar [name]="person.fullName" [size]="40" [colorKey]="person.id" />
+            }
+            <div class="min-w-0 flex-1">
+              <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+                @if (item.patient; as person) {
+                  <a
+                    [routerLink]="['/panel/patients', person.id]"
+                    class="font-semibold hover:underline"
+                  >
+                    {{ person.fullName }}
+                  </a>
+                }
+                <span class="badge badge-neutral">{{ t('crm.types.' + item.type) }}</span>
+              </div>
+              @if (item.note) {
+                <p class="mt-0.5 text-muted">{{ item.note }}</p>
+              }
+              <p
+                class="text-small mt-1"
+                [class]="
+                  kind(item) === 'overdue'
+                    ? 'text-danger-strong'
+                    : kind(item) === 'today'
+                      ? 'text-warning-strong'
+                      : 'text-muted'
+                "
+              >
+                {{ dueLabel(item.dueOn, today()) }}
+              </p>
+            </div>
+          </div>
+          <div class="mt-4 flex flex-wrap items-center gap-2">
+            @if (item.whatsapp; as message) {
+              <a
+                [href]="message.link"
+                target="_blank"
+                rel="noopener"
+                class="btn btn-secondary btn-sm"
+              >
+                <app-icon name="chat-bubble-left-right" class="size-4" />
+                {{ t('crm.whatsapp') }}
+              </a>
+            } @else {
+              <span class="text-small text-subtle">{{ whatsappNote(item) }}</span>
+            }
+            <button type="button" class="btn btn-dark btn-sm" (click)="openAction('done', item)">
+              {{ t('crm.actions.done') }}
+            </button>
+            <button type="button" class="btn btn-ghost btn-sm" (click)="openAction('snooze', item)">
+              {{ t('crm.actions.snooze') }}
+            </button>
+            <button
+              type="button"
+              class="btn btn-ghost btn-sm"
+              (click)="openAction('dismiss', item)"
+            >
+              {{ t('crm.actions.dismiss') }}
+            </button>
+          </div>
+        </li>
+      }
+    </ul>
+    @if (!list.done()) {
+      <div class="mt-4 flex justify-center">
+        <button
+          type="button"
+          class="btn btn-secondary"
+          [disabled]="list.loadingMore()"
+          (click)="list.loadMore()"
+        >
+          {{ list.loadingMore() ? t('common.loading') : t('common.seeMore') }}
+        </button>
+      </div>
+    }
+  }
+
+  <section id="cumpleanos" class="mt-12 scroll-mt-6" aria-labelledby="birthdays-title">
+    <h2 id="birthdays-title" class="h-app-2">{{ t('crm.birthdays.title') }}</h2>
+    @if (birthdays(); as items) {
+      @if (items.length) {
+        <ul class="card mt-4 divide-y divide-line overflow-hidden">
+          @for (item of items; track item.patient.id) {
+            <li class="flex items-center gap-3 px-4 py-3">
+              <app-avatar [name]="item.patient.fullName" [size]="40" [colorKey]="item.patient.id" />
+              <div class="min-w-0 flex-1">
+                <a
+                  [routerLink]="['/panel/patients', item.patient.id]"
+                  class="block truncate font-semibold hover:underline"
+                >
+                  {{ item.patient.fullName }}
+                </a>
+                <p class="text-small text-muted">
+                  {{ birthdayWhen(item) }} · {{ t('crm.birthdays.turns', { age: item.turns }) }}
+                </p>
+              </div>
+              @if (item.whatsapp; as message) {
+                <a
+                  [href]="message.link"
+                  target="_blank"
+                  rel="noopener"
+                  class="btn btn-secondary btn-sm"
+                >
+                  {{ t('crm.birthdays.send') }}
+                </a>
+              }
+            </li>
+          }
+        </ul>
+      } @else {
+        <p class="mt-3 text-muted">{{ t('crm.birthdays.empty') }}</p>
+      }
+    } @else {
+      <div class="skeleton mt-4 h-24" aria-hidden="true"></div>
+    }
+  </section>
+</div>
+
+<app-modal
+  [open]="action() !== null"
+  size="sm"
+  [title]="action() ? t('crm.' + action() + '.title') : ''"
+  [subtitle]="target()?.patient?.fullName ?? ''"
+  (closed)="closeAction()"
+>
+  @switch (action()) {
+    @case ('done') {
+      <label class="field-label" for="fu-result">{{ t('crm.done.result') }}</label>
+      <textarea
+        id="fu-result"
+        class="field"
+        rows="3"
+        maxlength="500"
+        [placeholder]="t('crm.done.placeholder')"
+        [(ngModel)]="result"
+      ></textarea>
+    }
+    @case ('snooze') {
+      <div class="flex flex-wrap gap-2">
+        <button type="button" class="chip" (click)="quickSnooze(1)">
+          {{ t('crm.snooze.tomorrow') }}
+        </button>
+        <button type="button" class="chip" (click)="quickSnooze(3)">
+          {{ t('crm.snooze.in3') }}
+        </button>
+        <button type="button" class="chip" (click)="quickSnooze(7)">
+          {{ t('crm.snooze.in7') }}
+        </button>
+      </div>
+      <label class="field-label mt-4" for="fu-snooze">{{ t('crm.snooze.custom') }}</label>
+      <input
+        id="fu-snooze"
+        class="field"
+        type="date"
+        [min]="today()"
+        [ngModel]="snoozeDay()"
+        (ngModelChange)="snoozeDay.set($event)"
+      />
+    }
+    @case ('dismiss') {
+      <p class="text-muted">{{ t('crm.dismiss.body') }}</p>
+    }
+    @case ('create') {
+      <div class="space-y-4">
+        @if (createPatient(); as person) {
+          <div class="flex items-center gap-3">
+            <app-avatar [name]="person.fullName" [size]="36" [colorKey]="person.id" />
+            <span class="min-w-0 flex-1 truncate font-semibold">{{ person.fullName }}</span>
+            <button type="button" class="btn btn-ghost btn-sm" (click)="createPatient.set(null)">
+              {{ t('agenda.new.change') }}
+            </button>
+          </div>
+        } @else {
+          <patient-search inputId="fu-patient" (picked)="createPatient.set($event)" />
+        }
+        <div>
+          <label class="field-label" for="fu-note">{{ t('crm.new.note') }}</label>
+          <input
+            id="fu-note"
+            class="field"
+            maxlength="200"
+            [placeholder]="t('crm.new.notePlaceholder')"
+            [(ngModel)]="createNote"
+          />
+        </div>
+        <div>
+          <label class="field-label" for="fu-due">{{ t('crm.new.dueOn') }}</label>
+          <input
+            id="fu-due"
+            class="field"
+            type="date"
+            [min]="today()"
+            [ngModel]="createDay()"
+            (ngModelChange)="createDay.set($event)"
+          />
+        </div>
+      </div>
+    }
+  }
+  <app-error-note class="mt-4" [message]="modalError()" />
+  <div modal-footer class="flex justify-end gap-2">
+    <button type="button" class="btn btn-ghost" (click)="closeAction()">
+      {{ t('common.cancel') }}
+    </button>
+    <button
+      type="button"
+      class="btn"
+      [class]="action() === 'dismiss' ? 'btn-danger' : 'btn-dark'"
+      [disabled]="saving()"
+      (click)="submit()"
+    >
+      {{ action() ? t('crm.' + action() + '.confirm') : '' }}
+    </button>
+  </div>
+</app-modal>

@@ -1,0 +1,762 @@
+<div class="page page-in pb-28 lg:pb-8">
+  <a routerLink="/panel/sales" class="link inline-flex items-center gap-1 text-sm">
+    <app-icon name="arrow-left" class="size-4" />
+    {{ t('sales.pos.back') }}
+  </a>
+  <div class="mt-2 flex flex-wrap items-end justify-between gap-3">
+    <h1 class="page-title">{{ t('sales.pos.title') }}</h1>
+    @if (branches().length > 1 || branchLocked()) {
+      <div class="w-full sm:w-64">
+        <label class="field-label" for="pos-branch">{{ t('sales.pos.branch') }}</label>
+        <select
+          id="pos-branch"
+          class="field"
+          [disabled]="branchLocked() || lines().length > 0"
+          [ngModel]="branchId()"
+          (ngModelChange)="onBranch($event)"
+        >
+          @for (branch of branches(); track branch.id) {
+            <option [ngValue]="branch.id">{{ branch.name }}</option>
+          }
+        </select>
+        @if (reservation()) {
+          <p class="field-hint">{{ t('sales.pos.branchLocked') }}</p>
+        }
+      </div>
+    }
+  </div>
+
+  @if (loading()) {
+    <div class="skeleton mt-6 h-40 rounded-2xl"></div>
+    <div class="skeleton mt-4 h-64 rounded-2xl"></div>
+  } @else if (loadError()) {
+    <app-error-note class="mt-6" [message]="loadError()" />
+  } @else if (!canSell()) {
+    <p class="note note-info mt-6">{{ t('sales.errors.SALE_LOCKED') }}</p>
+  } @else {
+    @if (reservation(); as booking) {
+      <div class="note note-info mt-5">
+        <app-icon name="inbox-arrow-down" class="mt-0.5 size-5" />
+        <div>
+          <p class="font-semibold">
+            {{ t('sales.pos.reservation.title', { code: booking.code }) }}
+          </p>
+          <p>
+            {{
+              t('sales.pos.reservation.detail', {
+                name: booking.customerName,
+                phone: formatPhone(booking.customerPhone),
+              })
+            }}
+          </p>
+        </div>
+      </div>
+    }
+    <app-error-note class="mt-5" [message]="error()" />
+
+    <div class="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_400px] lg:items-start">
+      <div class="space-y-6">
+        <section class="card p-5" aria-labelledby="pos-patient">
+          <h2 id="pos-patient" class="h-app-3 mb-3">{{ t('sales.pos.patient.title') }}</h2>
+          <app-sale-patient-picker [(patient)]="patient" [prefill]="prefill()" />
+        </section>
+
+        <section class="card p-5" aria-labelledby="pos-items">
+          <h2 id="pos-items" class="h-app-3">{{ t('sales.pos.items.title') }}</h2>
+
+          <div class="relative mt-3">
+            <label class="field-label" for="pos-search">{{
+              t('sales.pos.items.searchLabel')
+            }}</label>
+            <div class="relative">
+              <app-icon
+                name="qr-code"
+                class="pointer-events-none absolute top-1/2 left-3.5 size-5 -translate-y-1/2 text-subtle"
+              />
+              <input
+                #searchInput
+                id="pos-search"
+                class="field pl-11"
+                type="search"
+                enterkeyhint="search"
+                autocomplete="off"
+                autocapitalize="off"
+                spellcheck="false"
+                role="combobox"
+                aria-autocomplete="list"
+                [attr.aria-expanded]="results().length > 0"
+                aria-controls="pos-results"
+                [placeholder]="t('sales.pos.items.search')"
+                [ngModel]="query()"
+                (ngModelChange)="onQuery($event)"
+                (keydown.enter)="onEnter($event)"
+                (keydown.arrowdown)="moveActive(1, $event)"
+                (keydown.arrowup)="moveActive(-1, $event)"
+              />
+              @if (searching()) {
+                <span
+                  class="spinner absolute top-1/2 right-3.5 -translate-y-1/2 text-subtle"
+                ></span>
+              }
+            </div>
+            <p class="sr-only" aria-live="polite">{{ lastAdded() }}</p>
+            @if (searchNote()) {
+              <p class="mt-2 text-sm text-muted" role="status">{{ searchNote() }}</p>
+            }
+            @if (results().length) {
+              <ul
+                id="pos-results"
+                role="listbox"
+                class="card mt-2 max-h-80 divide-y divide-line overflow-y-auto"
+              >
+                @for (product of results(); track product.id; let index = $index) {
+                  <li role="option" [attr.aria-selected]="index === activeIndex()">
+                    <button
+                      type="button"
+                      class="row-link min-h-14"
+                      [class.bg-surface]="index === activeIndex()"
+                      (click)="addProduct(product)"
+                    >
+                      <span class="min-w-0 flex-1">
+                        <span class="block truncate font-semibold">{{ product.name }}</span>
+                        <span class="text-small block truncate text-muted">
+                          {{ t('sales.kinds.' + product.kind) }}
+                          @if (product.sku) {
+                            · {{ product.sku }}
+                          }
+                          @if (product.tracksStock) {
+                            ·
+                            {{
+                              product.stock.available > 0
+                                ? t('sales.pos.items.stock', { count: product.stock.available })
+                                : t('sales.pos.items.stockNone')
+                            }}
+                          }
+                        </span>
+                      </span>
+                      <span class="font-semibold tabular-nums">{{ pesos(product.price) }}</span>
+                    </button>
+                  </li>
+                }
+              </ul>
+            }
+          </div>
+
+          <div class="mt-3">
+            @if (freeOpen()) {
+              <form
+                class="rounded-xl border border-line bg-surface p-4"
+                (ngSubmit)="addFree()"
+                novalidate
+              >
+                <p class="font-semibold">{{ t('sales.pos.items.freeTitle') }}</p>
+                <p class="text-small mb-3 text-muted">{{ t('sales.pos.items.freeHint') }}</p>
+                <div class="grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <label class="field-label" for="free-kind">{{
+                      t('sales.pos.items.freeKind')
+                    }}</label>
+                    <select id="free-kind" class="field" name="kind" [(ngModel)]="free.kind">
+                      @for (kind of freeKinds; track kind) {
+                        <option [value]="kind">{{ t('sales.kinds.' + kind) }}</option>
+                      }
+                    </select>
+                  </div>
+                  <div>
+                    <label class="field-label" for="free-qty">{{
+                      t('sales.pos.items.freeQuantity')
+                    }}</label>
+                    <input
+                      id="free-qty"
+                      class="field tabular-nums"
+                      name="quantity"
+                      type="number"
+                      inputmode="numeric"
+                      min="1"
+                      [(ngModel)]="free.quantity"
+                    />
+                  </div>
+                  <div class="sm:col-span-2">
+                    <label class="field-label" for="free-desc">
+                      {{ t('sales.pos.items.freeDescription') }}
+                    </label>
+                    <input
+                      id="free-desc"
+                      class="field"
+                      name="description"
+                      maxlength="200"
+                      autocomplete="off"
+                      [placeholder]="t('sales.pos.items.freeDescriptionPlaceholder')"
+                      [(ngModel)]="free.description"
+                    />
+                  </div>
+                  <div>
+                    <label class="field-label" for="free-price">{{
+                      t('sales.pos.items.freePrice')
+                    }}</label>
+                    <input
+                      id="free-price"
+                      class="field tabular-nums"
+                      name="unitPrice"
+                      type="number"
+                      inputmode="decimal"
+                      min="0"
+                      step="0.01"
+                      [(ngModel)]="free.unitPrice"
+                    />
+                  </div>
+                </div>
+                <div class="mt-3 flex flex-wrap gap-2">
+                  <button
+                    type="submit"
+                    class="btn btn-dark btn-sm"
+                    [disabled]="!free.description.trim() || !(free.unitPrice && free.unitPrice > 0)"
+                  >
+                    {{ t('sales.pos.items.freeAdd') }}
+                  </button>
+                  <button type="button" class="btn btn-ghost btn-sm" (click)="freeOpen.set(false)">
+                    {{ t('common.cancel') }}
+                  </button>
+                </div>
+              </form>
+            } @else {
+              <button type="button" class="btn btn-secondary btn-sm" (click)="freeOpen.set(true)">
+                <app-icon name="plus" class="size-5" />
+                {{ t('sales.pos.items.addFree') }}
+              </button>
+            }
+          </div>
+
+          @if (lines().length) {
+            <ul class="mt-4 divide-y divide-line rounded-xl border border-line">
+              @for (line of lines(); track line.key) {
+                <li class="p-4">
+                  <div class="flex items-start gap-3">
+                    <div class="min-w-0 flex-1">
+                      <p class="font-semibold">{{ line.description }}</p>
+                      <p class="text-small text-muted">
+                        {{ t('sales.kinds.' + line.kind) }}
+                        @if (line.sku) {
+                          · {{ line.sku }}
+                        }
+                        @if (isFree(line)) {
+                          · {{ t('sales.pos.items.free') }}
+                        }
+                      </p>
+                      @if (line.available !== null) {
+                        @if (shortfall(line) > 0) {
+                          <p class="text-small mt-1 text-danger-strong" role="alert">
+                            {{
+                              line.available === 1
+                                ? t('sales.pos.items.stockShortOne')
+                                : line.available > 0
+                                  ? t('sales.pos.items.stockShort', { count: line.available })
+                                  : t('sales.pos.items.stockShortNone')
+                            }}
+                          </p>
+                        } @else {
+                          <p class="text-small mt-1 text-muted">
+                            {{
+                              line.available === 1
+                                ? t('sales.pos.items.stockOne')
+                                : t('sales.pos.items.stock', { count: line.available })
+                            }}
+                          </p>
+                        }
+                      }
+                    </div>
+                    <button
+                      type="button"
+                      class="icon-btn -mt-1 -mr-2"
+                      [attr.aria-label]="t('sales.pos.items.remove', { name: line.description })"
+                      (click)="removeLine(line.key)"
+                    >
+                      <app-icon name="trash" class="size-5" />
+                    </button>
+                  </div>
+
+                  <div class="mt-3 flex flex-wrap items-end gap-3">
+                    <div>
+                      <span class="field-label" [id]="'qty-' + line.key">
+                        {{ t('sales.pos.items.quantity') }}
+                      </span>
+                      <div
+                        class="flex items-center gap-1"
+                        role="group"
+                        [attr.aria-labelledby]="'qty-' + line.key"
+                      >
+                        <button
+                          type="button"
+                          class="icon-btn border border-line"
+                          [attr.aria-label]="t('sales.pos.items.decrease')"
+                          [disabled]="line.quantity <= 1"
+                          (click)="setQuantity(line, line.quantity - 1)"
+                        >
+                          <app-icon name="minus" class="size-5" />
+                        </button>
+                        <input
+                          class="field w-16 px-1 text-center tabular-nums"
+                          type="number"
+                          inputmode="numeric"
+                          min="1"
+                          [attr.aria-label]="t('sales.pos.items.quantity')"
+                          [ngModel]="line.quantity"
+                          (ngModelChange)="setQuantity(line, $event)"
+                        />
+                        <button
+                          type="button"
+                          class="icon-btn border border-line"
+                          [attr.aria-label]="t('sales.pos.items.increase')"
+                          (click)="setQuantity(line, line.quantity + 1)"
+                        >
+                          <app-icon name="plus" class="size-5" />
+                        </button>
+                      </div>
+                    </div>
+                    <div class="w-28">
+                      <label class="field-label" [for]="'price-' + line.key">
+                        {{ t('sales.pos.items.unitPrice') }}
+                      </label>
+                      @if (isFree(line)) {
+                        <input
+                          class="field tabular-nums"
+                          type="number"
+                          inputmode="decimal"
+                          min="0"
+                          step="0.01"
+                          [id]="'price-' + line.key"
+                          [ngModel]="line.unitPrice"
+                          (ngModelChange)="patchLine(line.key, { unitPrice: $event ?? 0 })"
+                        />
+                      } @else {
+                        <p
+                          class="flex min-h-12 items-center tabular-nums"
+                          [id]="'price-' + line.key"
+                        >
+                          {{ pesos(line.unitPrice) }}
+                        </p>
+                      }
+                    </div>
+                    <div class="w-28">
+                      <label class="field-label" [for]="'disc-' + line.key">
+                        {{ t('sales.pos.items.discount') }}
+                      </label>
+                      <input
+                        class="field tabular-nums"
+                        type="number"
+                        inputmode="decimal"
+                        min="0"
+                        step="0.01"
+                        [id]="'disc-' + line.key"
+                        [ngModel]="line.discount || null"
+                        (ngModelChange)="setDiscount(line, $event)"
+                      />
+                    </div>
+                    <p class="ml-auto text-right">
+                      <span class="over-label block">{{ t('sales.pos.items.lineTotal') }}</span>
+                      <span class="h-app-3 tabular-nums">{{ pesos(lineTotal(line)) }}</span>
+                    </p>
+                  </div>
+
+                  @if (line.kind === 'lens') {
+                    <button
+                      type="button"
+                      class="link mt-3 text-sm"
+                      [attr.aria-expanded]="expanded().includes(line.key)"
+                      (click)="toggleExpanded(line.key)"
+                    >
+                      {{
+                        expanded().includes(line.key)
+                          ? t('sales.pos.items.lensDetailHide')
+                          : t('sales.pos.items.lensDetail')
+                      }}
+                    </button>
+                    @if (expanded().includes(line.key)) {
+                      <div class="mt-3 space-y-3 rounded-xl bg-surface p-4">
+                        <div class="grid gap-3 sm:grid-cols-2">
+                          <div>
+                            <label class="field-label" [for]="'design-' + line.key">
+                              {{ t('sales.pos.lens.design') }}
+                            </label>
+                            <select
+                              class="field"
+                              [id]="'design-' + line.key"
+                              [ngModel]="line.lensDetail.design ?? ''"
+                              (ngModelChange)="patchLens(line, { design: $event })"
+                            >
+                              <option value="">{{ t('sales.pos.lens.choose') }}</option>
+                              @for (design of designs; track design) {
+                                <option [value]="t('sales.pos.lens.designs.' + design)">
+                                  {{ t('sales.pos.lens.designs.' + design) }}
+                                </option>
+                              }
+                            </select>
+                          </div>
+                          <div>
+                            <label class="field-label" [for]="'material-' + line.key">
+                              {{ t('sales.pos.lens.material') }}
+                            </label>
+                            <select
+                              class="field"
+                              [id]="'material-' + line.key"
+                              [ngModel]="line.lensDetail.material ?? ''"
+                              (ngModelChange)="patchLens(line, { material: $event })"
+                            >
+                              <option value="">{{ t('sales.pos.lens.choose') }}</option>
+                              @for (material of materials; track material) {
+                                <option [value]="t('sales.pos.lens.materials.' + material)">
+                                  {{ t('sales.pos.lens.materials.' + material) }}
+                                </option>
+                              }
+                            </select>
+                          </div>
+                        </div>
+                        <div>
+                          <span class="field-label">{{ t('sales.pos.lens.treatments') }}</span>
+                          <div class="flex flex-wrap gap-2">
+                            @for (treatment of treatments; track treatment) {
+                              <button
+                                type="button"
+                                class="chip"
+                                [attr.aria-pressed]="
+                                  hasTreatment(
+                                    line,
+                                    t('sales.pos.lens.treatmentsList.' + treatment)
+                                  )
+                                "
+                                (click)="
+                                  toggleTreatment(
+                                    line,
+                                    t('sales.pos.lens.treatmentsList.' + treatment)
+                                  )
+                                "
+                              >
+                                {{ t('sales.pos.lens.treatmentsList.' + treatment) }}
+                              </button>
+                            }
+                          </div>
+                        </div>
+                        <div class="grid gap-3 sm:grid-cols-2">
+                          <div>
+                            <label class="field-label" [for]="'tint-' + line.key">
+                              {{ t('sales.pos.lens.tint') }}
+                            </label>
+                            <input
+                              class="field"
+                              maxlength="80"
+                              autocomplete="off"
+                              [id]="'tint-' + line.key"
+                              [placeholder]="t('sales.pos.lens.tintPlaceholder')"
+                              [ngModel]="line.lensDetail.tint ?? ''"
+                              (ngModelChange)="patchLens(line, { tint: $event })"
+                            />
+                          </div>
+                          <div>
+                            <label class="field-label" [for]="'lensnotes-' + line.key">
+                              {{ t('sales.pos.lens.notes') }}
+                            </label>
+                            <input
+                              class="field"
+                              maxlength="500"
+                              autocomplete="off"
+                              [id]="'lensnotes-' + line.key"
+                              [ngModel]="line.lensDetail.notes ?? ''"
+                              (ngModelChange)="patchLens(line, { notes: $event })"
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    }
+                  }
+                </li>
+              }
+            </ul>
+          } @else {
+            <p class="mt-4 rounded-xl border border-dashed border-line-strong p-5 text-muted">
+              {{ t('sales.pos.items.empty') }}
+            </p>
+          }
+        </section>
+
+        <section class="card p-5" aria-labelledby="pos-rx">
+          <div class="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 id="pos-rx" class="h-app-3">{{ t('sales.pos.rx.title') }}</h2>
+              <p class="text-small text-muted">{{ t('sales.pos.rx.hint') }}</p>
+            </div>
+            @if (rxOpen()) {
+              <button type="button" class="btn btn-ghost btn-sm" (click)="removeRx()">
+                {{ t('sales.pos.rx.remove') }}
+              </button>
+            } @else {
+              <button type="button" class="btn btn-secondary btn-sm" (click)="rxOpen.set(true)">
+                <app-icon name="plus" class="size-5" />
+                {{ t('sales.pos.rx.add') }}
+              </button>
+            }
+          </div>
+
+          @if (patient() && exams().length) {
+            <div class="mt-4 max-w-md">
+              <label class="field-label" for="pos-exam">{{ t('sales.pos.rx.exam') }}</label>
+              <select
+                id="pos-exam"
+                class="field"
+                [ngModel]="examId() === null ? '' : '' + examId()"
+                (ngModelChange)="pickExam($event)"
+              >
+                <option value="">{{ t('sales.pos.rx.pickExam') }}</option>
+                @for (exam of exams(); track exam.id) {
+                  <option [value]="'' + exam.id">{{ examLabel(exam) }}</option>
+                }
+              </select>
+              @if (examNote()) {
+                <p class="field-hint">{{ examNote() }}</p>
+              }
+            </div>
+          } @else if (patient() && !exams().length) {
+            <p class="mt-3 text-sm text-muted">{{ t('sales.pos.rx.noExams') }}</p>
+          } @else if (!patient()) {
+            <p class="mt-3 text-sm text-muted">{{ t('sales.pos.rx.needPatient') }}</p>
+          }
+
+          @if (rxOpen()) {
+            <div class="mt-4">
+              <app-rx-editor [(rx)]="rx" idPrefix="pos-rx" />
+            </div>
+          }
+        </section>
+
+        <section class="card p-5" aria-labelledby="pos-lab">
+          <h2 id="pos-lab" class="h-app-3">{{ t('sales.pos.lab.title') }}</h2>
+          <label class="mt-3 flex min-h-11 cursor-pointer items-start gap-3">
+            <input
+              type="checkbox"
+              class="mt-1 size-5 accent-[var(--color-brand)]"
+              [checked]="labOn()"
+              [disabled]="!hasRx()"
+              #labToggle
+              (change)="toggleLab(labToggle.checked)"
+            />
+            <span>
+              <span class="block font-semibold">{{ t('sales.pos.lab.enable') }}</span>
+              <span class="text-small block text-muted">
+                {{ hasRx() ? t('sales.pos.lab.enableHint') : t('sales.pos.lab.needRx') }}
+              </span>
+            </span>
+          </label>
+          @if (labOn()) {
+            <div class="mt-4 grid gap-3 sm:grid-cols-2">
+              <div>
+                <label class="field-label" for="lab-name">{{ t('sales.pos.lab.labName') }}</label>
+                <input
+                  id="lab-name"
+                  class="field"
+                  maxlength="80"
+                  autocomplete="off"
+                  [placeholder]="t('sales.pos.lab.labNamePlaceholder')"
+                  [(ngModel)]="labDraft.labName"
+                />
+              </div>
+              <div>
+                <label class="field-label" for="lab-date">{{
+                  t('sales.pos.lab.promisedOn')
+                }}</label>
+                <input id="lab-date" class="field" type="date" [(ngModel)]="labDraft.promisedOn" />
+              </div>
+              <div class="sm:col-span-2">
+                <label class="field-label" for="lab-frame">{{ t('sales.pos.lab.frame') }}</label>
+                <input
+                  id="lab-frame"
+                  class="field"
+                  maxlength="200"
+                  autocomplete="off"
+                  [placeholder]="t('sales.pos.lab.framePlaceholder')"
+                  [(ngModel)]="labDraft.frameDescription"
+                />
+              </div>
+              <div class="sm:col-span-2">
+                <label class="field-label" for="lab-notes">{{ t('sales.pos.lab.notes') }}</label>
+                <textarea
+                  id="lab-notes"
+                  class="field"
+                  maxlength="500"
+                  [(ngModel)]="labDraft.notes"
+                ></textarea>
+              </div>
+            </div>
+          }
+        </section>
+
+        <section class="card p-5" aria-labelledby="pos-notes">
+          <h2 id="pos-notes" class="h-app-3 mb-3">{{ t('sales.pos.notes') }}</h2>
+          <textarea
+            class="field"
+            maxlength="500"
+            [attr.aria-labelledby]="'pos-notes'"
+            [placeholder]="t('sales.pos.notesPlaceholder')"
+            [ngModel]="notes()"
+            (ngModelChange)="notes.set($event)"
+          ></textarea>
+          @if (canPickSeller() && staff().length > 1) {
+            <div class="mt-4 max-w-xs">
+              <label class="field-label" for="pos-seller">{{ t('sales.pos.seller') }}</label>
+              <select
+                id="pos-seller"
+                class="field"
+                [ngModel]="sellerId()"
+                (ngModelChange)="sellerId.set($event)"
+              >
+                @for (member of staff(); track member.id) {
+                  <option [ngValue]="member.id">{{ member.name }}</option>
+                }
+              </select>
+            </div>
+          }
+        </section>
+      </div>
+
+      <aside
+        #paySection
+        class="card scroll-mt-4 p-5 lg:sticky lg:top-6 lg:max-h-[calc(100dvh-3rem)] lg:overflow-y-auto"
+        aria-labelledby="pos-summary"
+      >
+        <h2 id="pos-summary" class="h-app-3">{{ t('sales.pos.summary.title') }}</h2>
+
+        <dl class="mt-4 space-y-2 text-[15px]">
+          <div class="flex justify-between gap-3">
+            <dt class="text-muted">{{ t('sales.pos.summary.subtotal') }}</dt>
+            <dd class="tabular-nums">{{ pesos(totals().subtotal) }}</dd>
+          </div>
+          <div class="flex items-center justify-between gap-3">
+            <dt>
+              <label class="text-muted" for="pos-discount">{{
+                t('sales.pos.summary.generalDiscount')
+              }}</label>
+            </dt>
+            <dd>
+              <input
+                id="pos-discount"
+                class="field w-32 text-right tabular-nums"
+                type="number"
+                inputmode="decimal"
+                min="0"
+                step="0.01"
+                [ngModel]="generalDiscount() || null"
+                (ngModelChange)="generalDiscount.set($event ?? 0)"
+              />
+            </dd>
+          </div>
+          <div class="flex items-baseline justify-between gap-3 border-t border-line pt-3">
+            <dt class="font-semibold">{{ t('sales.pos.summary.total') }}</dt>
+            <dd class="page-title tabular-nums">{{ pesos(totals().total) }}</dd>
+          </div>
+          <div class="text-small flex justify-between gap-3 text-muted">
+            <dt>{{ t('sales.pos.summary.taxBase') }}</dt>
+            <dd class="tabular-nums">{{ pesos(totals().taxBase) }}</dd>
+          </div>
+          <div class="text-small flex justify-between gap-3 text-muted">
+            <dt>{{ t('sales.pos.summary.tax') }}</dt>
+            <dd class="tabular-nums">{{ pesos(totals().tax) }}</dd>
+          </div>
+        </dl>
+        <p class="field-hint">{{ t('sales.pos.summary.taxIncluded') }}</p>
+
+        <div class="mt-6 border-t border-line pt-5">
+          <h3 class="font-semibold">{{ t('sales.pos.pay.title') }}</h3>
+          <p class="text-small mb-3 text-muted">{{ t('sales.pos.pay.lead') }}</p>
+          <app-sale-payment-lines [(lines)]="payments" [due]="totals().total" />
+          <dl class="mt-4 space-y-1.5 text-[15px]">
+            <div class="flex justify-between gap-3">
+              <dt class="text-muted">{{ t('sales.pos.summary.paid') }}</dt>
+              <dd class="tabular-nums">{{ pesos(paid()) }}</dd>
+            </div>
+            <div class="flex justify-between gap-3">
+              <dt class="font-semibold">{{ t('sales.pos.summary.balance') }}</dt>
+              <dd class="font-semibold tabular-nums">{{ pesos(balance()) }}</dd>
+            </div>
+            @if (change() > 0) {
+              <div class="flex justify-between gap-3 text-success-strong">
+                <dt class="font-semibold">{{ t('sales.pos.summary.change') }}</dt>
+                <dd class="font-semibold tabular-nums">{{ pesos(change()) }}</dd>
+              </div>
+            }
+          </dl>
+        </div>
+
+        <div class="mt-6 grid gap-2">
+          <button
+            type="button"
+            class="btn btn-primary"
+            [disabled]="saving() || !lines().length"
+            (click)="submit('sale')"
+          >
+            @if (saving()) {
+              <span class="spinner"></span>
+            }
+            {{ chargeLabel() }}
+          </button>
+          <button
+            type="button"
+            class="btn btn-secondary"
+            [disabled]="saving() || !lines().length"
+            (click)="submit('quote')"
+          >
+            {{ t('sales.pos.actions.saveQuote') }}
+          </button>
+        </div>
+        @if (labOn()) {
+          <p class="field-hint">{{ t('sales.pos.lab.quoteNote') }}</p>
+        }
+      </aside>
+    </div>
+
+    <div
+      class="fixed inset-x-0 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-20 flex items-center gap-3 border-t border-line bg-card px-4 py-3 lg:hidden"
+    >
+      <p class="min-w-0 flex-1">
+        <span class="over-label block">{{ t('sales.pos.actions.total') }}</span>
+        <span class="h-app-2 tabular-nums">{{ pesos(totals().total) }}</span>
+      </p>
+      <button
+        type="button"
+        class="btn btn-primary"
+        [disabled]="!lines().length"
+        (click)="goToPay()"
+      >
+        {{ t('sales.pos.actions.goToPay') }}
+      </button>
+    </div>
+  }
+</div>
+
+<app-modal
+  [open]="cashPrompt()"
+  [title]="t('sales.pos.cashClosed.title')"
+  size="sm"
+  (closed)="cashPrompt.set(false)"
+>
+  <p class="text-muted">{{ t('sales.pos.cashClosed.text') }}</p>
+  <div class="mt-4">
+    <label class="field-label" for="pos-opening">{{ t('sales.pos.cashClosed.amount') }}</label>
+    <input
+      id="pos-opening"
+      class="field tabular-nums"
+      type="number"
+      inputmode="decimal"
+      min="0"
+      step="0.01"
+      [ngModel]="openingAmount()"
+      (ngModelChange)="openingAmount.set($event ?? 0)"
+    />
+  </div>
+  <app-error-note class="mt-3" [message]="cashError()" />
+  <div modal-footer class="flex flex-wrap justify-end gap-2">
+    <button type="button" class="btn btn-ghost" (click)="cashPrompt.set(false)">
+      {{ t('sales.pos.cashClosed.cancel') }}
+    </button>
+    <button type="button" class="btn btn-dark" [disabled]="saving()" (click)="openCashAndCharge()">
+      {{ t('sales.pos.cashClosed.open') }}
+    </button>
+  </div>
+</app-modal>

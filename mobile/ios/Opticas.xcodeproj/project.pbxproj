@@ -9,12 +9,18 @@
 /* Begin PBXBuildFile section */
 		0C80B921A6F3F58F76C31292 /* libPods-Opticas.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 5DCACB8F33CDC322A6C60F78 /* libPods-Opticas.a */; };
 		13B07FBF1A68108700A75B9A /* Images.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 13B07FB51A68108700A75B9A /* Images.xcassets */; };
+		271004E79F98A4840269FAF9 /* PlusJakartaSans-Bold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 7529DE49C38D3206522E9948 /* PlusJakartaSans-Bold.ttf */; };
 		4324F7B137ED0F69802632A4 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 13B07FB81A68108700A75B9A /* PrivacyInfo.xcprivacy */; };
+		75632145D452A154DB2563B1 /* PlusJakartaSans-SemiBold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 9F4535AF0D26EA3371FB81ED /* PlusJakartaSans-SemiBold.ttf */; };
+		75A6ACD3059C1D52916672ED /* PlusJakartaSans-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = C450E64C04DD3B63E7B963C9 /* PlusJakartaSans-Regular.ttf */; };
 		761780ED2CA45674006654EE /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 761780EC2CA45674006654EE /* AppDelegate.swift */; };
 		81AB9BB82411601600AC10FF /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 81AB9BB72411601600AC10FF /* LaunchScreen.storyboard */; };
+		A9A1FB8FFC8C8FA7A462ACD2 /* PlusJakartaSans-ExtraBold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = A6F2C4B4D47B4339DC6624D7 /* PlusJakartaSans-ExtraBold.ttf */; };
+		C35EBA834A14BDEE8E4DB908 /* PlusJakartaSans-Medium.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 0782457FDF2AC77081934E91 /* PlusJakartaSans-Medium.ttf */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		0782457FDF2AC77081934E91 /* PlusJakartaSans-Medium.ttf */ = {isa = PBXFileReference; includeInIndex = 1; name = "PlusJakartaSans-Medium.ttf"; path = "../assets/fonts/PlusJakartaSans-Medium.ttf"; sourceTree = "<group>"; };
 		13B07F961A680F5B00A75B9A /* Opticas.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Opticas.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		13B07FB51A68108700A75B9A /* Images.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; name = Images.xcassets; path = Opticas/Images.xcassets; sourceTree = "<group>"; };
 		13B07FB61A68108700A75B9A /* Info.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; name = Info.plist; path = Opticas/Info.plist; sourceTree = "<group>"; };
@@ -22,8 +28,12 @@
 		3B4392A12AC88292D35C810B /* Pods-Opticas.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Opticas.debug.xcconfig"; path = "Target Support Files/Pods-Opticas/Pods-Opticas.debug.xcconfig"; sourceTree = "<group>"; };
 		5709B34CF0A7D63546082F79 /* Pods-Opticas.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Opticas.release.xcconfig"; path = "Target Support Files/Pods-Opticas/Pods-Opticas.release.xcconfig"; sourceTree = "<group>"; };
 		5DCACB8F33CDC322A6C60F78 /* libPods-Opticas.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = "libPods-Opticas.a"; sourceTree = BUILT_PRODUCTS_DIR; };
+		7529DE49C38D3206522E9948 /* PlusJakartaSans-Bold.ttf */ = {isa = PBXFileReference; includeInIndex = 1; name = "PlusJakartaSans-Bold.ttf"; path = "../assets/fonts/PlusJakartaSans-Bold.ttf"; sourceTree = "<group>"; };
 		761780EC2CA45674006654EE /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppDelegate.swift; path = Opticas/AppDelegate.swift; sourceTree = "<group>"; };
 		81AB9BB72411601600AC10FF /* LaunchScreen.storyboard */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = file.storyboard; name = LaunchScreen.storyboard; path = Opticas/LaunchScreen.storyboard; sourceTree = "<group>"; };
+		9F4535AF0D26EA3371FB81ED /* PlusJakartaSans-SemiBold.ttf */ = {isa = PBXFileReference; includeInIndex = 1; name = "PlusJakartaSans-SemiBold.ttf"; path = "../assets/fonts/PlusJakartaSans-SemiBold.ttf"; sourceTree = "<group>"; };
+		A6F2C4B4D47B4339DC6624D7 /* PlusJakartaSans-ExtraBold.ttf */ = {isa = PBXFileReference; includeInIndex = 1; name = "PlusJakartaSans-ExtraBold.ttf"; path = "../assets/fonts/PlusJakartaSans-ExtraBold.ttf"; sourceTree = "<group>"; };
+		C450E64C04DD3B63E7B963C9 /* PlusJakartaSans-Regular.ttf */ = {isa = PBXFileReference; includeInIndex = 1; name = "PlusJakartaSans-Regular.ttf"; path = "../assets/fonts/PlusJakartaSans-Regular.ttf"; sourceTree = "<group>"; };
 		ED297162215061F000B7C4FE /* JavaScriptCore.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = JavaScriptCore.framework; path = System/Library/Frameworks/JavaScriptCore.framework; sourceTree = SDKROOT; };
 /* End PBXFileReference section */
 
@@ -75,6 +85,7 @@
 				83CBBA001A601CBA00E9B192 /* Products */,
 				2D16E6871FA4F8E400B85C8A /* Frameworks */,
 				BBD78D7AC51CEA395F1C20DB /* Pods */,
+				A95DF5D0344FF4C99860C08A /* Resources */,
 			);
 			indentWidth = 2;
 			sourceTree = "<group>";
@@ -87,6 +98,18 @@
 				13B07F961A680F5B00A75B9A /* Opticas.app */,
 			);
 			name = Products;
+			sourceTree = "<group>";
+		};
+		A95DF5D0344FF4C99860C08A /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				7529DE49C38D3206522E9948 /* PlusJakartaSans-Bold.ttf */,
+				A6F2C4B4D47B4339DC6624D7 /* PlusJakartaSans-ExtraBold.ttf */,
+				0782457FDF2AC77081934E91 /* PlusJakartaSans-Medium.ttf */,
+				C450E64C04DD3B63E7B963C9 /* PlusJakartaSans-Regular.ttf */,
+				9F4535AF0D26EA3371FB81ED /* PlusJakartaSans-SemiBold.ttf */,
+			);
+			name = Resources;
 			sourceTree = "<group>";
 		};
 		BBD78D7AC51CEA395F1C20DB /* Pods */ = {
@@ -161,6 +184,11 @@
 				81AB9BB82411601600AC10FF /* LaunchScreen.storyboard in Resources */,
 				13B07FBF1A68108700A75B9A /* Images.xcassets in Resources */,
 				4324F7B137ED0F69802632A4 /* PrivacyInfo.xcprivacy in Resources */,
+				271004E79F98A4840269FAF9 /* PlusJakartaSans-Bold.ttf in Resources */,
+				A9A1FB8FFC8C8FA7A462ACD2 /* PlusJakartaSans-ExtraBold.ttf in Resources */,
+				C35EBA834A14BDEE8E4DB908 /* PlusJakartaSans-Medium.ttf in Resources */,
+				75A6ACD3059C1D52916672ED /* PlusJakartaSans-Regular.ttf in Resources */,
+				75632145D452A154DB2563B1 /* PlusJakartaSans-SemiBold.ttf in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

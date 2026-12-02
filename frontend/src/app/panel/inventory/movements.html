@@ -1,0 +1,153 @@
+<div class="page page-in">
+  <a routerLink="/panel/inventory" class="link inline-flex items-center gap-1 text-[15px]">
+    <app-icon name="arrow-left" class="size-4" />
+    {{ t('inventory.movementsPage.back') }}
+  </a>
+  <h1 class="page-title mt-4">{{ t('inventory.movementsPage.title') }}</h1>
+  <p class="mt-1 text-muted">{{ t('inventory.movementsPage.lead') }}</p>
+
+  <div class="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+    <div>
+      <label class="field-label" for="mv-branch">{{ t('inventory.movementsPage.branch') }}</label>
+      <select
+        id="mv-branch"
+        class="field"
+        [disabled]="lockedBranch()"
+        [ngModel]="branchId()"
+        (ngModelChange)="branchId.set($event)"
+      >
+        <option [ngValue]="null">{{ t('inventory.movementsPage.allBranches') }}</option>
+        @for (branch of branches(); track branch.id) {
+          <option [ngValue]="branch.id">{{ branch.name }}</option>
+        }
+      </select>
+    </div>
+    <div>
+      <label class="field-label" for="mv-type">{{ t('inventory.movementsPage.type') }}</label>
+      <select id="mv-type" class="field" [ngModel]="type()" (ngModelChange)="type.set($event)">
+        <option value="">{{ t('inventory.movementsPage.allTypes') }}</option>
+        @for (item of types; track item) {
+          <option [value]="item">{{ t('inventory.types.' + item) }}</option>
+        }
+      </select>
+    </div>
+    <div>
+      <label class="field-label" for="mv-from">{{ t('inventory.movementsPage.from') }}</label>
+      <input
+        id="mv-from"
+        class="field"
+        type="date"
+        [ngModel]="from()"
+        (ngModelChange)="from.set($event)"
+      />
+    </div>
+    <div>
+      <label class="field-label" for="mv-to">{{ t('inventory.movementsPage.to') }}</label>
+      <input
+        id="mv-to"
+        class="field"
+        type="date"
+        [ngModel]="to()"
+        (ngModelChange)="to.set($event)"
+      />
+    </div>
+    <div class="relative">
+      <label class="field-label" for="mv-product">{{ t('inventory.movementsPage.product') }}</label>
+      @if (productId() !== null) {
+        <div class="field flex items-center justify-between gap-2">
+          <span class="truncate">{{ productName() }}</span>
+          <button
+            type="button"
+            class="icon-btn size-8"
+            [attr.aria-label]="t('inventory.movementsPage.clearProduct')"
+            (click)="clearProduct()"
+          >
+            <app-icon name="x-mark" class="size-4" />
+          </button>
+        </div>
+      } @else {
+        <input
+          id="mv-product"
+          class="field"
+          autocomplete="off"
+          [value]="productQuery()"
+          [placeholder]="t('inventory.movementsPage.productPlaceholder')"
+          (input)="onProductSearch($event)"
+        />
+        @if (suggestions().length > 0) {
+          <ul class="card absolute z-10 mt-1 w-full overflow-hidden shadow-pop">
+            @for (item of suggestions(); track item.id) {
+              <li>
+                <button type="button" class="row-link" (click)="pickProduct(item)">
+                  <span class="truncate">{{ item.name }}</span>
+                </button>
+              </li>
+            }
+          </ul>
+        }
+      }
+    </div>
+  </div>
+
+  <app-error-note class="mt-4" [message]="list.error()" />
+
+  @if (list.loading()) {
+    <div class="skeleton mt-6 h-64 rounded-2xl"></div>
+  } @else if (list.items().length === 0 && !list.error()) {
+    <div class="card mt-6 p-8">
+      <h2 class="h-app-3">{{ t('inventory.movementsPage.empty') }}</h2>
+      <p class="mt-2 text-muted">{{ t('inventory.movementsPage.emptyText') }}</p>
+    </div>
+  } @else {
+    <ul class="card mt-6 divide-y divide-line">
+      @for (movement of list.items(); track movement.id) {
+        <li class="flex items-center justify-between gap-4 px-4 py-3.5">
+          <div class="min-w-0">
+            <p class="flex flex-wrap items-center gap-2">
+              <span class="badge badge-neutral">{{ t('inventory.types.' + movement.type) }}</span>
+              <a
+                [routerLink]="['/panel/inventory', movement.product.id]"
+                class="truncate font-semibold hover:underline"
+              >
+                {{ movement.product.name }}
+              </a>
+            </p>
+            <p class="text-small mt-1 text-muted">
+              {{ when(movement) }} · {{ branchName(movement.branchId) }} ·
+              {{
+                movement.user
+                  ? t('inventory.movementsPage.by', { name: movement.user.name })
+                  : t('inventory.movementsPage.unknownUser')
+              }}
+              @if (movement.note) {
+                · {{ movement.note }}
+              }
+            </p>
+          </div>
+          <p
+            class="text-[18px] font-bold tabular-nums"
+            [class.text-danger-strong]="movement.quantity < 0"
+            [class.text-success-strong]="movement.quantity > 0"
+          >
+            {{ signed(movement.quantity) }}
+          </p>
+        </li>
+      }
+    </ul>
+    @if (!list.done()) {
+      <div class="mt-6 flex justify-center">
+        <button
+          type="button"
+          class="btn btn-secondary"
+          [disabled]="list.loadingMore()"
+          (click)="list.loadMore()"
+        >
+          @if (list.loadingMore()) {
+            <span class="spinner"></span>
+          }
+          {{ t('common.seeMore') }}
+        </button>
+      </div>
+    }
+  }
+</div>

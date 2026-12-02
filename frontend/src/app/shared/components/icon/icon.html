@@ -1,0 +1,17 @@
+<svg
+  class="block size-full"
+  viewBox="0 0 24 24"
+  [attr.fill]="icon().solid ? 'currentColor' : 'none'"
+  [attr.stroke]="icon().solid ? null : 'currentColor'"
+  stroke-width="1.5"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  @for (path of icon().paths; track $index) {
+    <path
+      [attr.d]="path.d"
+      [attr.fill-rule]="path.evenodd ? 'evenodd' : null"
+      [attr.clip-rule]="path.evenodd ? 'evenodd' : null"
+    />
+  }
+</svg>

@@ -1,0 +1,285 @@
+<div class="page page-in">
+  <div class="flex flex-wrap items-start justify-between gap-3">
+    <div class="max-w-[620px]">
+      <h1 class="page-title">{{ t('inventory.title') }}</h1>
+      <p class="mt-1 text-muted">{{ t('inventory.lead') }}</p>
+    </div>
+    <div class="flex flex-wrap gap-2">
+      <a routerLink="/panel/inventory/movements" class="btn btn-secondary">
+        <app-icon name="arrows-right-left" class="size-5" />
+        {{ t('inventory.movements') }}
+      </a>
+      @if (canWrite()) {
+        <a routerLink="/panel/inventory/new" class="btn btn-dark">
+          <app-icon name="plus" class="size-5" />
+          {{ t('inventory.newProduct') }}
+        </a>
+      }
+    </div>
+  </div>
+
+  <app-error-note class="mt-4" [message]="loadError()" />
+
+  @if (lowStockCount() > 0 && !onlyLowStock()) {
+    <p class="note note-warning mt-5 items-center justify-between" role="status">
+      <span class="flex items-center gap-2">
+        <app-icon name="exclamation-triangle" class="size-5 shrink-0" />
+        {{ lowStockLabel() }}
+      </span>
+      <button
+        type="button"
+        class="link cursor-pointer whitespace-nowrap"
+        (click)="onlyLowStock.set(true)"
+      >
+        {{ t('inventory.seeLowStock') }}
+      </button>
+    </p>
+  }
+
+  <div class="mt-6 grid gap-3 md:grid-cols-[1.6fr_1fr_1fr]">
+    <div class="relative">
+      <label class="sr-only" for="inv-search">{{ t('common.search') }}</label>
+      <app-icon
+        name="magnifying-glass"
+        class="pointer-events-none absolute top-1/2 left-3.5 size-5 -translate-y-1/2 text-subtle"
+      />
+      <input
+        id="inv-search"
+        class="field pl-11"
+        type="search"
+        maxlength="80"
+        [placeholder]="t('inventory.search')"
+        [value]="search()"
+        (input)="onSearch($event)"
+      />
+    </div>
+    <div>
+      <label class="sr-only" for="inv-kind">{{ t('inventory.filters.kind') }}</label>
+      <select id="inv-kind" class="field" [ngModel]="kind()" (ngModelChange)="kind.set($event)">
+        <option value="">{{ t('inventory.filters.allKinds') }}</option>
+        @for (item of kinds; track item) {
+          <option [value]="item">{{ t('portal.kinds.' + item) }}</option>
+        }
+      </select>
+    </div>
+    @if (branches().length > 1) {
+      <div>
+        <label class="sr-only" for="inv-branch">{{ t('inventory.filters.branch') }}</label>
+        <select
+          id="inv-branch"
+          class="field"
+          [disabled]="lockedBranch()"
+          [ngModel]="branchId()"
+          (ngModelChange)="branchId.set($event)"
+        >
+          @for (branch of branches(); track branch.id) {
+            <option [ngValue]="branch.id">{{ branch.name }}</option>
+          }
+        </select>
+      </div>
+    }
+  </div>
+  <div class="mt-3 flex flex-wrap gap-2">
+    <button
+      type="button"
+      class="chip"
+      [attr.aria-pressed]="onlyPublished()"
+      (click)="onlyPublished.set(!onlyPublished())"
+    >
+      {{ t('inventory.filters.published') }}
+    </button>
+    <button
+      type="button"
+      class="chip"
+      [attr.aria-pressed]="onlyLowStock()"
+      (click)="onlyLowStock.set(!onlyLowStock())"
+    >
+      {{ t('inventory.filters.lowStock') }}
+    </button>
+  </div>
+
+  <app-error-note class="mt-4" [message]="list.error()" />
+
+  @if (list.loading()) {
+    <div class="mt-6 space-y-3">
+      @for (n of [1, 2, 3, 4]; track n) {
+        <div class="skeleton h-28 rounded-2xl"></div>
+      }
+    </div>
+  } @else if (list.items().length === 0 && !list.error()) {
+    <div class="card mt-6 p-8">
+      @if (hasFilters()) {
+        <h2 class="h-app-3">{{ t('inventory.emptyFiltered') }}</h2>
+        <p class="mt-2 text-muted">{{ t('inventory.emptyFilteredText') }}</p>
+        <button type="button" class="btn btn-secondary mt-5" (click)="clearFilters()">
+          {{ t('inventory.clearFilters') }}
+        </button>
+      } @else {
+        <h2 class="h-app-3">{{ t('inventory.empty') }}</h2>
+        <p class="mt-2 max-w-[520px] text-muted">{{ t('inventory.emptyText') }}</p>
+        @if (canWrite()) {
+          <a routerLink="/panel/inventory/new" class="btn btn-dark mt-5">{{
+            t('inventory.newProduct')
+          }}</a>
+        }
+      }
+    </div>
+  } @else {
+    <ul class="mt-6 space-y-3">
+      @for (product of list.items(); track product.id) {
+        <li class="card p-4">
+          <div class="flex gap-4">
+            <a
+              [routerLink]="['/panel/inventory', product.id]"
+              class="size-20 shrink-0 overflow-hidden rounded-xl bg-surface"
+              [attr.aria-label]="product.name"
+            >
+              @if (image(product); as src) {
+                <img
+                  [src]="src"
+                  [alt]="product.name"
+                  class="size-full object-cover"
+                  loading="lazy"
+                />
+              } @else {
+                <span class="flex size-full items-center justify-center text-subtle">
+                  <app-icon name="photo" class="size-7" />
+                </span>
+              }
+            </a>
+            <div class="min-w-0 flex-1">
+              <div class="flex flex-wrap items-center gap-2">
+                <a [routerLink]="['/panel/inventory', product.id]" class="h-app-3 hover:underline">
+                  {{ product.name }}
+                </a>
+                <span
+                  class="badge"
+                  [class.badge-success]="product.published"
+                  [class.badge-neutral]="!product.published"
+                >
+                  {{
+                    t(product.published ? 'inventory.badges.published' : 'inventory.badges.hidden')
+                  }}
+                </span>
+                @if (!product.active) {
+                  <span class="badge badge-neutral">{{ t('inventory.badges.inactive') }}</span>
+                }
+              </div>
+              <p class="text-small mt-0.5 truncate text-muted">
+                {{ t('portal.kindsOne.' + product.kind) }}
+                @if (subtitle(product)) {
+                  · {{ subtitle(product) }}
+                }
+                @if (product.sku) {
+                  · {{ product.sku }}
+                }
+              </p>
+              <p class="mt-1 font-bold tabular-nums">{{ pesos(product.price) }}</p>
+            </div>
+          </div>
+
+          <div
+            class="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3"
+          >
+            @if (product.tracksStock) {
+              <dl class="flex gap-5 text-[14px] tabular-nums">
+                <div>
+                  <dt class="text-small text-muted">{{ t('inventory.stock.physical') }}</dt>
+                  <dd class="font-semibold">{{ product.stock.quantity }}</dd>
+                </div>
+                <div>
+                  <dt class="text-small text-muted">{{ t('inventory.stock.reserved') }}</dt>
+                  <dd class="font-semibold">{{ product.stock.reserved }}</dd>
+                </div>
+                <div>
+                  <dt class="text-small text-muted">{{ t('inventory.stock.available') }}</dt>
+                  <dd class="flex items-center gap-2 font-semibold">
+                    {{ product.stock.available }}
+                    @if (stockLevel(product) === 'out') {
+                      <span class="badge badge-danger">{{ t('inventory.stock.out') }}</span>
+                    } @else if (stockLevel(product) === 'low') {
+                      <span class="badge badge-warning">{{ t('inventory.stock.low') }}</span>
+                    }
+                  </dd>
+                </div>
+              </dl>
+            } @else {
+              <p class="text-small text-muted">{{ t('inventory.noStockTracking') }}</p>
+            }
+
+            @if (canWrite()) {
+              <div class="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  class="btn btn-ghost btn-sm"
+                  [disabled]="busyId() === product.id"
+                  (click)="togglePublished(product)"
+                >
+                  {{
+                    t(
+                      product.published
+                        ? 'inventory.actions.unpublish'
+                        : 'inventory.actions.publish'
+                    )
+                  }}
+                </button>
+                @if (product.tracksStock) {
+                  <button
+                    type="button"
+                    class="btn btn-secondary btn-sm"
+                    (click)="openDialog(product, 'in')"
+                  >
+                    {{ t('inventory.actions.in') }}
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn-secondary btn-sm"
+                    (click)="openDialog(product, 'out')"
+                  >
+                    {{ t('inventory.actions.out') }}
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn-secondary btn-sm"
+                    (click)="openDialog(product, 'count')"
+                  >
+                    {{ t('inventory.actions.count') }}
+                  </button>
+                }
+              </div>
+            }
+          </div>
+        </li>
+      }
+    </ul>
+    @if (!list.done()) {
+      <div class="mt-6 flex justify-center">
+        <button
+          type="button"
+          class="btn btn-secondary"
+          [disabled]="list.loadingMore()"
+          (click)="list.loadMore()"
+        >
+          @if (list.loadingMore()) {
+            <span class="spinner"></span>
+          }
+          {{ t('common.seeMore') }}
+        </button>
+      </div>
+    }
+  }
+</div>
+
+@if (dialogProduct(); as product) {
+  <app-stock-dialog
+    [mode]="dialogMode()"
+    [productId]="product.id"
+    [productName]="product.name"
+    [branches]="branches()"
+    [branchId]="branchId()"
+    [lockedBranch]="true"
+    [stocks]="dialogStocks()"
+    (saved)="onStockSaved($event)"
+    (closed)="closeDialog()"
+  />
+}

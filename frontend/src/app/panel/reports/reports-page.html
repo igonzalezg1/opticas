@@ -1,0 +1,492 @@
+<div class="page page-in">
+  <h1 class="page-title">{{ t('reports.title') }}</h1>
+  <p class="mt-1 text-muted">{{ t('reports.lead') }}</p>
+
+  <div class="mt-6 grid gap-4 lg:grid-cols-[minmax(0,1fr)_16rem] lg:items-start">
+    @if (section() !== 'inventory') {
+      <app-money-range [(range)]="range" [today]="today()" />
+    } @else {
+      <p class="text-small text-muted">{{ t('reports.inventory.note') }}</p>
+    }
+    @if (showBranch()) {
+      <div>
+        <label class="field-label" for="rep-branch">{{ t('reports.branch') }}</label>
+        <select
+          id="rep-branch"
+          class="field"
+          [ngModel]="branchId()"
+          (ngModelChange)="branchId.set($event)"
+        >
+          <option [ngValue]="null">{{ t('reports.allBranches') }}</option>
+          @for (branch of branches(); track branch.id) {
+            <option [ngValue]="branch.id">{{ branch.name }}</option>
+          }
+        </select>
+      </div>
+    }
+  </div>
+
+  @if (sections().length > 1) {
+    <div class="mt-6 flex gap-2 overflow-x-auto pb-1 no-scrollbar" role="tablist">
+      @for (item of sections(); track item) {
+        <button
+          type="button"
+          role="tab"
+          class="chip shrink-0"
+          [attr.aria-selected]="section() === item"
+          [attr.aria-pressed]="section() === item"
+          (click)="section.set(item)"
+        >
+          {{ t('reports.sections.' + item) }}
+        </button>
+      }
+    </div>
+  }
+
+  <app-error-note class="mt-4" [message]="error()" />
+
+  <div class="mt-6" [attr.aria-busy]="loading()">
+    @if (loading() && !error()) {
+      <div class="skeleton h-40 rounded-2xl"></div>
+      <div class="skeleton mt-4 h-64 rounded-2xl"></div>
+    } @else {
+      @switch (section()) {
+        @case ('sales') {
+          @if (sales(); as report) {
+            <dl class="grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-3 lg:grid-cols-5">
+              <div>
+                <dt class="over-label">{{ t('reports.sales.sold') }}</dt>
+                <dd class="h-app-2 mt-1 tabular-nums">{{ pesos(report.summary.sold) }}</dd>
+              </div>
+              <div>
+                <dt class="over-label">{{ t('reports.sales.collected') }}</dt>
+                <dd class="h-app-2 mt-1 tabular-nums">{{ pesos(report.summary.collected) }}</dd>
+              </div>
+              <div>
+                <dt class="over-label">{{ t('reports.sales.sales') }}</dt>
+                <dd class="h-app-2 mt-1 tabular-nums">{{ report.summary.sales }}</dd>
+              </div>
+              <div>
+                <dt class="over-label">{{ t('reports.sales.averageTicket') }}</dt>
+                <dd class="h-app-2 mt-1 tabular-nums">{{ pesos(report.summary.averageTicket) }}</dd>
+              </div>
+              <div>
+                <dt class="over-label">{{ t('reports.sales.discounts') }}</dt>
+                <dd class="h-app-2 mt-1 tabular-nums">{{ pesos(report.summary.discounts) }}</dd>
+              </div>
+            </dl>
+            <p class="text-small mt-3 text-muted">{{ t('reports.sales.note') }}</p>
+
+            <div
+              class="mt-6 flex flex-wrap gap-2"
+              role="group"
+              [attr.aria-label]="t('reports.sales.groupBy')"
+            >
+              @for (group of groups; track group) {
+                <button
+                  type="button"
+                  class="chip"
+                  [attr.aria-pressed]="groupBy() === group"
+                  (click)="groupBy.set(group)"
+                >
+                  {{ t('reports.sales.' + group) }}
+                </button>
+              }
+            </div>
+
+            @if (!report.breakdown.length) {
+              <p class="card mt-4 p-6 text-muted">{{ t('reports.empty') }}</p>
+            } @else {
+              <section class="card mt-4 p-5">
+                <h2 class="h-app-3 mb-3">
+                  {{
+                    groupBy() === 'day'
+                      ? t('reports.sales.chart')
+                      : groupBy() === 'method'
+                        ? t('reports.sales.chartMethod')
+                        : t('reports.sales.chartByGroup', {
+                            group: t('reports.sales.' + groupBy()).toLowerCase(),
+                          })
+                  }}
+                </h2>
+                @if (groupBy() === 'day') {
+                  <app-stacked-bars
+                    [parts]="stackParts"
+                    [columns]="salesColumns()"
+                    [height]="160"
+                    [ariaLabel]="t('reports.sales.chart')"
+                  />
+                } @else {
+                  <ul class="space-y-3">
+                    @for (row of report.breakdown; track row.key) {
+                      <li>
+                        <div class="flex items-baseline justify-between gap-3 text-[15px]">
+                          <span class="min-w-0 truncate">{{ row.label }}</span>
+                          <span class="font-semibold tabular-nums">
+                            {{ pesos(groupBy() === 'method' ? row.collected : row.sold) }}
+                          </span>
+                        </div>
+                        <div class="mt-1 h-2 rounded-full bg-sunken">
+                          <div
+                            class="h-2 rounded-full bg-brand"
+                            [style.width.%]="
+                              barRatio(
+                                groupBy() === 'method' ? row.collected : row.sold,
+                                salesMax()
+                              ) * 100
+                            "
+                          ></div>
+                        </div>
+                      </li>
+                    }
+                  </ul>
+                }
+              </section>
+
+              <div class="card mt-4 overflow-x-auto">
+                <table
+                  class="w-full min-w-[560px] border-collapse text-left text-[15px] tabular-nums"
+                >
+                  <thead>
+                    <tr class="border-b border-line text-small text-muted">
+                      <th class="px-4 py-3 font-semibold">{{ t('reports.sales.' + groupBy()) }}</th>
+                      @if (groupBy() !== 'method') {
+                        <th class="px-3 py-3 text-right font-semibold">
+                          {{ t('reports.sales.sales') }}
+                        </th>
+                        <th class="px-3 py-3 text-right font-semibold">
+                          {{ t('reports.sales.sold') }}
+                        </th>
+                        <th class="px-3 py-3 text-right font-semibold">
+                          {{ t('reports.sales.discounts') }}
+                        </th>
+                      }
+                      <th class="px-3 py-3 text-right font-semibold">
+                        {{ t('reports.sales.collected') }}
+                      </th>
+                      <th class="px-4 py-3 text-right font-semibold">
+                        {{ t('reports.sales.payments') }}
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (row of report.breakdown; track row.key) {
+                      <tr class="border-b border-line last:border-0">
+                        <th class="px-4 py-3 font-medium" scope="row">{{ row.label }}</th>
+                        @if (groupBy() !== 'method') {
+                          <td class="px-3 py-3 text-right">{{ row.sales }}</td>
+                          <td class="px-3 py-3 text-right">{{ pesos(row.sold) }}</td>
+                          <td class="px-3 py-3 text-right">{{ pesos(row.discounts) }}</td>
+                        }
+                        <td class="px-3 py-3 text-right">{{ pesos(row.collected) }}</td>
+                        <td class="px-4 py-3 text-right">{{ row.payments }}</td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            }
+          }
+        }
+
+        @case ('products') {
+          @if (products(); as report) {
+            @if (!report.items.length) {
+              <p class="card p-6 text-muted">{{ t('reports.products.empty') }}</p>
+            } @else {
+              <ul class="card divide-y divide-line overflow-hidden">
+                @for (item of report.items; track $index) {
+                  <li class="px-4 py-3.5">
+                    <div class="flex items-baseline justify-between gap-3">
+                      <div class="min-w-0">
+                        <p class="truncate font-semibold">{{ item.description }}</p>
+                        <p class="text-small truncate text-muted">
+                          {{ t('sales.kinds.' + item.kind) }}
+                          @if (item.brand) {
+                            · {{ item.brand }}
+                          }
+                          @if (item.model) {
+                            · {{ item.model }}
+                          }
+                        </p>
+                      </div>
+                      <div class="text-right">
+                        <p class="font-semibold tabular-nums">
+                          {{ item.units }} {{ t('reports.products.units').toLowerCase() }}
+                        </p>
+                        <p class="text-small text-muted tabular-nums">{{ pesos(item.amount) }}</p>
+                      </div>
+                    </div>
+                    <div class="mt-2 h-1.5 rounded-full bg-sunken">
+                      <div
+                        class="h-1.5 rounded-full bg-brand"
+                        [style.width.%]="barRatio(item.units, productsMax()) * 100"
+                      ></div>
+                    </div>
+                  </li>
+                }
+              </ul>
+            }
+          }
+        }
+
+        @case ('commissions') {
+          @if (commissions(); as report) {
+            @if (!isOwner()) {
+              <p class="note note-info mb-4">{{ t('reports.commissions.ownOnly') }}</p>
+            }
+            @if (!report.items.length) {
+              <p class="card p-6 text-muted">{{ t('reports.commissions.empty') }}</p>
+            } @else {
+              <div class="card overflow-x-auto">
+                <table
+                  class="w-full min-w-[520px] border-collapse text-left text-[15px] tabular-nums"
+                >
+                  <thead>
+                    <tr class="border-b border-line text-small text-muted">
+                      <th class="px-4 py-3 font-semibold">{{ t('reports.commissions.seller') }}</th>
+                      <th class="px-3 py-3 text-right font-semibold">
+                        {{ t('reports.commissions.sales') }}
+                      </th>
+                      <th class="px-3 py-3 text-right font-semibold">
+                        {{ t('reports.commissions.sold') }}
+                      </th>
+                      <th class="px-3 py-3 text-right font-semibold">
+                        {{ t('reports.commissions.rate') }}
+                      </th>
+                      <th class="px-4 py-3 text-right font-semibold">
+                        {{ t('reports.commissions.amount') }}
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (row of report.items; track row.seller.id) {
+                      <tr class="border-b border-line">
+                        <th class="px-4 py-3 font-medium" scope="row">{{ row.seller.name }}</th>
+                        <td class="px-3 py-3 text-right">{{ row.sales }}</td>
+                        <td class="px-3 py-3 text-right">{{ pesos(row.sold) }}</td>
+                        <td class="px-3 py-3 text-right">{{ row.commissionRate }} %</td>
+                        <td class="px-4 py-3 text-right font-semibold">
+                          {{ pesos(row.commission) }}
+                        </td>
+                      </tr>
+                    }
+                  </tbody>
+                  <tfoot>
+                    <tr class="font-semibold">
+                      <th class="px-4 py-3" scope="row">{{ t('reports.commissions.total') }}</th>
+                      <td class="px-3 py-3 text-right">{{ report.totals.sales }}</td>
+                      <td class="px-3 py-3 text-right">{{ pesos(report.totals.sold) }}</td>
+                      <td></td>
+                      <td class="px-4 py-3 text-right">{{ pesos(report.totals.commission) }}</td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+            }
+            <p class="text-small mt-3 text-muted">{{ t('reports.commissions.note') }}</p>
+          }
+        }
+
+        @case ('receivables') {
+          @if (receivables(); as report) {
+            <p class="over-label">{{ t('reports.receivables.total') }}</p>
+            <p class="page-title mt-1 tabular-nums">{{ pesos(report.totalBalance) }}</p>
+            <p class="text-small mt-1 text-muted">{{ t('reports.receivables.note') }}</p>
+            @if (!report.items.length) {
+              <p class="card mt-4 p-6 text-muted">{{ t('reports.receivables.empty') }}</p>
+            } @else {
+              <ul class="card mt-4 divide-y divide-line overflow-hidden">
+                @for (item of report.items; track item.saleId) {
+                  <li>
+                    <a [routerLink]="['/panel/sales', item.saleId]" class="row-link py-3.5">
+                      <span class="min-w-0 flex-1">
+                        <span class="block font-semibold tabular-nums">{{ item.folio }}</span>
+                        <span class="text-small block truncate text-muted">
+                          {{ item.patient?.name ?? t('sales.publicSale') }} ·
+                          {{ tCount('reports.receivables.daysValue', item.daysSinceSale) }}
+                        </span>
+                      </span>
+                      <span class="text-right">
+                        <span class="block font-semibold tabular-nums">{{
+                          pesos(item.balance)
+                        }}</span>
+                        <span class="text-small block text-muted tabular-nums">
+                          {{ pesos(item.paid) }} / {{ pesos(item.total) }}
+                        </span>
+                      </span>
+                    </a>
+                  </li>
+                }
+              </ul>
+            }
+          }
+        }
+
+        @case ('lab') {
+          @if (lab(); as report) {
+            <dl class="grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-4">
+              <div>
+                <dt class="over-label">{{ t('reports.lab.total') }}</dt>
+                <dd class="h-app-2 mt-1 tabular-nums">{{ report.total }}</dd>
+              </div>
+              <div>
+                <dt class="over-label">{{ t('reports.lab.late') }}</dt>
+                <dd class="h-app-2 mt-1 tabular-nums">{{ report.lateCount }}</dd>
+              </div>
+              <div>
+                <dt class="over-label">{{ t('reports.lab.ready') }}</dt>
+                <dd class="h-app-2 mt-1 tabular-nums">{{ report.readyCount }}</dd>
+              </div>
+              <div>
+                <dt class="over-label">{{ t('reports.lab.average') }}</dt>
+                <dd class="h-app-2 mt-1 tabular-nums">
+                  {{
+                    report.averageDaysToReady === null
+                      ? t('reports.lab.noAverage')
+                      : report.averageDaysToReady
+                  }}
+                </dd>
+              </div>
+            </dl>
+
+            <section class="card mt-6 p-5">
+              <h2 class="h-app-3 mb-3">{{ t('reports.lab.byStatus') }}</h2>
+              <dl class="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3 lg:grid-cols-6">
+                @for (status of labStatuses; track status) {
+                  <div>
+                    <dt class="text-small text-muted">{{ t('lab.status.' + status) }}</dt>
+                    <dd class="font-semibold tabular-nums">{{ labCount(status) }}</dd>
+                  </div>
+                }
+              </dl>
+            </section>
+
+            <h2 class="h-app-3 mt-6 mb-3">{{ t('reports.lab.lateTitle') }}</h2>
+            @if (!report.late.length) {
+              <p class="card p-6 text-muted">{{ t('reports.lab.noLate') }}</p>
+            } @else {
+              <ul class="card divide-y divide-line overflow-hidden">
+                @for (item of report.late; track item.id) {
+                  <li>
+                    <a [routerLink]="['/panel/lab', item.id]" class="row-link py-3.5">
+                      <span class="min-w-0 flex-1">
+                        <span class="block font-semibold tabular-nums">{{ item.folio }}</span>
+                        <span class="text-small block truncate text-muted">
+                          {{ item.patient ?? t('lab.detail.noPatient') }} ·
+                          {{ t('lab.status.' + item.status) }}
+                        </span>
+                      </span>
+                      <span class="text-right">
+                        <span class="block font-semibold text-danger-strong">
+                          {{ tCount('reports.lab.daysLate', item.daysLate) }}
+                        </span>
+                        <span class="text-small block text-muted">
+                          {{
+                            t('reports.lab.promised', { date: formatLocalDate(item.promisedOn) })
+                          }}
+                        </span>
+                      </span>
+                    </a>
+                  </li>
+                }
+              </ul>
+            }
+          }
+        }
+
+        @case ('reservations') {
+          @if (reservations(); as report) {
+            <p class="over-label">{{ t('reports.reservations.soldRate') }}</p>
+            <p class="page-title mt-1 tabular-nums">
+              {{ t('reports.reservations.soldRateValue', { rate: report.soldRate }) }}
+            </p>
+            <p class="text-small mt-1 text-muted">{{ t('reports.reservations.note') }}</p>
+            <dl class="mt-6 grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-4">
+              @for (
+                entry of [
+                  { key: 'created', value: report.created },
+                  { key: 'confirmed', value: report.confirmed },
+                  { key: 'sold', value: report.sold },
+                  { key: 'pending', value: report.pending },
+                  { key: 'expired', value: report.expired },
+                  { key: 'rejected', value: report.rejected },
+                  { key: 'cancelled', value: report.cancelled },
+                ];
+                track entry.key
+              ) {
+                <div>
+                  <dt class="over-label">{{ t('reports.reservations.' + entry.key) }}</dt>
+                  <dd class="h-app-2 mt-1 tabular-nums">{{ entry.value }}</dd>
+                </div>
+              }
+            </dl>
+          }
+        }
+
+        @case ('inventory') {
+          @if (inventory(); as report) {
+            <dl class="grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-4">
+              <div>
+                <dt class="over-label">{{ t('reports.inventory.valueAtPrice') }}</dt>
+                <dd class="h-app-2 mt-1 tabular-nums">{{ pesos(report.totals.valueAtPrice) }}</dd>
+              </div>
+              <div>
+                <dt class="over-label">{{ t('reports.inventory.valueAtCost') }}</dt>
+                <dd class="h-app-2 mt-1 tabular-nums">{{ pesos(report.totals.valueAtCost) }}</dd>
+              </div>
+              <div>
+                <dt class="over-label">{{ t('reports.inventory.pieces') }}</dt>
+                <dd class="h-app-2 mt-1 tabular-nums">{{ report.totals.pieces }}</dd>
+              </div>
+              <div>
+                <dt class="over-label">{{ t('reports.inventory.reserved') }}</dt>
+                <dd class="h-app-2 mt-1 tabular-nums">{{ report.totals.reserved }}</dd>
+              </div>
+            </dl>
+            @if (!report.items.length) {
+              <p class="card mt-6 p-6 text-muted">{{ t('reports.inventory.empty') }}</p>
+            } @else {
+              <div class="card mt-6 overflow-x-auto">
+                <table
+                  class="w-full min-w-[560px] border-collapse text-left text-[15px] tabular-nums"
+                >
+                  <thead>
+                    <tr class="border-b border-line text-small text-muted">
+                      <th class="px-4 py-3 font-semibold">{{ t('reports.inventory.branch') }}</th>
+                      <th class="px-3 py-3 text-right font-semibold">
+                        {{ t('reports.inventory.pieces') }}
+                      </th>
+                      <th class="px-3 py-3 text-right font-semibold">
+                        {{ t('reports.inventory.reserved') }}
+                      </th>
+                      <th class="px-3 py-3 text-right font-semibold">
+                        {{ t('reports.inventory.valueAtPrice') }}
+                      </th>
+                      <th class="px-4 py-3 text-right font-semibold">
+                        {{ t('reports.inventory.valueAtCost') }}
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (row of report.items; track row.branchId) {
+                      <tr class="border-b border-line last:border-0">
+                        <th class="px-4 py-3 font-medium" scope="row">
+                          {{ row.branch ?? t('reports.inventory.unknownBranch') }}
+                        </th>
+                        <td class="px-3 py-3 text-right">{{ row.pieces }}</td>
+                        <td class="px-3 py-3 text-right">{{ row.reserved }}</td>
+                        <td class="px-3 py-3 text-right">{{ pesos(row.valueAtPrice) }}</td>
+                        <td class="px-4 py-3 text-right">{{ pesos(row.valueAtCost) }}</td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            }
+          }
+        }
+      }
+    }
+  </div>
+</div>

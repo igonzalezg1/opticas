@@ -1,0 +1,131 @@
+<div class="page page-in">
+  <h1 class="page-title">{{ t('account.title') }}</h1>
+
+  <div class="mt-6 grid items-start gap-6 lg:grid-cols-2">
+    <div class="flex flex-col gap-3">
+      <div class="card flex items-center gap-3.5 p-5">
+        <app-avatar [name]="user().name" [size]="52" />
+        <div class="min-w-0 flex-1">
+          <p class="h-app-3 truncate">{{ user().name }}</p>
+          <p class="text-small mt-0.5 truncate text-muted">
+            {{ role() }}{{ user().optica ? ' · ' + user().optica!.name : '' }}
+          </p>
+        </div>
+      </div>
+
+      @if (isOwner()) {
+        <a routerLink="/panel/billing" class="card card-hover flex items-center gap-3 p-5">
+          <span class="icon-box"><app-icon name="credit-card" class="size-5" /></span>
+          <span class="min-w-0 flex-1">
+            <span class="block font-semibold">{{ t('account.billingLink.title') }}</span>
+            <span class="text-small mt-0.5 block text-muted">
+              {{ isOwner() ? t('account.billingLink.admin') : t('account.billingLink.member') }}
+            </span>
+          </span>
+          <app-icon name="chevron-right" class="size-[18px] text-subtle" />
+        </a>
+      }
+
+      <div class="card flex min-h-[60px] items-center gap-3 py-2.5 pr-5 pl-5 lg:hidden">
+        <span class="min-w-0 flex-1 font-semibold">{{ t('common.darkMode') }}</span>
+        <app-theme-toggle />
+      </div>
+
+      @if (optica(); as info) {
+        <div class="card p-5">
+          <div class="flex items-start gap-3">
+            <span class="icon-box"><app-icon name="building-office-2" class="size-5" /></span>
+            <div class="min-w-0 flex-1">
+              <p class="font-semibold">{{ t('account.joinCode.title') }}</p>
+              <p class="text-small mt-0.5 text-muted">
+                {{ t('account.joinCode.hint') }}
+              </p>
+            </div>
+          </div>
+          <div
+            class="my-4 rounded-xl border border-dashed border-line-strong bg-surface py-3.5 text-center"
+          >
+            <span
+              class="h-app-2 tracking-[3px] tabular-nums select-all"
+              [attr.aria-label]="
+                t('account.joinCode.ariaLabel', { code: info.joinCode.split('').join(' ') })
+              "
+            >
+              {{ info.joinCode }}
+            </span>
+          </div>
+          <div class="flex flex-col gap-2 sm:flex-row">
+            <button type="button" class="btn btn-secondary flex-1" (click)="shareCode(info)">
+              <app-icon name="share" class="size-5" />
+              {{ t('account.joinCode.share') }}
+            </button>
+            <button type="button" class="btn btn-ghost flex-1" (click)="copyCode(info)">
+              <app-icon name="clipboard" class="size-5" />
+              {{ t('account.joinCode.copy') }}
+            </button>
+          </div>
+        </div>
+      }
+    </div>
+
+    <div>
+      <h2 class="over-label mb-2.5 lg:sr-only">{{ t('account.form.title') }}</h2>
+      <form class="card p-5" (submit)="$event.preventDefault(); save()" novalidate>
+        <h2 class="h-app-3 mb-4 hidden lg:block">{{ t('account.form.title') }}</h2>
+        <div class="mb-4">
+          <label class="field-label" for="account-name">{{ t('account.form.name') }}</label>
+          <input
+            id="account-name"
+            type="text"
+            class="field"
+            autocomplete="name"
+            [value]="name()"
+            [attr.aria-invalid]="nameInvalid()"
+            (input)="name.set($any($event.target).value)"
+          />
+          @if (nameInvalid()) {
+            <p class="field-error">{{ t('account.form.nameInvalid') }}</p>
+          }
+        </div>
+        <div class="mb-4">
+          <label class="field-label" for="account-email">{{ t('account.form.email') }}</label>
+          <input id="account-email" type="email" class="field" [value]="user().email" disabled />
+        </div>
+        <div class="mb-4">
+          <label class="field-label" for="account-phone">
+            {{ t('account.form.phone') }}
+            <span class="font-normal text-muted">{{ t('account.form.optional') }}</span>
+          </label>
+          <input
+            id="account-phone"
+            type="tel"
+            class="field"
+            autocomplete="tel"
+            [value]="phone()"
+            (input)="phone.set($any($event.target).value)"
+          />
+        </div>
+        <app-error-note [message]="error()" class="mb-4" />
+        <button
+          type="submit"
+          class="btn btn-dark w-full"
+          [disabled]="!changed() || nameInvalid() || saving()"
+        >
+          {{ saving() ? t('account.form.saving') : t('account.form.save') }}
+        </button>
+      </form>
+
+      <div class="mt-6 flex flex-col items-start gap-3.5">
+        <a routerLink="/terms" target="_blank" class="link">{{ t('account.terms') }}</a>
+        <a routerLink="/privacy" target="_blank" class="link">{{ t('account.privacy') }}</a>
+      </div>
+
+      <button type="button" class="btn btn-secondary mt-6 w-full" (click)="logout()">
+        <app-icon name="arrow-right-start-on-rectangle" class="size-5" />
+        {{ t('account.logout') }}
+      </button>
+    </div>
+  </div>
+
+  <div class="mt-8 flex justify-center text-muted"><app-zelunko-seal /></div>
+</div>

@@ -1,0 +1,305 @@
+<div class="page page-in">
+  <div class="flex flex-wrap items-end justify-between gap-3">
+    <div>
+      <h1 class="page-title">{{ t('cash.title') }}</h1>
+      <p class="mt-1 text-muted">{{ t('cash.lead') }}</p>
+    </div>
+    @if (showBranch()) {
+      <div class="w-full sm:w-64">
+        <label class="field-label" for="cash-branch">{{ t('cash.branch') }}</label>
+        <select
+          id="cash-branch"
+          class="field"
+          [ngModel]="branchId()"
+          (ngModelChange)="branchId.set($event)"
+        >
+          @for (branch of branches(); track branch.id) {
+            <option [ngValue]="branch.id">{{ branch.name }}</option>
+          }
+        </select>
+      </div>
+    }
+  </div>
+
+  <app-error-note class="mt-4" [message]="error()" />
+
+  @if (loading()) {
+    <div class="skeleton mt-6 h-40 rounded-2xl"></div>
+    <div class="mt-4 grid gap-4 lg:grid-cols-2">
+      <div class="skeleton h-56 rounded-2xl"></div>
+      <div class="skeleton h-56 rounded-2xl"></div>
+    </div>
+  } @else if (!canUse()) {
+    <p class="note note-info mt-6">{{ t('sales.errors.SALE_LOCKED') }}</p>
+  } @else if (session(); as current) {
+    <div class="mt-6 flex flex-wrap items-center justify-between gap-3">
+      <p class="text-muted">
+        {{
+          t('cash.open.since', { date: when(current.openedAt), name: current.openedBy.name ?? '' })
+        }}
+      </p>
+      <div class="flex flex-wrap gap-2">
+        <button type="button" class="btn btn-secondary btn-sm" (click)="load()">
+          <app-icon name="arrow-path" class="size-5" />
+          {{ t('cash.refresh') }}
+        </button>
+        <button type="button" class="btn btn-secondary btn-sm" (click)="openModal('in')">
+          <app-icon name="arrow-down-tray" class="size-5" />
+          {{ t('cash.open.movement.in') }}
+        </button>
+        <button type="button" class="btn btn-secondary btn-sm" (click)="openModal('out')">
+          <app-icon name="arrow-up-tray" class="size-5" />
+          {{ t('cash.open.movement.out') }}
+        </button>
+        <button type="button" class="btn btn-primary btn-sm" (click)="openModal('close')">
+          {{ t('cash.open.close') }}
+        </button>
+      </div>
+    </div>
+    <div class="mt-4">
+      <app-money-cash-summary [session]="current" [zone]="zone()" />
+    </div>
+  } @else {
+    <section class="card mt-6 max-w-xl p-6">
+      <h2 class="h-app-2">{{ t('cash.closed.title') }}</h2>
+      <p class="mt-2 text-muted">{{ t('cash.closed.text') }}</p>
+      <form class="mt-5" (ngSubmit)="openCash()">
+        <label class="field-label" for="cash-opening">{{ t('cash.closed.opening') }}</label>
+        <input
+          id="cash-opening"
+          class="field tabular-nums"
+          name="opening"
+          type="number"
+          inputmode="decimal"
+          min="0"
+          step="0.01"
+          [ngModel]="openingAmount()"
+          (ngModelChange)="openingAmount.set($event)"
+        />
+        <p class="field-hint">{{ t('cash.closed.openingHint') }}</p>
+        <app-error-note class="mt-3" [message]="actionError()" />
+        <button type="submit" class="btn btn-primary mt-4" [disabled]="saving()">
+          {{ t('cash.closed.open') }}
+        </button>
+      </form>
+    </section>
+  }
+
+  <section class="mt-10" aria-labelledby="cash-history">
+    <h2 id="cash-history" class="h-app-2 mb-3">{{ t('cash.history.title') }}</h2>
+    <app-error-note class="mb-3" [message]="history.error()" />
+    @if (history.loading()) {
+      <div class="skeleton h-24 rounded-2xl"></div>
+    } @else if (!history.items().length) {
+      <div class="card p-6">
+        <p class="font-semibold">{{ t('cash.history.empty') }}</p>
+        <p class="text-muted">{{ t('cash.history.emptyHint') }}</p>
+      </div>
+    } @else {
+      <ul class="card divide-y divide-line overflow-hidden">
+        @for (item of history.items(); track item.id) {
+          <li>
+            <a
+              [routerLink]="['/panel/cash/sessions', item.id]"
+              class="row-link grid gap-x-4 gap-y-1 py-3.5 md:grid-cols-[minmax(0,1fr)_7rem_7rem_8rem] md:items-center"
+              [attr.aria-label]="
+                t('cash.history.open', { date: when(item.openedAt, zoneOf(item.branchId)) })
+              "
+            >
+              <span class="min-w-0">
+                <span class="block font-semibold">{{
+                  when(item.openedAt, zoneOf(item.branchId))
+                }}</span>
+                <span class="text-small block truncate text-muted">
+                  {{ t('cash.history.by', { name: item.openedBy.name ?? '' }) }}
+                  @if (!item.closedAt) {
+                    · {{ t('cash.history.stillOpen') }}
+                  }
+                </span>
+              </span>
+              <span class="flex justify-between md:block md:text-right">
+                <span class="text-small text-muted md:hidden">{{
+                  t('cash.history.expected')
+                }}</span>
+                <span class="tabular-nums">{{
+                  item.expectedAmount === null ? '' : pesos(item.expectedAmount)
+                }}</span>
+              </span>
+              <span class="flex justify-between md:block md:text-right">
+                <span class="text-small text-muted md:hidden">{{ t('cash.history.counted') }}</span>
+                <span class="tabular-nums">{{
+                  item.countedAmount === null ? '' : pesos(item.countedAmount)
+                }}</span>
+              </span>
+              <span class="flex justify-between md:block md:text-right">
+                <span class="text-small text-muted md:hidden">{{
+                  t('cash.history.difference')
+                }}</span>
+                @if (item.difference !== null) {
+                  <span
+                    class="font-semibold tabular-nums"
+                    [class]="
+                      item.difference < 0
+                        ? 'text-danger-strong'
+                        : item.difference > 0
+                          ? 'text-warning-strong'
+                          : 'text-success-strong'
+                    "
+                  >
+                    {{ pesos(item.difference) }}
+                  </span>
+                }
+              </span>
+            </a>
+          </li>
+        }
+      </ul>
+      @if (!history.done()) {
+        <div class="mt-4 flex justify-center">
+          <button
+            type="button"
+            class="btn btn-secondary"
+            [disabled]="history.loadingMore()"
+            (click)="history.loadMore()"
+          >
+            {{ t('cash.history.loadMore') }}
+          </button>
+        </div>
+      }
+    }
+  </section>
+</div>
+
+<app-modal
+  [open]="modal() === 'in' || modal() === 'out'"
+  size="sm"
+  [title]="modal() === 'in' ? t('cash.movement.titleIn') : t('cash.movement.titleOut')"
+  (closed)="closeModal()"
+>
+  <form id="cash-movement" class="space-y-4" (ngSubmit)="addMovement()" novalidate>
+    <div>
+      <label class="field-label" for="mv-amount">{{ t('cash.movement.amount') }}</label>
+      <input
+        id="mv-amount"
+        class="field tabular-nums"
+        name="amount"
+        type="number"
+        inputmode="decimal"
+        min="0.01"
+        step="0.01"
+        [ngModel]="movementAmount()"
+        (ngModelChange)="movementAmount.set($event)"
+      />
+      @if (modal() === 'out' && session()) {
+        <p class="field-hint">
+          {{ t('cash.movement.available', { amount: pesos(session()!.totals.expectedCash) }) }}
+        </p>
+      }
+    </div>
+    <div>
+      <label class="field-label" for="mv-reason">{{ t('cash.movement.reason') }}</label>
+      <input
+        id="mv-reason"
+        class="field"
+        name="reason"
+        maxlength="200"
+        autocomplete="off"
+        [placeholder]="
+          modal() === 'in'
+            ? t('cash.movement.reasonPlaceholderIn')
+            : t('cash.movement.reasonPlaceholderOut')
+        "
+        [(ngModel)]="movementReason"
+      />
+    </div>
+    <app-error-note [message]="actionError()" />
+  </form>
+  <div modal-footer class="flex justify-end gap-2">
+    <button type="button" class="btn btn-ghost" (click)="closeModal()">
+      {{ t('common.cancel') }}
+    </button>
+    <button
+      type="submit"
+      form="cash-movement"
+      class="btn btn-dark"
+      [disabled]="saving() || !movementAmount() || movementReason.trim().length < 3"
+    >
+      {{ t('cash.movement.submit') }}
+    </button>
+  </div>
+</app-modal>
+
+<app-modal
+  [open]="modal() === 'close'"
+  [title]="t('cash.close.title')"
+  [subtitle]="t('cash.close.lead')"
+  (closed)="closeModal()"
+>
+  @if (session(); as current) {
+    <dl class="rounded-xl bg-surface p-4">
+      <div class="flex items-baseline justify-between gap-3">
+        <dt class="text-muted">{{ t('cash.close.expected') }}</dt>
+        <dd class="h-app-3 tabular-nums">{{ pesos(current.totals.expectedCash) }}</dd>
+      </div>
+    </dl>
+  }
+  <form id="cash-close" class="mt-4 space-y-4" (ngSubmit)="closeCash()" novalidate>
+    <div>
+      <label class="field-label" for="cl-counted">{{ t('cash.close.counted') }}</label>
+      <input
+        id="cl-counted"
+        class="field tabular-nums"
+        name="counted"
+        type="number"
+        inputmode="decimal"
+        min="0"
+        step="0.01"
+        [ngModel]="countedAmount()"
+        (ngModelChange)="countedAmount.set($event)"
+      />
+      @if (difference(); as diff) {
+        <p
+          class="mt-1.5 text-[15px] font-semibold"
+          [class]="diff < 0 ? 'text-danger-strong' : 'text-warning-strong'"
+        >
+          {{
+            diff < 0
+              ? t('cash.summary.differenceShort', { amount: pesos(-diff) })
+              : t('cash.summary.differenceOver', { amount: pesos(diff) })
+          }}
+        </p>
+      } @else if (difference() === 0) {
+        <p class="mt-1.5 text-[15px] font-semibold text-success-strong">
+          {{ t('cash.summary.differenceZero') }}
+        </p>
+      } @else {
+        <p class="field-hint">{{ t('cash.close.needCount') }}</p>
+      }
+    </div>
+    <div>
+      <label class="field-label" for="cl-notes">{{ t('cash.close.notes') }}</label>
+      <textarea
+        id="cl-notes"
+        class="field"
+        name="notes"
+        maxlength="300"
+        [placeholder]="t('cash.close.notesPlaceholder')"
+        [(ngModel)]="closeNotes"
+      ></textarea>
+    </div>
+    <app-error-note [message]="actionError()" />
+  </form>
+  <div modal-footer class="flex justify-end gap-2">
+    <button type="button" class="btn btn-ghost" (click)="closeModal()">
+      {{ t('common.cancel') }}
+    </button>
+    <button
+      type="submit"
+      form="cash-close"
+      class="btn btn-primary"
+      [disabled]="saving() || countedAmount() === null"
+    >
+      {{ t('cash.close.submit') }}
+    </button>
+  </div>
+</app-modal>

@@ -1,0 +1,282 @@
+<ng-template #filtersTpl>
+  <div class="space-y-6">
+    <fieldset>
+      <legend class="over-label mb-2">{{ t('portal.filters.kind') }}</legend>
+      <div class="flex flex-wrap gap-2">
+        <button
+          type="button"
+          class="chip"
+          [attr.aria-pressed]="filters().kind === ''"
+          (click)="set({ kind: '' })"
+        >
+          {{ t('common.all') }}
+        </button>
+        @for (kind of kinds; track kind) {
+          <button
+            type="button"
+            class="chip"
+            [attr.aria-pressed]="filters().kind === kind"
+            (click)="set({ kind: kind })"
+          >
+            {{ t('portal.kinds.' + kind) }}
+          </button>
+        }
+      </div>
+    </fieldset>
+
+    @if (!opticaSlug()) {
+      <div class="grid gap-4">
+        <div>
+          <label class="field-label" for="f-state">{{ t('portal.filters.state') }}</label>
+          <select
+            id="f-state"
+            class="field"
+            [ngModel]="filters().state"
+            (ngModelChange)="set({ state: $event })"
+          >
+            <option value="">{{ t('portal.filters.anyState') }}</option>
+            @for (location of locations(); track location.state) {
+              <option [value]="location.state">{{ location.name }}</option>
+            }
+          </select>
+        </div>
+        @if (filters().state) {
+          <div>
+            <label class="field-label" for="f-city">{{ t('portal.filters.city') }}</label>
+            <select
+              id="f-city"
+              class="field"
+              [ngModel]="filters().city"
+              (ngModelChange)="set({ city: $event })"
+            >
+              <option value="">{{ t('portal.filters.anyCity') }}</option>
+              @for (city of cities(); track city) {
+                <option [value]="city">{{ city }}</option>
+              }
+            </select>
+          </div>
+        }
+      </div>
+    } @else if (branches().length > 1) {
+      <div>
+        <label class="field-label" for="f-branch">{{ t('portal.filters.branch') }}</label>
+        <select
+          id="f-branch"
+          class="field"
+          [ngModel]="filters().branchId ?? ''"
+          (change)="set({ branchId: branchValue($event) })"
+        >
+          <option value="">{{ t('portal.filters.anyBranch') }}</option>
+          @for (branch of branches(); track branch.id) {
+            <option [value]="branch.id">{{ branch.name }}</option>
+          }
+        </select>
+      </div>
+    }
+
+    <div>
+      <label class="field-label" for="f-brand">{{ t('portal.filters.brand') }}</label>
+      @if (opticaSlug()) {
+        <select
+          id="f-brand"
+          class="field"
+          [ngModel]="filters().brand"
+          (ngModelChange)="set({ brand: $event })"
+        >
+          <option value="">{{ t('portal.filters.anyBrand') }}</option>
+          @for (brand of brands(); track brand) {
+            <option [value]="brand">{{ brand }}</option>
+          }
+        </select>
+      } @else {
+        <input
+          id="f-brand"
+          class="field"
+          maxlength="80"
+          [value]="filters().brand"
+          [placeholder]="t('portal.filters.brandPlaceholder')"
+          (change)="set({ brand: text($event) })"
+        />
+      }
+    </div>
+
+    <div>
+      <label class="field-label" for="f-gender">{{ t('portal.filters.gender') }}</label>
+      <select
+        id="f-gender"
+        class="field"
+        [ngModel]="filters().gender"
+        (ngModelChange)="set({ gender: $event })"
+      >
+        <option value="">{{ t('portal.filters.anyGender') }}</option>
+        @for (gender of genders; track gender) {
+          <option [value]="gender">{{ t('portal.genders.' + gender) }}</option>
+        }
+      </select>
+    </div>
+
+    <fieldset>
+      <legend class="field-label">{{ t('portal.filters.price') }}</legend>
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="sr-only" for="f-min">{{ t('portal.filters.minPrice') }}</label>
+          <input
+            id="f-min"
+            class="field"
+            type="number"
+            min="0"
+            inputmode="decimal"
+            [value]="filters().minPrice ?? ''"
+            [placeholder]="t('portal.filters.minPrice')"
+            (change)="set({ minPrice: price($event) })"
+          />
+        </div>
+        <div>
+          <label class="sr-only" for="f-max">{{ t('portal.filters.maxPrice') }}</label>
+          <input
+            id="f-max"
+            class="field"
+            type="number"
+            min="0"
+            inputmode="decimal"
+            [value]="filters().maxPrice ?? ''"
+            [placeholder]="t('portal.filters.maxPrice')"
+            (change)="set({ maxPrice: price($event) })"
+          />
+        </div>
+      </div>
+    </fieldset>
+
+    @if (activeCount() > 0) {
+      <button type="button" class="btn btn-secondary btn-sm w-full" (click)="clear()">
+        {{ t('portal.filters.clear') }}
+      </button>
+    }
+  </div>
+</ng-template>
+
+<div class="grid gap-8 lg:grid-cols-[260px_1fr] lg:gap-10">
+  <aside class="hidden lg:block" [attr.aria-label]="t('portal.filters.title')">
+    <h2 class="h-app-3 mb-5">{{ t('portal.filters.title') }}</h2>
+    <ng-container [ngTemplateOutlet]="filtersTpl" />
+  </aside>
+
+  <div class="min-w-0">
+    <form
+      class="flex flex-col gap-3 sm:flex-row"
+      role="search"
+      (submit)="submitSearch($event, searchInput.value)"
+    >
+      <div class="relative flex-1">
+        <label class="sr-only" for="catalog-q">{{ t('portal.filters.q') }}</label>
+        <app-icon
+          name="magnifying-glass"
+          class="pointer-events-none absolute top-1/2 left-3.5 size-5 -translate-y-1/2 text-subtle"
+        />
+        <input
+          #searchInput
+          id="catalog-q"
+          class="field pl-11"
+          type="search"
+          maxlength="80"
+          [value]="filters().q"
+          [placeholder]="t('portal.filters.qPlaceholder')"
+        />
+      </div>
+      <div class="flex gap-3">
+        <button type="submit" class="btn btn-dark flex-1 sm:flex-none">
+          {{ t('common.search') }}
+        </button>
+        <button type="button" class="btn btn-secondary lg:hidden" (click)="sheetOpen.set(true)">
+          <app-icon name="adjustments-horizontal" class="size-5" />
+          {{ t('portal.filters.title') }}
+          @if (activeCount() > 0) {
+            <span class="badge badge-dark">{{ activeCount() }}</span>
+          }
+        </button>
+      </div>
+    </form>
+
+    <div class="mt-5 flex flex-wrap items-end justify-between gap-3">
+      <p class="text-[15px] text-muted" aria-live="polite">
+        @if (!list.loading()) {
+          {{ resultsLabel() }}
+        }
+      </p>
+      <div class="flex items-center gap-2">
+        <label class="text-small text-muted" for="catalog-sort">{{
+          t('portal.filters.sort')
+        }}</label>
+        <select
+          id="catalog-sort"
+          class="field !min-h-10 !w-auto !py-1.5 text-[15px]"
+          [ngModel]="filters().sort"
+          (ngModelChange)="set({ sort: $event })"
+        >
+          @for (sort of sorts; track sort) {
+            <option [value]="sort">{{ t('portal.sorts.' + sort) }}</option>
+          }
+        </select>
+      </div>
+    </div>
+
+    <app-error-note class="mt-4" [message]="list.error()" />
+
+    @if (list.loading()) {
+      <div class="mt-5 grid grid-cols-2 gap-3 sm:gap-5 xl:grid-cols-3">
+        @for (n of [1, 2, 3, 4, 5, 6]; track n) {
+          <div class="skeleton h-72 rounded-2xl"></div>
+        }
+      </div>
+    } @else if (list.items().length === 0 && !list.error()) {
+      <div class="card mt-5 p-8 text-left">
+        @if (hasFilters()) {
+          <h3 class="h-app-3">{{ t('portal.catalog.emptyFiltered') }}</h3>
+          <p class="mt-2 max-w-[460px] text-muted">{{ t('portal.catalog.emptyFilteredText') }}</p>
+          <button
+            type="button"
+            class="btn btn-secondary mt-5"
+            (click)="clear(); searchInput.value = ''"
+          >
+            {{ t('portal.filters.clear') }}
+          </button>
+        } @else {
+          <h3 class="h-app-3">{{ t('portal.catalog.empty') }}</h3>
+          <p class="mt-2 max-w-[460px] text-muted">{{ t('portal.catalog.emptyText') }}</p>
+        }
+      </div>
+    } @else {
+      <ul class="mt-5 grid grid-cols-2 gap-3 sm:gap-5 xl:grid-cols-3">
+        @for (product of list.items(); track product.id) {
+          <li class="list-in">
+            <app-portal-product-card [product]="product" [showOptica]="!opticaSlug()" />
+          </li>
+        }
+      </ul>
+      @if (!list.done()) {
+        <div class="mt-8 flex justify-center">
+          <button
+            type="button"
+            class="btn btn-secondary"
+            [disabled]="list.loadingMore()"
+            (click)="list.loadMore()"
+          >
+            @if (list.loadingMore()) {
+              <span class="spinner"></span>
+            }
+            {{ t('common.seeMore') }}
+          </button>
+        </div>
+      }
+    }
+  </div>
+</div>
+
+<app-modal [open]="sheetOpen()" [title]="t('portal.filters.title')" (closed)="sheetOpen.set(false)">
+  <ng-container [ngTemplateOutlet]="filtersTpl" />
+  <div modal-footer>
+    <button type="button" class="btn btn-dark w-full" (click)="sheetOpen.set(false)">
+      {{ tCountResults(list.total()) }}
+    </button>
+  </div>
+</app-modal>

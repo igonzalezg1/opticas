@@ -74,6 +74,10 @@ Punto de venta / cita ◀──convierte── Apartado (pedido sin pago) ──
 
 ## 5. Pendiente de decidir
 
-- **App para el público.** La recomendación es que el público use solo la web y la app sea del
-  personal; falta confirmarlo.
+- **App para el público.** Hoy el público usa solo la web y la app es del personal; falta
+  confirmar que se queda así.
+- **Proveedores.** Brevo (correo) y Conekta (suscripción) se conectan con variables de entorno;
+  falta elegir proveedor de WhatsApp/SMS y PAC para timbrar facturas.
+- **Consola de Zelunko.** No hay todavía una consola para administrar las ópticas de la
+  plataforma (altas, bajas, interruptor de cobro).
 - **Cobro en línea, anticipos y envíos.** Fuera de alcance por ahora.

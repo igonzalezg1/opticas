@@ -1,0 +1,184 @@
+<div class="page page-in">
+  <header class="flex flex-wrap items-end justify-between gap-4">
+    <div>
+      <p class="over-label">{{ overline() }}</p>
+      <h1 class="page-title mt-1">{{ salute() }}, {{ name() }}</h1>
+    </div>
+    <clinic-branch-picker [(value)]="branchId" (loaded)="onBranches($event)" />
+  </header>
+
+  <nav class="mt-5 flex flex-wrap gap-2" [attr.aria-label]="t('today.quick.label')">
+    @if (canSell()) {
+      <a routerLink="/panel/sales/new" class="btn btn-primary">
+        <app-icon name="shopping-bag" class="size-5" />
+        {{ t('today.quick.newSale') }}
+      </a>
+    }
+    <a routerLink="/panel/patients/new" class="btn btn-secondary">
+      <app-icon name="user-plus" class="size-5" />
+      {{ t('today.quick.newPatient') }}
+    </a>
+    <a routerLink="/panel/agenda/new" class="btn btn-secondary">
+      <app-icon name="calendar-days" class="size-5" />
+      {{ t('today.quick.newAppointment') }}
+    </a>
+  </nav>
+
+  @if (error()) {
+    <div class="mt-6 flex flex-wrap items-center gap-3">
+      <app-error-note class="min-w-0 flex-1" [message]="error()" />
+      <button type="button" class="btn btn-secondary btn-sm" (click)="reload()">
+        {{ t('today.retry') }}
+      </button>
+    </div>
+  }
+
+  @if (loading()) {
+    <div class="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_380px]" aria-hidden="true">
+      <div class="space-y-3">
+        <div class="skeleton h-6 w-48"></div>
+        <div class="skeleton h-20"></div>
+        <div class="skeleton h-20"></div>
+        <div class="skeleton h-20"></div>
+      </div>
+      <div class="space-y-3">
+        <div class="skeleton h-6 w-32"></div>
+        <div class="skeleton h-48"></div>
+      </div>
+    </div>
+  } @else if (data(); as day) {
+    <div class="mt-8 grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,1fr)_380px]">
+      <section aria-labelledby="attention-title">
+        <h2 id="attention-title" class="h-app-2">{{ t('today.attention.title') }}</h2>
+        @if (attention().length) {
+          <ul class="card mt-4 divide-y divide-line overflow-hidden">
+            @for (item of attention(); track item.key) {
+              <li>
+                <a
+                  [routerLink]="item.link"
+                  class="row-link min-h-[72px] border-l-4 py-4"
+                  [class]="toneBar[item.tone]"
+                >
+                  <span
+                    class="w-12 shrink-0 text-right text-[28px] leading-none font-bold tabular-nums"
+                  >
+                    {{ item.count ?? '' }}
+                  </span>
+                  <span class="min-w-0 flex-1">
+                    <span class="block font-semibold">{{ item.title }}</span>
+                    @if (item.hint) {
+                      <span class="text-small block text-muted">{{ item.hint }}</span>
+                    }
+                  </span>
+                  <span class="hidden text-sm font-semibold text-accent-strong sm:inline">
+                    {{ item.action }}
+                  </span>
+                  <app-icon name="chevron-right" class="size-5 text-subtle" />
+                </a>
+              </li>
+            }
+          </ul>
+        } @else {
+          <div class="card mt-4 p-6">
+            <p class="h-app-3">{{ t('today.attention.allClear') }}</p>
+            <p class="mt-1 text-muted">{{ t('today.attention.allClearBody') }}</p>
+          </div>
+        }
+        @if (cashOpenedAt()) {
+          <p class="text-small mt-3 text-muted">
+            {{ t('today.cash.open', { time: cashOpenedAt() }) }}
+            @if (allowedCash()) {
+              ·
+              <a routerLink="/panel/cash" class="link">{{ t('today.cash.manage') }}</a>
+            }
+          </p>
+        }
+      </section>
+
+      <div class="space-y-8">
+        <section aria-labelledby="appointments-title">
+          <div class="flex items-baseline justify-between gap-3">
+            <h2 id="appointments-title" class="h-app-2">{{ t('today.appointments.title') }}</h2>
+            <a routerLink="/panel/agenda" class="link text-sm">{{
+              t('today.appointments.seeAgenda')
+            }}</a>
+          </div>
+          @if (day.appointments.items.length) {
+            <ul class="card mt-4 divide-y divide-line overflow-hidden">
+              @for (item of day.appointments.items; track item.id) {
+                <li>
+                  <a
+                    routerLink="/panel/agenda"
+                    [queryParams]="{ date: day.date }"
+                    class="row-link py-3"
+                    [class.bg-accent-soft]="item.id === nextAppointmentId()"
+                    [class.opacity-60]="item.status === 'done' || item.status === 'no_show'"
+                  >
+                    <span class="w-12 shrink-0 text-[17px] font-bold tabular-nums">
+                      {{ clockTime(item.startsAt, day.timezone) }}
+                    </span>
+                    <span class="min-w-0 flex-1">
+                      <span class="block truncate font-semibold">
+                        {{ appointmentName({ customerName: item.patientName }) }}
+                      </span>
+                      <span class="text-small block truncate text-muted">
+                        {{ t('agenda.types.' + item.type) }}
+                        @if (item.id === nextAppointmentId()) {
+                          · {{ t('today.appointments.next') }} · {{ startsIn(item.startsAt) }}
+                        }
+                      </span>
+                    </span>
+                    <span class="badge" [class]="statusBadge(item.status)">
+                      {{ t('agenda.status.' + item.status) }}
+                    </span>
+                  </a>
+                </li>
+              }
+            </ul>
+            @if (hiddenAppointments() > 0) {
+              <p class="text-small mt-3 text-muted">
+                {{ tCount('today.appointments.more', hiddenAppointments()) }}
+              </p>
+            }
+          } @else {
+            <div class="card mt-4 p-5">
+              <p class="text-muted">{{ t('today.appointments.empty') }}</p>
+              <a routerLink="/panel/agenda/new" class="btn btn-secondary btn-sm mt-3">
+                {{ t('today.appointments.emptyAction') }}
+              </a>
+            </div>
+          }
+        </section>
+
+        <section aria-labelledby="sales-title">
+          <h2 id="sales-title" class="h-app-2">{{ t('today.sales.title') }}</h2>
+          <div class="card mt-4 p-5">
+            @if (day.sales.count) {
+              <p class="flex items-baseline gap-2">
+                <span class="text-[34px] leading-none font-bold tabular-nums">{{
+                  day.sales.count
+                }}</span>
+                <span class="text-muted">{{ tCount('today.sales.count', day.sales.count) }}</span>
+              </p>
+              @if (day.sales.collected !== null) {
+                <p class="mt-3 text-muted">
+                  {{ t('today.sales.collected') }}
+                  <span class="font-semibold text-fg tabular-nums">{{
+                    pesos(day.sales.collected)
+                  }}</span>
+                </p>
+              }
+            } @else {
+              <p class="text-muted">{{ t('today.sales.none') }}</p>
+            }
+            @if (canSell()) {
+              <a routerLink="/panel/sales" class="link mt-3 inline-block text-sm">
+                {{ t('today.sales.action') }}
+              </a>
+            }
+          </div>
+        </section>
+      </div>
+    </div>
+  }
+</div>

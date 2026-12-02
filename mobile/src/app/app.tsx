@@ -1,12 +1,106 @@
-import { StatusBar } from 'react-native';
+import { useEffect, useRef } from 'react';
+import {
+  DarkTheme,
+  DefaultTheme,
+  NavigationContainer,
+  NavigationState,
+  Theme,
+} from '@react-navigation/native';
+import { ActivityIndicator, StatusBar, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { WelcomePage } from './pages/welcome/welcome';
+import { AppRoutes } from './app.routes';
+import { AuthProvider, useAuth } from './core/services/auth';
+import { navigationRef } from './core/services/navigation';
+import { onSubscriptionRequired } from './core/services/subscription-gate';
+import { ToastsProvider, useToasts } from './core/services/toast';
+import { statusBarStyle, useThemeMode, useThemeReady } from './core/theme/theme';
+import { colors, themed, ThemeMode } from './shared/theme';
+import { ToastHost } from './shared/components/toast-host/toast-host';
+
+function navigationTheme(mode: ThemeMode): Theme {
+  const base = mode === 'dark' ? DarkTheme : DefaultTheme;
+  return {
+    ...base,
+    colors: {
+      ...base.colors,
+      primary: colors.accent,
+      background: colors.bg,
+      card: colors.bg,
+      text: colors.text,
+      border: colors.border,
+      notification: colors.accent,
+    },
+  };
+}
+
+/** Si el API dice que terminó la prueba o el plan, avisa y lleva a elegir uno. */
+function SubscriptionGate() {
+  const toasts = useToasts();
+  useEffect(() => {
+    onSubscriptionRequired((message) => {
+      toasts.error(message);
+      if (navigationRef.isReady() && navigationRef.getCurrentRoute()?.name !== 'Billing') {
+        navigationRef.navigate('Billing');
+      }
+    });
+    return () => onSubscriptionRequired(null);
+  }, [toasts]);
+  return null;
+}
+
+function Shell() {
+  const { ready } = useAuth();
+  const themeReady = useThemeReady();
+  const mode = useThemeMode();
+  const navigationState = useRef<NavigationState | undefined>(undefined);
+
+  // La sesión y el modo se recuperan antes de pintar las pantallas para que ya los conozcan.
+  if (!ready || !themeReady) {
+    return (
+      <View style={styles.splash}>
+        <ActivityIndicator color={colors.accent} />
+      </View>
+    );
+  }
+
+  // Los estilos se leen al pintar: al cambiar de modo el árbol se monta de nuevo donde estaba.
+  return (
+    <NavigationContainer
+      key={mode}
+      ref={navigationRef}
+      theme={navigationTheme(mode)}
+      initialState={navigationState.current}
+      onStateChange={(state) => {
+        navigationState.current = state;
+      }}
+    >
+      <StatusBar barStyle={statusBarStyle()} />
+      <AppRoutes />
+      <SubscriptionGate />
+      <ToastHost />
+    </NavigationContainer>
+  );
+}
 
 export function App() {
   return (
     <SafeAreaProvider>
-      <StatusBar barStyle="light-content" />
-      <WelcomePage />
+      <ToastsProvider>
+        <AuthProvider>
+          <Shell />
+        </AuthProvider>
+      </ToastsProvider>
     </SafeAreaProvider>
   );
 }
+
+const styles = themed(() =>
+  StyleSheet.create({
+    splash: {
+      flex: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: colors.bg,
+    },
+  })
+);

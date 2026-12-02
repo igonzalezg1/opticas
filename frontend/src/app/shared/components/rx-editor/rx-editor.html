@@ -1,0 +1,56 @@
+<div class="space-y-4">
+  @for (eye of eyes; track eye) {
+    <fieldset>
+      <legend class="mb-1.5 text-sm font-semibold">{{ t('sales.rx.' + eye + 'Long') }}</legend>
+      <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        @for (field of eyeFields; track field.key) {
+          <div>
+            <label class="field-label" [for]="idPrefix() + '-' + eye + '-' + field.key">
+              {{ t('sales.rx.' + field.key) }}
+            </label>
+            <input
+              class="field tabular-nums"
+              type="number"
+              inputmode="decimal"
+              [id]="idPrefix() + '-' + eye + '-' + field.key"
+              [attr.step]="field.step"
+              [attr.min]="field.min"
+              [attr.max]="field.max"
+              [value]="eyeValue(eye, field.key)"
+              (change)="setEye(eye, field.key, $event)"
+            />
+          </div>
+        }
+      </div>
+    </fieldset>
+  }
+
+  <fieldset>
+    <legend class="mb-1.5 text-sm font-semibold">{{ t('sales.rx.pd') }}</legend>
+    <div class="grid grid-cols-2 gap-3 sm:grid-cols-5">
+      @for (key of distances; track key) {
+        <div>
+          <label class="field-label" [for]="idPrefix() + '-' + key">
+            {{ t('sales.rx.' + key) }}
+          </label>
+          <input
+            class="field tabular-nums"
+            type="number"
+            inputmode="decimal"
+            step="0.5"
+            min="0"
+            max="100"
+            [id]="idPrefix() + '-' + key"
+            [value]="distanceValue(key)"
+            (change)="setDistance(key, $event)"
+          />
+        </div>
+      }
+    </div>
+    <p class="field-hint">{{ t('sales.rx.mm') }}</p>
+  </fieldset>
+
+  @if (problem(); as issue) {
+    <p class="note note-warning" role="alert">{{ t('sales.pos.rx.invalid.' + issue) }}</p>
+  }
+</div>

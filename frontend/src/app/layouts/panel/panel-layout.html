@@ -1,0 +1,108 @@
+<a
+  href="#contenido"
+  class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[60] focus:rounded-xl focus:bg-accent focus:px-4 focus:py-2 focus:text-on-accent"
+>
+  {{ t('common.skipToContent') }}
+</a>
+
+<div class="min-h-dvh bg-surface lg:pl-[264px]">
+  <aside
+    class="fixed inset-y-0 left-0 z-30 hidden w-[264px] flex-col border-r border-line bg-card lg:flex print:hidden"
+    style="view-transition-name: panel-nav"
+  >
+    <a
+      routerLink="/panel"
+      class="flex h-[72px] shrink-0 items-center px-6"
+      [attr.aria-label]="t('nav.panel.goToToday')"
+    >
+      <app-logo />
+    </a>
+
+    <nav
+      class="flex flex-1 flex-col gap-1 overflow-y-auto px-3 py-2"
+      [attr.aria-label]="t('nav.panel.sections')"
+    >
+      @for (entry of groups(); track entry.group) {
+        @if (entry.group !== 'main') {
+          <p class="over-label mt-5 mb-1 px-3">{{ t('nav.panel.groups.' + entry.group) }}</p>
+        }
+        @for (section of entry.sections; track section.path) {
+          <a
+            [routerLink]="section.path"
+            routerLinkActive="!bg-accent-soft !text-brand-fg font-semibold"
+            [routerLinkActiveOptions]="{ exact: section.path === '/panel' }"
+            class="flex min-h-11 items-center gap-3 rounded-xl px-3 text-[15px] font-medium text-muted transition-colors duration-150 hover:bg-surface hover:text-fg"
+          >
+            <app-icon [name]="section.icon" class="size-[22px]" />
+            {{ t('nav.panel.' + section.label) }}
+          </a>
+        }
+      }
+    </nav>
+
+    <div class="flex items-center justify-end px-3 pb-2">
+      <app-theme-toggle class="mr-2" />
+    </div>
+
+    @if (auth.user(); as user) {
+      <div class="flex items-center gap-3 border-t border-line p-4">
+        <a routerLink="/panel/account" class="flex min-w-0 flex-1 items-center gap-3">
+          <app-avatar [name]="user.name" [size]="40" />
+          <span class="min-w-0">
+            <span class="block truncate text-sm font-semibold">{{ user.name }}</span>
+            <span class="block truncate text-[12px] text-muted">
+              {{ user.optica?.name ?? role() }}
+            </span>
+          </span>
+        </a>
+        <button
+          type="button"
+          class="icon-btn"
+          [attr.aria-label]="t('nav.panel.logout')"
+          [title]="t('nav.panel.logout')"
+          (click)="logout()"
+        >
+          <app-icon name="arrow-right-start-on-rectangle" class="size-5" />
+        </button>
+      </div>
+    }
+  </aside>
+
+  <main id="contenido" class="min-h-dvh pb-[calc(4.5rem+env(safe-area-inset-bottom))] lg:pb-0">
+    <router-outlet />
+  </main>
+
+  <nav
+    class="fixed inset-x-0 bottom-0 z-30 flex border-t border-line bg-card pb-[env(safe-area-inset-bottom)] lg:hidden print:hidden"
+    [attr.aria-label]="t('nav.panel.sections')"
+    style="view-transition-name: panel-tabs"
+  >
+    @for (section of tabs(); track section.path) {
+      <a
+        [routerLink]="section.path"
+        routerLinkActive="is-active !text-brand-fg"
+        [routerLinkActiveOptions]="{ exact: section.path === '/panel' }"
+        class="group flex min-h-[4.5rem] flex-1 flex-col items-center justify-center gap-1 text-[11px] font-semibold text-subtle"
+      >
+        <span
+          class="flex h-7 w-12 items-center justify-center rounded-full transition-colors duration-150 group-[.is-active]:bg-accent-soft"
+        >
+          <app-icon [name]="section.icon" class="size-[22px]" />
+        </span>
+        {{ t('nav.panel.' + section.label) }}
+      </a>
+    }
+    <a
+      routerLink="/panel/more"
+      routerLinkActive="is-active !text-brand-fg"
+      class="group flex min-h-[4.5rem] flex-1 flex-col items-center justify-center gap-1 text-[11px] font-semibold text-subtle"
+    >
+      <span
+        class="flex h-7 w-12 items-center justify-center rounded-full transition-colors duration-150 group-[.is-active]:bg-accent-soft"
+      >
+        <app-icon name="ellipsis-horizontal" class="size-[22px]" />
+      </span>
+      {{ t('nav.panel.more') }}
+    </a>
+  </nav>
+</div>

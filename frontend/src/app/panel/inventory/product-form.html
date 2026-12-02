@@ -1,0 +1,533 @@
+<div class="page-narrow page-in">
+  <a routerLink="/panel/inventory" class="link inline-flex items-center gap-1 text-[15px]">
+    <app-icon name="arrow-left" class="size-4" />
+    {{ t('inventory.form.back') }}
+  </a>
+
+  @if (loading()) {
+    <div class="skeleton mt-6 h-10 w-2/3"></div>
+    <div class="skeleton mt-6 h-64"></div>
+  } @else if (notFound()) {
+    <h1 class="page-title mt-6">{{ t('inventory.form.notFound') }}</h1>
+    <p class="mt-2 text-muted">{{ t('inventory.form.notFoundText') }}</p>
+  } @else if (loadError()) {
+    <app-error-note class="mt-6" [message]="loadError()" />
+  } @else {
+    <h1 class="page-title mt-4">
+      {{ isNew() ? t('inventory.form.newTitle') : form.name || t('inventory.form.editTitle') }}
+    </h1>
+    @if (!canWrite()) {
+      <p class="note note-info mt-4">{{ t('inventory.form.readOnly') }}</p>
+    }
+
+    <form class="mt-6 space-y-5" (ngSubmit)="save()" novalidate>
+      <fieldset [disabled]="!canWrite()" class="contents">
+        <section class="card p-5 sm:p-6" aria-labelledby="sec-basics">
+          <h2 id="sec-basics" class="h-app-3">{{ t('inventory.form.sections.basics') }}</h2>
+          <div class="mt-4 grid gap-4 sm:grid-cols-2">
+            <div>
+              <label class="field-label" for="pf-kind">{{ t('inventory.form.kind') }}</label>
+              <select id="pf-kind" class="field" name="kind" [(ngModel)]="form.kind">
+                @for (kind of kinds; track kind) {
+                  <option [value]="kind">{{ t('portal.kindsOne.' + kind) }}</option>
+                }
+              </select>
+            </div>
+            <div>
+              <label class="field-label" for="pf-name">{{ t('inventory.form.name') }}</label>
+              <input
+                id="pf-name"
+                class="field"
+                name="name"
+                maxlength="160"
+                [placeholder]="t('inventory.form.namePlaceholder')"
+                [(ngModel)]="form.name"
+                [attr.aria-invalid]="has('name')"
+              />
+              @if (has('name')) {
+                <p class="field-error">{{ t('inventory.form.errors.name') }}</p>
+              }
+            </div>
+            <div>
+              <label class="field-label" for="pf-brand">{{ t('inventory.form.brand') }}</label>
+              <input
+                id="pf-brand"
+                class="field"
+                name="brand"
+                maxlength="80"
+                [(ngModel)]="form.brand"
+              />
+            </div>
+            <div>
+              <label class="field-label" for="pf-model">{{ t('inventory.form.model') }}</label>
+              <input
+                id="pf-model"
+                class="field"
+                name="model"
+                maxlength="80"
+                [(ngModel)]="form.model"
+              />
+            </div>
+            <div>
+              <label class="field-label" for="pf-color">{{ t('inventory.form.color') }}</label>
+              <input
+                id="pf-color"
+                class="field"
+                name="color"
+                maxlength="60"
+                [(ngModel)]="form.color"
+              />
+            </div>
+            <div>
+              <label class="field-label" for="pf-size">{{ t('inventory.form.size') }}</label>
+              <input
+                id="pf-size"
+                class="field"
+                name="size"
+                maxlength="40"
+                [(ngModel)]="form.size"
+              />
+              <p class="field-hint">{{ t('inventory.form.sizeHint') }}</p>
+            </div>
+            <div>
+              <label class="field-label" for="pf-material">{{
+                t('inventory.form.material')
+              }}</label>
+              <input
+                id="pf-material"
+                class="field"
+                name="material"
+                maxlength="60"
+                [(ngModel)]="form.material"
+              />
+            </div>
+            <div>
+              <label class="field-label" for="pf-shape">{{ t('inventory.form.shape') }}</label>
+              <input
+                id="pf-shape"
+                class="field"
+                name="shape"
+                maxlength="60"
+                [(ngModel)]="form.shape"
+              />
+            </div>
+            <div>
+              <label class="field-label" for="pf-gender">{{ t('inventory.form.gender') }}</label>
+              <select id="pf-gender" class="field" name="gender" [(ngModel)]="form.gender">
+                <option value="">{{ t('inventory.form.noGender') }}</option>
+                @for (gender of genders; track gender) {
+                  <option [value]="gender">{{ t('portal.genders.' + gender) }}</option>
+                }
+              </select>
+            </div>
+            <div class="sm:col-span-2">
+              <label class="field-label" for="pf-description">{{
+                t('inventory.form.description')
+              }}</label>
+              <textarea
+                id="pf-description"
+                class="field"
+                name="description"
+                rows="3"
+                maxlength="1000"
+                [(ngModel)]="form.description"
+              ></textarea>
+            </div>
+          </div>
+        </section>
+
+        <section class="card p-5 sm:p-6" aria-labelledby="sec-price">
+          <h2 id="sec-price" class="h-app-3">{{ t('inventory.form.sections.price') }}</h2>
+          <div class="mt-4 grid gap-4 sm:grid-cols-2">
+            <div>
+              <label class="field-label" for="pf-price">{{ t('inventory.form.price') }}</label>
+              <input
+                id="pf-price"
+                class="field"
+                name="price"
+                inputmode="decimal"
+                placeholder="0.00"
+                [(ngModel)]="form.price"
+                [attr.aria-invalid]="has('price')"
+              />
+              @if (has('price')) {
+                <p class="field-error">{{ t('inventory.form.errors.price') }}</p>
+              }
+            </div>
+            @if (canEditCost()) {
+              <div>
+                <label class="field-label" for="pf-cost">{{ t('inventory.form.cost') }}</label>
+                <input
+                  id="pf-cost"
+                  class="field"
+                  name="cost"
+                  inputmode="decimal"
+                  placeholder="0.00"
+                  [(ngModel)]="form.cost"
+                  [attr.aria-invalid]="has('cost')"
+                />
+                @if (has('cost')) {
+                  <p class="field-error">{{ t('inventory.form.errors.cost') }}</p>
+                } @else {
+                  <p class="field-hint">{{ t('inventory.form.costHint') }}</p>
+                }
+              </div>
+            }
+            <div>
+              <label class="field-label" for="pf-sku">{{ t('inventory.form.sku') }}</label>
+              <input
+                id="pf-sku"
+                class="field"
+                name="sku"
+                maxlength="60"
+                [(ngModel)]="form.sku"
+                [attr.aria-invalid]="skuTaken()"
+              />
+              @if (skuTaken()) {
+                <p class="field-error">{{ t('inventory.form.errors.SKU_TAKEN') }}</p>
+              }
+            </div>
+            <div>
+              <label class="field-label" for="pf-barcode">{{ t('inventory.form.barcode') }}</label>
+              <input
+                id="pf-barcode"
+                class="field"
+                name="barcode"
+                maxlength="60"
+                [(ngModel)]="form.barcode"
+              />
+            </div>
+          </div>
+        </section>
+
+        <section class="card p-5 sm:p-6" aria-labelledby="sec-stock">
+          <h2 id="sec-stock" class="h-app-3">{{ t('inventory.form.sections.stock') }}</h2>
+          @if (isNew()) {
+            <div class="mt-2">
+              <app-checkbox
+                [label]="t('inventory.form.tracksStock')"
+                [hint]="t('inventory.form.tracksStockHint')"
+                [(checked)]="form.tracksStock"
+              />
+            </div>
+            @if (form.tracksStock) {
+              <div class="mt-3 grid gap-4 sm:grid-cols-3">
+                @if (activeBranches().length > 1) {
+                  <div>
+                    <label class="field-label" for="pf-initial-branch">{{
+                      t('inventory.form.initialBranch')
+                    }}</label>
+                    <select
+                      id="pf-initial-branch"
+                      class="field"
+                      name="initialBranch"
+                      [disabled]="auth.user()?.branchId != null"
+                      [(ngModel)]="form.initialBranchId"
+                    >
+                      @for (branch of activeBranches(); track branch.id) {
+                        <option [ngValue]="branch.id">{{ branch.name }}</option>
+                      }
+                    </select>
+                  </div>
+                }
+                <div>
+                  <label class="field-label" for="pf-initial-qty">{{
+                    t('inventory.form.initialQuantity')
+                  }}</label>
+                  <input
+                    id="pf-initial-qty"
+                    class="field"
+                    name="initialQuantity"
+                    inputmode="numeric"
+                    maxlength="6"
+                    [(ngModel)]="form.initialQuantity"
+                    [attr.aria-invalid]="has('initialQuantity')"
+                  />
+                  @if (has('initialQuantity')) {
+                    <p class="field-error">{{ t('inventory.form.errors.initialQuantity') }}</p>
+                  }
+                </div>
+                <div>
+                  <label class="field-label" for="pf-initial-min">{{
+                    t('inventory.form.initialMinimum')
+                  }}</label>
+                  <input
+                    id="pf-initial-min"
+                    class="field"
+                    name="initialMinimum"
+                    inputmode="numeric"
+                    maxlength="6"
+                    [(ngModel)]="form.initialMinimum"
+                    [attr.aria-invalid]="has('initialMinimum')"
+                  />
+                  @if (has('initialMinimum')) {
+                    <p class="field-error">{{ t('inventory.form.errors.initialMinimum') }}</p>
+                  }
+                </div>
+              </div>
+            }
+          } @else if (!form.tracksStock) {
+            <p class="mt-2 text-muted">{{ t('inventory.noStockTracking') }}</p>
+          } @else {
+            <p class="text-small mt-1 text-muted">{{ t('inventory.byBranch.title') }}</p>
+            <ul class="mt-3 divide-y divide-line">
+              @for (item of visibleBranches(); track item.branchId) {
+                <li class="py-4">
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <p class="font-semibold">
+                      {{ item.branchName }}
+                      @if (!item.active) {
+                        <span class="badge badge-neutral ml-2">{{
+                          t('inventory.byBranch.inactiveBranch')
+                        }}</span>
+                      }
+                    </p>
+                    @if (item.minQuantity > 0 && item.available <= item.minQuantity) {
+                      <span class="badge badge-warning">{{ t('inventory.stock.low') }}</span>
+                    }
+                  </div>
+                  <dl class="mt-2 flex gap-6 text-[14px] tabular-nums">
+                    <div>
+                      <dt class="text-small text-muted">{{ t('inventory.stock.physical') }}</dt>
+                      <dd class="font-semibold">{{ item.quantity }}</dd>
+                    </div>
+                    <div>
+                      <dt class="text-small text-muted">{{ t('inventory.stock.reserved') }}</dt>
+                      <dd class="font-semibold">{{ item.reserved }}</dd>
+                    </div>
+                    <div>
+                      <dt class="text-small text-muted">{{ t('inventory.stock.available') }}</dt>
+                      <dd class="font-semibold">{{ item.available }}</dd>
+                    </div>
+                    <div>
+                      <dt class="text-small text-muted">{{ t('inventory.stock.minimum') }}</dt>
+                      <dd class="font-semibold">{{ item.minQuantity }}</dd>
+                    </div>
+                  </dl>
+                  @if (canWrite()) {
+                    <div class="mt-3 flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        class="btn btn-secondary btn-sm"
+                        (click)="openDialog('in', item.branchId)"
+                      >
+                        {{ t('inventory.actions.in') }}
+                      </button>
+                      <button
+                        type="button"
+                        class="btn btn-secondary btn-sm"
+                        (click)="openDialog('out', item.branchId)"
+                      >
+                        {{ t('inventory.actions.out') }}
+                      </button>
+                      <button
+                        type="button"
+                        class="btn btn-secondary btn-sm"
+                        (click)="openDialog('count', item.branchId)"
+                      >
+                        {{ t('inventory.actions.count') }}
+                      </button>
+                    </div>
+                  }
+                </li>
+              }
+            </ul>
+            @if (canWrite() && activeBranches().length > 1 && auth.user()?.branchId == null) {
+              <button
+                type="button"
+                class="btn btn-ghost btn-sm mt-1"
+                (click)="openDialog('transfer', null)"
+              >
+                <app-icon name="arrows-right-left" class="size-4" />
+                {{ t('inventory.actions.transfer') }}
+              </button>
+            }
+          }
+        </section>
+
+        <section class="card p-5 sm:p-6" aria-labelledby="sec-portal">
+          <h2 id="sec-portal" class="h-app-3">{{ t('inventory.form.sections.portal') }}</h2>
+          <div class="mt-2">
+            <app-checkbox
+              [label]="t('inventory.form.published')"
+              [hint]="t('inventory.form.publishedHint')"
+              [(checked)]="form.published"
+            />
+            <app-checkbox
+              [label]="t('inventory.form.active')"
+              [hint]="t('inventory.form.activeHint')"
+              [(checked)]="form.active"
+            />
+          </div>
+          @if (showPublishWarning()) {
+            <p class="note note-warning mt-3 flex-wrap" role="status">
+              <app-icon name="exclamation-triangle" class="mt-0.5 size-5 shrink-0" />
+              <span>
+                {{ t('inventory.form.opticaHidden') }}
+                <a routerLink="/panel/settings/optica" class="link">{{
+                  t('inventory.form.opticaHiddenLink')
+                }}</a>
+              </span>
+            </p>
+          }
+        </section>
+
+        <section class="card p-5 sm:p-6" aria-labelledby="sec-photos">
+          <h2 id="sec-photos" class="h-app-3">{{ t('inventory.form.sections.photos') }}</h2>
+          <p class="text-small mt-1 text-muted">{{ t('inventory.form.photosHint') }}</p>
+          @if (images().length > 0) {
+            <ul class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
+              @for (photo of images(); track photo.id; let index = $index; let last = $last) {
+                <li class="overflow-hidden rounded-xl border border-line">
+                  <div class="relative aspect-[4/3] bg-surface">
+                    @if (image(photo); as src) {
+                      <img
+                        [src]="src"
+                        [alt]="t('inventory.form.photoAlt', { number: index + 1, name: form.name })"
+                        class="size-full object-cover"
+                      />
+                    }
+                    @if (index === 0) {
+                      <span class="badge badge-dark absolute top-2 left-2">{{
+                        t('inventory.form.cover')
+                      }}</span>
+                    }
+                  </div>
+                  @if (canWrite()) {
+                    <div class="flex items-center justify-between px-1 py-1">
+                      <button
+                        type="button"
+                        class="icon-btn size-9"
+                        [disabled]="index === 0"
+                        [attr.aria-label]="t('inventory.form.moveLeft')"
+                        (click)="movePhoto(index, -1)"
+                      >
+                        <app-icon name="chevron-left" class="size-5" />
+                      </button>
+                      <button
+                        type="button"
+                        class="icon-btn size-9"
+                        [attr.aria-label]="t('inventory.form.removePhoto')"
+                        (click)="removePhoto(index)"
+                      >
+                        <app-icon name="trash" class="size-5" />
+                      </button>
+                      <button
+                        type="button"
+                        class="icon-btn size-9"
+                        [disabled]="last"
+                        [attr.aria-label]="t('inventory.form.moveRight')"
+                        (click)="movePhoto(index, 1)"
+                      >
+                        <app-icon name="chevron-right" class="size-5" />
+                      </button>
+                    </div>
+                  }
+                </li>
+              }
+            </ul>
+          }
+          @if (canWrite() && images().length < maxPhotos) {
+            <label
+              class="btn btn-secondary mt-4 cursor-pointer"
+              [class.pointer-events-none]="uploading()"
+              [class.opacity-50]="uploading()"
+            >
+              @if (uploading()) {
+                <span class="spinner"></span>
+                {{ t('inventory.form.uploading') }}
+              } @else {
+                <app-icon name="camera" class="size-5" />
+                {{ t('inventory.form.addPhotos') }}
+              }
+              <input
+                type="file"
+                accept="image/*"
+                multiple
+                class="sr-only"
+                (change)="onFiles($event)"
+              />
+            </label>
+          }
+        </section>
+      </fieldset>
+
+      <app-error-note [message]="formError()" />
+
+      @if (canWrite()) {
+        <div class="flex justify-end gap-2">
+          <a routerLink="/panel/inventory" class="btn btn-secondary">{{ t('common.cancel') }}</a>
+          <button type="submit" class="btn btn-dark" [disabled]="saving() || uploading()">
+            @if (saving()) {
+              <span class="spinner"></span>
+            }
+            {{
+              t(
+                saving()
+                  ? 'inventory.form.saving'
+                  : isNew()
+                    ? 'inventory.form.create'
+                    : 'inventory.form.save'
+              )
+            }}
+          </button>
+        </div>
+      }
+    </form>
+
+    @if (!isNew()) {
+      <section class="mt-10" aria-labelledby="sec-recent">
+        <div class="flex items-center justify-between gap-3">
+          <h2 id="sec-recent" class="h-app-3">{{ t('inventory.recent.title') }}</h2>
+          <a
+            routerLink="/panel/inventory/movements"
+            [queryParams]="{ productId: productId() }"
+            class="link text-[15px]"
+          >
+            {{ t('inventory.recent.all') }}
+          </a>
+        </div>
+        @if (movements().length === 0) {
+          <p class="mt-3 text-muted">{{ t('inventory.recent.empty') }}</p>
+        } @else {
+          <ul class="card mt-3 divide-y divide-line">
+            @for (movement of movements(); track movement.id) {
+              <li class="flex items-center justify-between gap-4 px-4 py-3">
+                <div class="min-w-0">
+                  <p class="font-semibold">{{ t('inventory.types.' + movement.type) }}</p>
+                  <p class="text-small truncate text-muted">
+                    {{ movementWhen(movement) }}
+                    @if (movement.note) {
+                      · {{ movement.note }}
+                    }
+                  </p>
+                </div>
+                <p
+                  class="font-bold tabular-nums"
+                  [class.text-danger-strong]="movement.quantity < 0"
+                  [class.text-success-strong]="movement.quantity > 0"
+                >
+                  {{ signed(movement.quantity) }}
+                </p>
+              </li>
+            }
+          </ul>
+        }
+      </section>
+    }
+  }
+</div>
+
+@if (product(); as current) {
+  <app-stock-dialog
+    [mode]="dialogMode()"
+    [productId]="current.id"
+    [productName]="current.name"
+    [branches]="activeBranches()"
+    [branchId]="dialogBranchId()"
+    [lockedBranch]="true"
+    [stocks]="current.branches"
+    (saved)="onStockSaved($event)"
+    (closed)="dialogMode.set(null)"
+  />
+}

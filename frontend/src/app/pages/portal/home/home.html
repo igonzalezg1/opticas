@@ -1,0 +1,186 @@
+<section class="bg-linear-to-b from-brand-strong to-brand text-white">
+  <div class="container-z pt-32 pb-16 lg:pt-44 lg:pb-24">
+    <div class="max-w-[820px] animate-fade-up">
+      <p class="text-[13px] leading-none font-semibold tracking-[0.08em] text-accent uppercase">
+        {{ t('portal.home.eyebrow') }}
+      </p>
+      <h1 class="display mt-5">{{ t('portal.home.title') }}</h1>
+      <p class="mt-6 max-w-[620px] text-[17px] leading-[1.6] text-white/75 lg:text-[19px]">
+        {{ t('portal.home.lead') }}
+      </p>
+    </div>
+
+    <form
+      class="card mt-10 grid animate-fade-up gap-4 p-4 text-fg shadow-pop sm:p-5 lg:grid-cols-[1.4fr_1fr_1fr_1fr_auto] lg:items-end"
+      style="animation-delay: 80ms"
+      role="search"
+      (ngSubmit)="search()"
+    >
+      <div>
+        <label class="field-label" for="home-q">{{ t('portal.home.q') }}</label>
+        <input
+          id="home-q"
+          class="field"
+          name="q"
+          type="search"
+          maxlength="80"
+          [placeholder]="t('portal.home.qPlaceholder')"
+          [(ngModel)]="q"
+        />
+      </div>
+      <div>
+        <label class="field-label" for="home-kind">{{ t('portal.home.kind') }}</label>
+        <select id="home-kind" class="field" name="kind" [(ngModel)]="kind">
+          <option value="">{{ t('portal.home.anyKind') }}</option>
+          @for (kind of kinds; track kind) {
+            <option [value]="kind">{{ t('portal.kinds.' + kind) }}</option>
+          }
+        </select>
+      </div>
+      <div>
+        <label class="field-label" for="home-state">{{ t('portal.home.state') }}</label>
+        <select
+          id="home-state"
+          class="field"
+          name="state"
+          [ngModel]="state()"
+          (ngModelChange)="onState($event)"
+        >
+          <option value="">{{ t('portal.home.anyState') }}</option>
+          @for (location of locations(); track location.state) {
+            <option [value]="location.state">{{ location.name }}</option>
+          }
+        </select>
+      </div>
+      <div>
+        <label class="field-label" for="home-city">{{ t('portal.home.city') }}</label>
+        <select id="home-city" class="field" name="city" [disabled]="!state()" [(ngModel)]="city">
+          <option value="">{{ t('portal.home.anyCity') }}</option>
+          @for (city of cities(); track city) {
+            <option [value]="city">{{ city }}</option>
+          }
+        </select>
+      </div>
+      <button type="submit" class="btn btn-primary w-full lg:w-auto">
+        <app-icon name="magnifying-glass" class="size-5" />
+        {{ t('portal.home.submit') }}
+      </button>
+    </form>
+
+    <p class="mt-6 flex max-w-[720px] items-start gap-2.5 text-[17px] font-semibold text-white">
+      <app-icon name="shield-check" class="mt-0.5 size-6 shrink-0 text-accent" />
+      {{ t('portal.home.noPayment') }}
+    </p>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container-z">
+    <app-error-note class="mb-8" [message]="error()" />
+
+    <div class="flex flex-wrap items-end justify-between gap-4">
+      <div class="section-head">
+        <p class="eyebrow">{{ t('portal.home.recentEyebrow') }}</p>
+        <h2 class="h2">{{ t('portal.home.recentTitle') }}</h2>
+      </div>
+      @if (products().length > 0) {
+        <a routerLink="/lentes" class="link inline-flex items-center gap-1">
+          {{ t('portal.home.recentAll') }}
+          <app-icon name="arrow-right" class="size-4" />
+        </a>
+      }
+    </div>
+
+    @if (loading()) {
+      <div class="mt-10 grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
+        @for (n of [1, 2, 3, 4]; track n) {
+          <div class="skeleton h-72 rounded-2xl"></div>
+        }
+      </div>
+    } @else if (products().length === 0) {
+      <div class="card mt-10 p-8">
+        <h3 class="h-app-3">{{ t('portal.home.recentEmpty') }}</h3>
+        <p class="mt-2 max-w-[520px] text-muted">{{ t('portal.home.recentEmptyText') }}</p>
+        <a routerLink="/para-opticas" class="btn btn-secondary mt-5">
+          {{ t('portal.home.recentEmptyCta') }}
+        </a>
+      </div>
+    } @else {
+      <ul class="mt-10 grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
+        @for (product of products(); track product.id) {
+          <li><app-portal-product-card [product]="product" /></li>
+        }
+      </ul>
+    }
+  </div>
+</section>
+
+<section class="section bg-surface">
+  <div class="container-z">
+    <div class="flex flex-wrap items-end justify-between gap-4">
+      <div class="section-head">
+        <p class="eyebrow">{{ t('portal.home.opticasEyebrow') }}</p>
+        <h2 class="h2">{{ t('portal.home.opticasTitle') }}</h2>
+      </div>
+      @if (opticas().length > 0) {
+        <a routerLink="/opticas" class="link inline-flex items-center gap-1">
+          {{ t('portal.home.opticasAll') }}
+          <app-icon name="arrow-right" class="size-4" />
+        </a>
+      }
+    </div>
+
+    @if (loading()) {
+      <div class="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        @for (n of [1, 2, 3]; track n) {
+          <div class="skeleton h-40 rounded-2xl"></div>
+        }
+      </div>
+    } @else if (opticas().length === 0) {
+      <div class="card mt-10 p-8">
+        <h3 class="h-app-3">{{ t('portal.home.opticasEmpty') }}</h3>
+        <p class="mt-2 max-w-[520px] text-muted">{{ t('portal.home.opticasEmptyText') }}</p>
+      </div>
+    } @else {
+      <ul class="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        @for (optica of opticas(); track optica.slug) {
+          <li><app-portal-optica-card [optica]="optica" /></li>
+        }
+      </ul>
+    }
+  </div>
+</section>
+
+<section class="section">
+  <div class="container-z">
+    <div class="section-head">
+      <p class="eyebrow">{{ t('portal.home.howEyebrow') }}</p>
+      <h2 class="h2">{{ t('portal.home.howTitle') }}</h2>
+    </div>
+    <ol class="mt-12 grid gap-10 lg:grid-cols-3 lg:gap-12">
+      @for (key of stepKeys; track key; let index = $index) {
+        <li class="border-t border-line-strong pt-6">
+          <span class="text-[40px] leading-none font-extrabold text-brand-fg tabular-nums">
+            {{ index + 1 }}
+          </span>
+          <h3 class="h3 mt-4">{{ t('portal.home.steps.' + key + '.title') }}</h3>
+          <p class="mt-2 text-[17px] text-muted">{{ t('portal.home.steps.' + key + '.text') }}</p>
+        </li>
+      }
+    </ol>
+    <p class="mt-12 max-w-[640px] text-[17px] font-semibold">{{ t('portal.home.noPayment') }}</p>
+  </div>
+</section>
+
+<section class="bg-brand-strong text-white">
+  <div class="container-z section grid items-center gap-8 lg:grid-cols-[1fr_auto]">
+    <div class="max-w-[640px]">
+      <p class="text-[13px] leading-none font-semibold tracking-[0.08em] text-accent uppercase">
+        {{ t('portal.home.ownersEyebrow') }}
+      </p>
+      <h2 class="h2 mt-3">{{ t('portal.home.ownersTitle') }}</h2>
+      <p class="mt-4 text-[17px] text-white/75">{{ t('portal.home.ownersText') }}</p>
+    </div>
+    <a routerLink="/para-opticas" class="btn btn-primary">{{ t('portal.home.ownersCta') }}</a>
+  </div>
+</section>

@@ -1,0 +1,271 @@
+<div class="page-narrow page-in">
+  <h1 class="page-title">{{ t('settings.optica.title') }}</h1>
+  <p class="mt-1 text-muted">{{ t('settings.optica.lead') }}</p>
+
+  @if (loading()) {
+    <div class="skeleton mt-6 h-40 rounded-2xl"></div>
+  } @else if (optica(); as optica) {
+    <section class="card mt-6 p-5">
+      <div class="flex items-start gap-4">
+        <span class="icon-box"><app-icon name="building-storefront" class="size-5" /></span>
+        <div class="min-w-0 flex-1">
+          <h2 class="font-semibold">{{ t('settings.optica.publish.title') }}</h2>
+          <p class="text-small mt-0.5 text-muted">
+            {{ t(optica.published ? 'settings.optica.publish.on' : 'settings.optica.publish.off') }}
+          </p>
+          @if (!canPublish() && !optica.published) {
+            <p class="text-small mt-2 text-warning-strong">
+              {{ t('settings.optica.publish.needsBranch') }}
+            </p>
+          }
+          @if (optica.published) {
+            <a
+              [href]="publicPath()"
+              target="_blank"
+              rel="noopener"
+              class="link text-small mt-2 inline-block"
+            >
+              {{ t('settings.optica.publish.view') }}
+            </a>
+          }
+        </div>
+        <button
+          type="button"
+          role="switch"
+          class="relative h-7 w-12 shrink-0 cursor-pointer rounded-full transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-50"
+          [class]="optica.published ? 'bg-success' : 'bg-line-strong'"
+          [attr.aria-checked]="optica.published"
+          [attr.aria-label]="t('settings.optica.publish.title')"
+          [disabled]="saving() || (!optica.published && !canPublish())"
+          (click)="togglePublished()"
+        >
+          <span
+            class="absolute top-0.5 left-0.5 size-6 rounded-full bg-white shadow-sm transition-transform duration-150"
+            [class]="optica.published ? 'translate-x-5' : ''"
+          ></span>
+        </button>
+      </div>
+    </section>
+
+    <form class="mt-4 space-y-4" (ngSubmit)="save()" novalidate>
+      <section class="card space-y-4 p-5">
+        <h2 class="h-app-3">{{ t('settings.optica.profile') }}</h2>
+        <div class="flex items-center gap-4">
+          <div
+            class="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-line bg-surface"
+          >
+            @if (logoUrl(); as url) {
+              <img [src]="url" alt="" class="size-full object-contain" />
+            } @else {
+              <app-icon name="photo" class="size-7 text-subtle" />
+            }
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <label class="btn btn-secondary btn-sm" [class.opacity-50]="uploading()">
+              <input
+                type="file"
+                accept="image/*"
+                class="sr-only"
+                [disabled]="uploading()"
+                (change)="pickLogo($event)"
+              />
+              {{ t(logoUrl() ? 'settings.optica.logoChange' : 'settings.optica.logoUpload') }}
+            </label>
+            @if (logoUrl()) {
+              <button type="button" class="btn btn-ghost btn-sm" (click)="removeLogo()">
+                {{ t('settings.optica.logoRemove') }}
+              </button>
+            }
+          </div>
+        </div>
+        <div>
+          <label class="field-label" for="optica-name">{{ t('settings.optica.name') }}</label>
+          <input
+            id="optica-name"
+            class="field"
+            name="name"
+            [(ngModel)]="form.name"
+            maxlength="120"
+            required
+          />
+        </div>
+        <div>
+          <label class="field-label" for="optica-description">{{
+            t('settings.optica.description')
+          }}</label>
+          <textarea
+            id="optica-description"
+            class="field"
+            name="description"
+            rows="4"
+            maxlength="1000"
+            [(ngModel)]="form.description"
+          ></textarea>
+          <p class="field-hint">{{ t('settings.optica.descriptionHint') }}</p>
+        </div>
+      </section>
+
+      <section class="card space-y-4 p-5">
+        <h2 class="h-app-3">{{ t('settings.optica.contact') }}</h2>
+        <div class="grid gap-4 sm:grid-cols-2">
+          <div>
+            <label class="field-label" for="optica-phone">{{ t('settings.optica.phone') }}</label>
+            <input
+              id="optica-phone"
+              class="field"
+              name="phone"
+              type="tel"
+              inputmode="tel"
+              maxlength="20"
+              [(ngModel)]="form.phone"
+            />
+          </div>
+          <div>
+            <label class="field-label" for="optica-whatsapp">{{
+              t('settings.optica.whatsapp')
+            }}</label>
+            <input
+              id="optica-whatsapp"
+              class="field"
+              name="whatsapp"
+              type="tel"
+              inputmode="tel"
+              maxlength="20"
+              [(ngModel)]="form.whatsapp"
+            />
+            <p class="field-hint">{{ t('settings.optica.whatsappHint') }}</p>
+          </div>
+          <div>
+            <label class="field-label" for="optica-email">{{
+              t('settings.optica.contactEmail')
+            }}</label>
+            <input
+              id="optica-email"
+              class="field"
+              name="contactEmail"
+              type="email"
+              maxlength="120"
+              [(ngModel)]="form.contactEmail"
+            />
+          </div>
+          <div>
+            <label class="field-label" for="optica-website">{{
+              t('settings.optica.website')
+            }}</label>
+            <input
+              id="optica-website"
+              class="field"
+              name="website"
+              maxlength="160"
+              [(ngModel)]="form.website"
+            />
+          </div>
+        </div>
+      </section>
+
+      <section class="card space-y-4 p-5">
+        <h2 class="h-app-3">{{ t('settings.optica.reservations') }}</h2>
+        <div class="grid gap-4 sm:grid-cols-2">
+          <div>
+            <label class="field-label" for="optica-hours">{{
+              t('settings.optica.reservationHours')
+            }}</label>
+            <input
+              id="optica-hours"
+              class="field"
+              name="reservationHours"
+              type="number"
+              min="2"
+              max="336"
+              [(ngModel)]="form.reservationHours"
+            />
+            <p class="field-hint">{{ t('settings.optica.reservationHoursHint') }}</p>
+          </div>
+          <div>
+            <label class="field-label" for="optica-max">{{ t('settings.optica.maxActive') }}</label>
+            <input
+              id="optica-max"
+              class="field"
+              name="maxActiveReservations"
+              type="number"
+              min="1"
+              max="10"
+              [(ngModel)]="form.maxActiveReservations"
+            />
+            <p class="field-hint">{{ t('settings.optica.maxActiveHint') }}</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="card space-y-4 p-5">
+        <div>
+          <h2 class="h-app-3">{{ t('settings.optica.fiscal') }}</h2>
+          <p class="text-small mt-0.5 text-muted">{{ t('settings.optica.fiscalLead') }}</p>
+        </div>
+        <div class="grid gap-4 sm:grid-cols-2">
+          <div>
+            <label class="field-label" for="fiscal-rfc">{{ t('settings.optica.rfc') }}</label>
+            <input
+              id="fiscal-rfc"
+              class="field uppercase"
+              name="rfc"
+              maxlength="13"
+              autocapitalize="characters"
+              [(ngModel)]="fiscal.rfc"
+            />
+          </div>
+          <div>
+            <label class="field-label" for="fiscal-name">{{
+              t('settings.optica.legalName')
+            }}</label>
+            <input
+              id="fiscal-name"
+              class="field"
+              name="legalName"
+              maxlength="200"
+              [(ngModel)]="fiscal.legalName"
+            />
+          </div>
+          <div>
+            <label class="field-label" for="fiscal-regime">{{
+              t('settings.optica.taxRegime')
+            }}</label>
+            <input
+              id="fiscal-regime"
+              class="field"
+              name="taxRegime"
+              inputmode="numeric"
+              maxlength="3"
+              placeholder="612"
+              [(ngModel)]="fiscal.taxRegime"
+            />
+          </div>
+          <div>
+            <label class="field-label" for="fiscal-cp">{{
+              t('settings.optica.fiscalPostalCode')
+            }}</label>
+            <input
+              id="fiscal-cp"
+              class="field"
+              name="fiscalPostalCode"
+              inputmode="numeric"
+              maxlength="5"
+              [(ngModel)]="fiscal.postalCode"
+            />
+          </div>
+        </div>
+      </section>
+
+      <app-error-note [message]="error()" />
+      <button
+        type="submit"
+        class="btn btn-dark w-full sm:w-auto"
+        [disabled]="saving() || form.name.trim().length < 2"
+      >
+        {{ t('settings.optica.save') }}
+      </button>
+    </form>
+  } @else {
+    <app-error-note class="mt-6" [message]="error()" />
+  }
+</div>

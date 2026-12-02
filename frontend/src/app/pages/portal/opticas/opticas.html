@@ -1,0 +1,114 @@
+<div class="container-z page-in pt-24 pb-16 lg:pt-28 lg:pb-24">
+  <div class="mb-8 max-w-[640px]">
+    <h1 class="h1">{{ t('portal.opticas.title') }}</h1>
+    <p class="mt-3 text-[17px] text-muted">{{ t('portal.opticas.lead') }}</p>
+  </div>
+
+  <form
+    class="grid gap-3 md:grid-cols-[1.4fr_1fr_1fr_auto] md:items-end"
+    role="search"
+    (submit)="submit($event, searchInput.value)"
+  >
+    <div>
+      <label class="field-label" for="opticas-q">{{ t('portal.opticas.q') }}</label>
+      <div class="relative">
+        <app-icon
+          name="magnifying-glass"
+          class="pointer-events-none absolute top-1/2 left-3.5 size-5 -translate-y-1/2 text-subtle"
+        />
+        <input
+          #searchInput
+          id="opticas-q"
+          class="field pl-11"
+          type="search"
+          maxlength="80"
+          [value]="q()"
+          [placeholder]="t('portal.opticas.qPlaceholder')"
+        />
+      </div>
+    </div>
+    <div>
+      <label class="field-label" for="opticas-state">{{ t('portal.filters.state') }}</label>
+      <select
+        id="opticas-state"
+        class="field"
+        [ngModel]="state()"
+        (ngModelChange)="set({ state: $event })"
+      >
+        <option value="">{{ t('portal.filters.anyState') }}</option>
+        @for (location of locations(); track location.state) {
+          <option [value]="location.state">{{ location.name }}</option>
+        }
+      </select>
+    </div>
+    <div>
+      <label class="field-label" for="opticas-city">{{ t('portal.filters.city') }}</label>
+      <select
+        id="opticas-city"
+        class="field"
+        [disabled]="!state()"
+        [ngModel]="city()"
+        (ngModelChange)="set({ city: $event })"
+      >
+        <option value="">{{ t('portal.filters.anyCity') }}</option>
+        @for (item of cities(); track item) {
+          <option [value]="item">{{ item }}</option>
+        }
+      </select>
+    </div>
+    <button type="submit" class="btn btn-dark">{{ t('common.search') }}</button>
+  </form>
+
+  <p class="mt-6 text-[15px] text-muted" aria-live="polite">
+    @if (!list.loading()) {
+      {{ total() }}
+    }
+  </p>
+  <app-error-note class="mt-4" [message]="list.error()" />
+
+  @if (list.loading()) {
+    <div class="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+      @for (n of [1, 2, 3]; track n) {
+        <div class="skeleton h-40 rounded-2xl"></div>
+      }
+    </div>
+  } @else if (list.items().length === 0 && !list.error()) {
+    <div class="card mt-5 p-8">
+      @if (hasFilters()) {
+        <h2 class="h-app-3">{{ t('portal.opticas.emptyFiltered') }}</h2>
+        <p class="mt-2 max-w-[460px] text-muted">{{ t('portal.opticas.emptyFilteredText') }}</p>
+        <button
+          type="button"
+          class="btn btn-secondary mt-5"
+          (click)="clear(); searchInput.value = ''"
+        >
+          {{ t('portal.filters.clear') }}
+        </button>
+      } @else {
+        <h2 class="h-app-3">{{ t('portal.opticas.empty') }}</h2>
+        <p class="mt-2 max-w-[460px] text-muted">{{ t('portal.opticas.emptyText') }}</p>
+      }
+    </div>
+  } @else {
+    <ul class="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+      @for (optica of list.items(); track optica.slug) {
+        <li class="list-in"><app-portal-optica-card [optica]="optica" /></li>
+      }
+    </ul>
+    @if (!list.done()) {
+      <div class="mt-8 flex justify-center">
+        <button
+          type="button"
+          class="btn btn-secondary"
+          [disabled]="list.loadingMore()"
+          (click)="list.loadMore()"
+        >
+          @if (list.loadingMore()) {
+            <span class="spinner"></span>
+          }
+          {{ t('common.seeMore') }}
+        </button>
+      </div>
+    }
+  }
+</div>
