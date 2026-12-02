@@ -1,6 +1,7 @@
 import { INestApplication, Logger, ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
+import { WsAdapter } from '@nestjs/platform-ws';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { json } from 'express';
@@ -10,10 +11,10 @@ import { AppModule } from './app.module';
 import { payloadEncryption } from './common/crypto/payload-encryption.middleware';
 
 /**
- * Tope del cuerpo JSON. Las fotos de los productos viajan en base64 (≈ 1.37× el archivo),
- * así que el límite por defecto de Express (100 kB) no alcanza.
+ * Tope del cuerpo JSON. Las fotos y los archivos viajan en base64 (≈ 1.37× el archivo) y,
+ * cifrados, otro tanto: un archivo de 10 MB necesita cerca de 18 MB.
  */
-export const JSON_BODY_LIMIT = '15mb';
+export const JSON_BODY_LIMIT = '20mb';
 
 export function configureApp(app: INestApplication): void {
   const config = app.get(ConfigService);
@@ -36,6 +37,7 @@ export function configureApp(app: INestApplication): void {
       required: config.get<string>('PAYLOAD_ENCRYPTION_REQUIRED') === 'true',
     }),
   );
+  app.useWebSocketAdapter(new WsAdapter(app));
   app.setGlobalPrefix('api');
   app.useGlobalPipes(
     new ValidationPipe({

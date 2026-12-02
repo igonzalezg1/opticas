@@ -21,6 +21,7 @@ import {
 import { Branch, StaffOption } from '../../core/models/models';
 import { Api } from '../../core/services/api';
 import { Auth } from '../../core/services/auth';
+import { liveRefresh } from '../../core/services/live-refresh';
 import { ClinicApi } from '../../core/services/clinic-api';
 import { Toasts } from '../../core/services/toast';
 import { addDays, weekdayDay, weekdayDayMonth, weekOf } from '../../core/utils/calendar';
@@ -155,6 +156,12 @@ export class AgendaPage {
 
   constructor() {
     void this.loadStaff();
+    liveRefresh(
+      'panel',
+      ['appointment.updated'],
+      () => this.refresh(),
+      (event) => event.branchId === this.branchId(),
+    );
     effect(() => {
       const branchId = this.branchId();
       const branches = this.branches();

@@ -122,6 +122,10 @@ export class Reservation {
   @Column({ type: 'int', nullable: true })
   saleId: number | null;
 
+  /** Cuándo se le avisó a quien apartó que le quedan pocas horas; solo se avisa una vez. */
+  @Column({ type: 'timestamptz', nullable: true })
+  expiryNoticeAt: Date | null;
+
   /** Aceptó el aviso de privacidad al apartar. */
   @Column({ type: 'timestamptz' })
   privacyAcceptedAt: Date;

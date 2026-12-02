@@ -19,6 +19,7 @@ import {
 import { Branch } from '../../core/models/models';
 import { Api } from '../../core/services/api';
 import { Auth } from '../../core/services/auth';
+import { liveRefresh } from '../../core/services/live-refresh';
 import { MoneyApi } from '../../core/services/money-api';
 import { Toasts } from '../../core/services/toast';
 import { moneyErrorMessage } from '../../core/utils/money-errors';
@@ -83,6 +84,7 @@ export class LabBoardPage {
 
   constructor() {
     void this.loadBranches();
+    liveRefresh('panel', ['lab.updated'], () => void this.load());
     effect(() => {
       this.branchId();
       this.debouncedSearch();

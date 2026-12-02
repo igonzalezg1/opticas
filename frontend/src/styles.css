@@ -416,9 +416,9 @@ h4 {
   transform: none;
 }
 
-/* Entrada de página: 12 px y 350 ms. */
+/* Entrada de página: 12 px y 350 ms. Sin `forwards`: un transform fijo rompe los `fixed` (modales) de dentro. */
 .page-in {
-  animation: fade-up 0.35s var(--ease-out-expo) both;
+  animation: fade-up 0.35s var(--ease-out-expo) backwards;
 }
 
 /* Modales: fondo con fade de 200 ms y panel que sube 24 px en 280 ms; salida en 200 ms. */

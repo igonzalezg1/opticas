@@ -17,6 +17,7 @@ import {
   registerOptica,
   repo,
   TestOptica,
+  uploadTestFile,
   UserRole,
 } from './helpers';
 
@@ -35,6 +36,7 @@ describe('Ventas y laboratorio (e2e)', () => {
   let cashier: { token: string; id: number };
   let optometrist: { token: string; id: number };
   let lab: { token: string; id: number };
+  let rxFileId: string;
   let frame: Product;
   let lens: Product;
   let patient: Patient;
@@ -99,6 +101,7 @@ describe('Ventas y laboratorio (e2e)', () => {
       UserRole.Optometrist,
     );
     lab = await addStaff(app, owner, 'l@norte.mx', UserRole.Lab);
+    rxFileId = await uploadTestFile(app, owner.token);
     frame = await newProduct(owner.opticaId, { name: 'Ray-Ban RB3025' });
     lens = await newProduct(owner.opticaId, {
       kind: 'lens',
@@ -491,6 +494,7 @@ describe('Ventas y laboratorio (e2e)', () => {
         status: 'sale',
         patientId: patient.id,
         prescription: rx,
+        prescriptionFileId: rxFileId,
         items: [
           { productId: frame.id, quantity: 1, warrantyMonths: 12 },
           {
@@ -687,6 +691,7 @@ describe('Ventas y laboratorio (e2e)', () => {
         status: 'sale',
         patientId: patient.id,
         prescription: rx,
+        prescriptionFileId: rxFileId,
         items: [{ productId: frame.id, quantity: 2 }],
         payments: [{ method: 'card', amount: 2000 }],
         labOrder: {},

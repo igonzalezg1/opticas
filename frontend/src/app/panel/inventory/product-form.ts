@@ -27,6 +27,7 @@ import { Api } from '../../core/services/api';
 import { mediaUrl } from '../../core/services/api-client';
 import { Auth } from '../../core/services/auth';
 import { CatalogApi } from '../../core/services/catalog-api';
+import { liveRefresh } from '../../core/services/live-refresh';
 import { Toasts } from '../../core/services/toast';
 import {
   moveItem,
@@ -163,6 +164,12 @@ export class ProductFormPage {
 
   constructor() {
     effect(() => void this.load(this.productId()));
+    liveRefresh(
+      'panel',
+      ['stock.updated'],
+      () => this.refreshStock(),
+      (event) => event.productId === this.productId(),
+    );
   }
 
   private async load(id: number | null): Promise<void> {
@@ -193,6 +200,16 @@ export class ProductFormPage {
       else this.loadError.set(apiErrorMessage(reason));
     } finally {
       this.loading.set(false);
+    }
+  }
+
+  private async refreshStock(): Promise<void> {
+    const id = this.productId();
+    if (id === null || this.loading()) return;
+    try {
+      this.product.set(await this.catalog.product(id));
+    } catch {
+      // La existencia se ve al recargar.
     }
   }
 

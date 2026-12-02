@@ -1,7 +1,6 @@
 import {
   ChangeDetectionStrategy,
   Component,
-  DestroyRef,
   ElementRef,
   computed,
   effect,
@@ -11,18 +10,22 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { t } from '../../../core/i18n/i18n';
+import { ChatMessageEvent, ChatReadEvent } from '../../../core/models/realtime';
+import { liveRefresh } from '../../../core/services/live-refresh';
+import { Inbox } from '../../../core/services/inbox';
+import { Realtime } from '../../../core/services/realtime';
 import { PortalApi } from '../../../core/services/portal-api';
+import { ChatMessage } from '../../../core/models/portal';
 import { apiErrorCode, apiErrorMessage } from '../../../core/utils/format';
 import {
   CHAT_MAX_LENGTH,
-  CHAT_POLL_MS,
   ChatDay,
   ChatEntry,
   groupByDay,
   isSendable,
-  lastServerId,
   localDay,
   mergeMessages,
 } from '../../../core/utils/reservation-chat';
@@ -31,7 +34,6 @@ import { ErrorNote } from '../error-note/error-note';
 import { Icon } from '../icon/icon';
 
 const QUICK_REPLIES = ['held', 'ready', 'prescription', 'schedule'] as const;
-const FULL_REFRESH_EVERY = 6;
 const STICK_DISTANCE_PX = 96;
 
 @Component({
@@ -43,6 +45,8 @@ const STICK_DISTANCE_PX = 96;
 })
 export class ReservationChat {
   private readonly portal = inject(PortalApi);
+  private readonly realtime = inject(Realtime);
+  private readonly inbox = inject(Inbox).feed('panel');
   protected readonly t = t;
   protected readonly maxLength = CHAT_MAX_LENGTH;
   protected readonly quickReplies = QUICK_REPLIES;
@@ -62,6 +66,7 @@ export class ReservationChat {
   protected readonly sendError = signal('');
   protected readonly serverClosed = signal(false);
   protected readonly unseen = signal(false);
+  protected readonly status = this.realtime.status('panel');
   protected draft = '';
   private readonly draftValue = signal('');
   protected readonly draftLength = computed(() => this.draftValue().trim().length);
@@ -77,8 +82,8 @@ export class ReservationChat {
   });
 
   private generation = 0;
-  private polling = false;
-  private ticks = 0;
+  private syncing = false;
+  private skippedEcho = false;
   private tempId = 0;
 
   constructor() {
@@ -86,15 +91,18 @@ export class ReservationChat {
       const id = this.reservationId();
       untracked(() => void this.start(id));
     });
-    const timer = setInterval(() => void this.poll(), CHAT_POLL_MS);
-    const onVisible = () => {
-      if (!document.hidden) void this.poll();
-    };
-    document.addEventListener('visibilitychange', onVisible);
-    inject(DestroyRef).onDestroy(() => {
-      clearInterval(timer);
-      document.removeEventListener('visibilitychange', onVisible);
+    effect((onCleanup) => {
+      onCleanup(this.inbox.watchChat(this.reservationId()));
     });
+    liveRefresh('panel', [], () => this.sync());
+    this.realtime
+      .on('panel', 'chat.message')
+      .pipe(takeUntilDestroyed())
+      .subscribe((event) => this.onMessage(event));
+    this.realtime
+      .on('panel', 'chat.read')
+      .pipe(takeUntilDestroyed())
+      .subscribe((event) => this.onRead(event));
   }
 
   private async start(id: number): Promise<void> {
@@ -121,32 +129,67 @@ export class ReservationChat {
     void this.start(this.reservationId());
   }
 
-  private async poll(): Promise<void> {
-    if (document.hidden || this.loading() || this.loadError() || this.polling) return;
+  private async sync(): Promise<void> {
+    if (this.loading() || this.loadError() || this.syncing) return;
     const generation = this.generation;
-    this.polling = true;
-    this.ticks++;
-    const full = this.ticks % FULL_REFRESH_EVERY === 0;
-    const last = lastServerId(this.entries());
+    this.syncing = true;
     try {
-      const messages = await this.portal.staffReservationMessages(
-        this.reservationId(),
-        full || last === 0 ? undefined : last,
-      );
-      if (generation !== this.generation || messages.length === 0) return;
-      const known = new Set(this.entries().map((entry) => entry.id));
-      const arrived = messages.some((message) => !known.has(message.id));
-      const stick = this.nearEnd();
-      this.entries.update((current) => mergeMessages(current, messages));
-      if (arrived) {
-        if (stick) this.scrollToEnd();
-        else this.unseen.set(true);
-      }
+      const messages = await this.portal.staffReservationMessages(this.reservationId());
+      if (generation !== this.generation) return;
+      this.absorb(messages);
     } catch {
-      // Una consulta fallida se reintenta sola en el siguiente ciclo.
+      // La siguiente reconexión o consulta lo reintenta.
     } finally {
-      this.polling = false;
+      this.syncing = false;
     }
+  }
+
+  private absorb(messages: ChatMessage[]): void {
+    const known = new Set(this.entries().map((entry) => entry.id));
+    const arrived = messages.some((message) => !known.has(message.id));
+    const stick = this.nearEnd();
+    this.entries.update((current) => mergeMessages(current, messages));
+    if (!arrived) return;
+    if (stick) this.scrollToEnd();
+    else this.unseen.set(true);
+  }
+
+  private onMessage(event: ChatMessageEvent): void {
+    if (event.reservationId !== this.reservationId() || this.loading()) return;
+    if (this.entries().some((entry) => entry.id === event.message.id)) return;
+    if (
+      event.message.sender === 'optica' &&
+      this.entries().some((entry) => entry.delivery === 'sending')
+    ) {
+      this.skippedEcho = true;
+      return;
+    }
+    this.absorb([event.message]);
+    if (event.message.sender === 'customer' && !document.hidden)
+      void this.markSeen(event.message.id);
+  }
+
+  private async markSeen(lastId: number): Promise<void> {
+    try {
+      await this.portal.staffReservationMessages(this.reservationId(), lastId);
+    } catch {
+      // Quedan por leer hasta la próxima vez que se abra.
+    }
+  }
+
+  private onRead(event: ChatReadEvent): void {
+    if (event.reservationId !== this.reservationId() || event.reader !== 'customer') return;
+    const readAt = new Date().toISOString();
+    this.entries.update((entries) =>
+      entries.map((entry) =>
+        entry.sender === 'optica' &&
+        entry.delivery === 'sent' &&
+        entry.id <= event.upToId &&
+        !entry.readAt
+          ? { ...entry, readAt }
+          : entry,
+      ),
+    );
   }
 
   protected onInput(): void {
@@ -207,6 +250,10 @@ export class ReservationChat {
         ),
       );
       this.scrollToEnd();
+      if (this.skippedEcho) {
+        this.skippedEcho = false;
+        void this.sync();
+      }
     } catch (reason) {
       if (generation !== this.generation) return;
       if (apiErrorCode(reason) === 'CHAT_CLOSED') {

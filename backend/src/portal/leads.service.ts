@@ -12,9 +12,12 @@ import { normalizePhone } from '../common/mexico';
 import { opticaOf } from '../common/optica-staff';
 import { Page, pageOf, toPage } from '../common/pagination';
 import { ProspectsService } from '../crm/prospects.service';
+import { InboxService, preview } from '../inbox/inbox.service';
 import { Product } from '../inventory/product.entity';
 import { StockService } from '../inventory/stock.service';
 import { Optica } from '../opticas/optica.entity';
+import { RealtimeService } from '../realtime/realtime.service';
+import { UserRole } from '../users/user.entity';
 import { CreateLeadDto } from './dto/public.dto';
 import { LeadListQueryDto, UpdateLeadDto } from './dto/staff.dto';
 import { Lead, LeadStatus } from './lead.entity';
@@ -42,6 +45,8 @@ export class LeadsService {
     private readonly catalog: PublicCatalogService,
     private readonly prospects: ProspectsService,
     private readonly stock: StockService,
+    private readonly realtime: RealtimeService,
+    private readonly inbox: InboxService,
   ) {}
 
   async create(dto: CreateLeadDto): Promise<{ received: true }> {
@@ -105,6 +110,34 @@ export class LeadsService {
         refType: 'lead',
         refId: lead.id,
       });
+      this.realtime.publish(
+        {
+          type: 'lead.created',
+          data: { leadId: lead.id, branchId: lead.branchId },
+          audience: {
+            kind: 'optica',
+            opticaId: optica.id,
+            branchId: lead.branchId,
+          },
+        },
+        manager,
+      );
+      await this.inbox.notifyStaff(
+        manager,
+        {
+          opticaId: optica.id,
+          branchId: lead.branchId,
+          roles: [UserRole.Owner, UserRole.Seller],
+        },
+        {
+          type: 'lead.new',
+          title: 'Contacto nuevo del portal',
+          body: `${lead.name} dejó sus datos${lead.message ? `: ${preview(lead.message)}` : ' para que lo contacten'}.`,
+          refType: 'lead',
+          refId: lead.id,
+          data: { branchId: lead.branchId },
+        },
+      );
     });
     return { received: true };
   }

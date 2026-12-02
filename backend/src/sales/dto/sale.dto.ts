@@ -9,6 +9,7 @@ import {
   IsNumber,
   IsOptional,
   IsString,
+  IsUUID,
   Max,
   MaxLength,
   Min,
@@ -127,6 +128,11 @@ class SaleBodyDto {
   @Type(() => PrescriptionDto)
   prescription?: PrescriptionDto;
 
+  /** Archivo de `POST /files`: la receta firmada. Obligatorio con una receta capturada a mano. */
+  @IsOptional()
+  @IsUUID()
+  prescriptionFileId?: string | null;
+
   @IsOptional()
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
@@ -189,6 +195,10 @@ export class UpdateSaleDto extends SaleBodyDto {
 }
 
 export class ConvertSaleDto {
+  @IsOptional()
+  @IsUUID()
+  prescriptionFileId?: string;
+
   @IsOptional()
   @IsArray()
   @ArrayMaxSize(10)

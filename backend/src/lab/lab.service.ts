@@ -13,10 +13,13 @@ import { opticaOf } from '../common/optica-staff';
 import { Page, toPage, pageOf } from '../common/pagination';
 import { ProspectsService } from '../crm/prospects.service';
 import type { LensDetail, Prescription } from '../exams/prescription';
+import { FilesService } from '../files/files.service';
+import { InboxService } from '../inbox/inbox.service';
 import { StockService } from '../inventory/stock.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { Optica } from '../opticas/optica.entity';
 import { Patient, patientFullName } from '../patients/patient.entity';
+import { RealtimeService } from '../realtime/realtime.service';
 import { toPrescription } from '../sales/dto/clinical.dto';
 import { scheduleWarrantyFollowUps } from '../sales/delivery';
 import { likePattern } from '../sales/branch-range';
@@ -74,7 +77,37 @@ export class LabService {
     private readonly prospects: ProspectsService,
     private readonly notifications: NotificationsService,
     private readonly branchService: BranchesService,
+    private readonly files: FilesService,
+    private readonly realtime: RealtimeService,
+    private readonly inbox: InboxService,
   ) {}
+
+  announce(
+    manager: EntityManager | undefined,
+    order: Pick<
+      LabOrder,
+      'id' | 'folio' | 'saleId' | 'opticaId' | 'branchId' | 'status'
+    >,
+  ): void {
+    this.realtime.publish(
+      {
+        type: 'lab.updated',
+        data: {
+          labOrderId: order.id,
+          folio: order.folio,
+          saleId: order.saleId,
+          branchId: order.branchId,
+          status: order.status,
+        },
+        audience: {
+          kind: 'optica',
+          opticaId: order.opticaId,
+          branchId: order.branchId,
+        },
+      },
+      manager,
+    );
+  }
 
   async createForSale(
     manager: EntityManager,
@@ -93,7 +126,7 @@ export class LabService {
       sale.branchId,
       'lab',
     );
-    return manager.save(
+    const order = await manager.save(
       manager.create(LabOrder, {
         opticaId: sale.opticaId,
         branchId: sale.branchId,
@@ -116,6 +149,25 @@ export class LabService {
         ],
       }),
     );
+    this.announce(manager, order);
+    await this.inbox.notifyStaff(
+      manager,
+      {
+        opticaId: order.opticaId,
+        branchId: order.branchId,
+        roles: [UserRole.Lab, UserRole.Owner],
+        exceptUserId: input.userId,
+      },
+      {
+        type: 'lab.new',
+        title: `Orden de laboratorio ${folio}`,
+        body: `Llegó la orden ${folio}${order.promisedOn ? ` para entregar el ${order.promisedOn}` : ''}.`,
+        refType: 'lab_order',
+        refId: order.id,
+        data: { branchId: order.branchId, saleId: order.saleId },
+      },
+    );
+    return order;
   }
 
   async createManual(user: AuthUser, dto: CreateLabOrderDto) {
@@ -142,12 +194,20 @@ export class LabService {
         (item) => item.kind === 'frame' || item.kind === 'sunglasses',
       );
       const lens = items.find((item) => item.kind === 'lens');
+      const prescription = dto.prescription
+        ? toPrescription(dto.prescription)
+        : sale.prescription;
+      if (prescription && !sale.examId && !sale.prescriptionFileId) {
+        throw new BadRequestException({
+          message:
+            'Adjunta la foto o el PDF de la receta firmada a la venta: la receta se capturó a mano.',
+          code: 'PRESCRIPTION_FILE_REQUIRED',
+        });
+      }
       const order = await this.createForSale(manager, {
         sale,
         userId: user.id,
-        prescription: dto.prescription
-          ? toPrescription(dto.prescription)
-          : sale.prescription,
+        prescription,
         labName: dto.labName,
         promisedOn: dto.promisedOn,
         frameDescription: dto.frameDescription ?? frame?.description ?? null,
@@ -249,10 +309,14 @@ export class LabService {
     const optica = await this.opticas.findOneByOrFail({ id: order.opticaId });
     const branch = await this.branches.findOneByOrFail({ id: order.branchId });
     const phone = order.patient?.phone ?? null;
+    const files = await this.files.references([
+      order.sale?.prescriptionFileId ?? null,
+    ]);
     return {
       ...this.summary(order, zones.get(order.branchId)),
       branch: { id: branch.id, name: branch.name },
       prescription: order.prescription,
+      prescriptionFile: files.get(order.sale?.prescriptionFileId ?? '') ?? null,
       lensDetail: order.lensDetail,
       notes: order.notes,
       sale: {
@@ -296,6 +360,7 @@ export class LabService {
     }
     if (dto.lensDetail !== undefined) order.lensDetail = dto.lensDetail;
     await this.orders.save(order);
+    this.announce(undefined, order);
     return this.get(user, id);
   }
 
@@ -329,6 +394,26 @@ export class LabService {
         message = await this.onReady(manager, order, branch, now);
       }
       await manager.save(order);
+      this.announce(manager, order);
+      if (dto.status === 'ready') {
+        await this.inbox.notifyStaff(
+          manager,
+          {
+            opticaId,
+            branchId: order.branchId,
+            roles: [UserRole.Owner, UserRole.Seller],
+            exceptUserId: user.id,
+          },
+          {
+            type: 'lab.ready',
+            title: `Trabajo listo ${order.folio}`,
+            body: `El trabajo ${order.folio} ya está listo para entregar al cliente.`,
+            refType: 'lab_order',
+            refId: order.id,
+            data: { branchId: order.branchId, saleId: order.saleId },
+          },
+        );
+      }
       if (dto.status === 'delivered') {
         await this.onDelivered(manager, order, branch, now);
       }

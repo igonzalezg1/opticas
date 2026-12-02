@@ -33,6 +33,7 @@ export function validateEnv(env: Env): Env {
     'TRUST_PROXY',
     'THROTTLE_LIMIT',
     'SMTP_PORT',
+    'REALTIME_HEARTBEAT_MS',
   ]) {
     if (isSet(env[name]) && !/^\d+$/.test(env[name])) {
       problems.push(`${name} debe ser un número entero`);

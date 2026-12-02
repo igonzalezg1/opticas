@@ -10,6 +10,7 @@ import { api } from '../../core/services/api';
 import { useAuth } from '../../core/services/auth';
 import { moneyApi } from '../../core/services/money-api';
 import { RootStackParamList } from '../../core/services/navigation';
+import { useLiveRefresh } from '../../core/services/live-refresh';
 import { usePaged } from '../../core/services/use-paged';
 import { pesos } from '../../core/utils/mexico';
 import { can, formatDateTime } from '../../core/utils/money';
@@ -19,6 +20,7 @@ import { Card } from '../../shared/components/card/card';
 import { ErrorNote } from '../../shared/components/error-note/error-note';
 import { MoneyChips } from '../../shared/components/money-chips/money-chips';
 import { MoneyDayField } from '../../shared/components/money-day-field/money-day-field';
+import { InboxBell } from '../../shared/components/inbox-bell/inbox-bell';
 import { Screen } from '../../shared/components/screen/screen';
 import { SaleStatusBadge } from '../../shared/components/sale-status/sale-status';
 import { Select } from '../../shared/components/select/select';
@@ -81,6 +83,7 @@ export function SalesPage() {
     [query]
   );
   const list = usePaged(fetchPage);
+  useLiveRefresh(['sale.updated'], list.refreshAll);
 
   const showBranchFilter = user?.branchId == null && branches.length > 1;
   const filtered =
@@ -110,6 +113,7 @@ export function SalesPage() {
           </AppText>
           <AppText style={styles.muted}>{t('sales.list.lead')}</AppText>
         </View>
+        <InboxBell />
       </View>
       {canSell ? (
         <Button

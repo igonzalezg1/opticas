@@ -17,6 +17,8 @@ import { BCRYPT_ROUNDS } from '../common/passwords';
 import { FollowUp } from '../crm/follow-up.entity';
 import { ProspectsService } from '../crm/prospects.service';
 import { Exam } from '../exams/exam.entity';
+import { InboxService } from '../inbox/inbox.service';
+import { UserNotification } from '../inbox/user-notification.entity';
 import { Product } from '../inventory/product.entity';
 import { Stock } from '../inventory/stock.entity';
 import { StockService } from '../inventory/stock.service';
@@ -25,6 +27,7 @@ import { Patient } from '../patients/patient.entity';
 import { ReservationMessage } from '../portal/reservation-message.entity';
 import { Reservation } from '../portal/reservation.entity';
 import { newReservationCode } from '../portal/reservations.service';
+import type { RealtimeService } from '../realtime/realtime.service';
 import { User, UserRole } from '../users/user.entity';
 import dataSource from './data-source';
 import { seedDemoCatalog } from './demo-catalog';
@@ -72,7 +75,15 @@ async function seedDemoCustomer(
     .getOne();
   if (!frame) return false;
 
-  const stock = new StockService(connection);
+  const realtime = {
+    publish: () => undefined,
+    afterCommit: () => undefined,
+  } as unknown as RealtimeService;
+  const stock = new StockService(
+    connection,
+    realtime,
+    new InboxService(connection.getRepository(UserNotification), realtime),
+  );
   const now = new Date();
   await stock.transaction(async (manager) => {
     const customer = await manager.save(
@@ -196,6 +207,103 @@ async function seedDemoCustomer(
   return true;
 }
 
+/** Avisos de ejemplo para la óptica y el cliente de demostración, coherentes con su apartado. */
+async function seedDemoNotifications(
+  connection: DataSource,
+  optica: Optica,
+): Promise<void> {
+  const users = connection.getRepository(User);
+  const customer = await users.findOneBy({ email: DEMO_CUSTOMER_EMAIL });
+  const owner = await users.findOneBy({ email: DEMO_EMAIL });
+  if (!customer || !owner) return;
+  const reservation = await connection.getRepository(Reservation).findOne({
+    where: { customerUserId: customer.id, opticaId: optica.id },
+    order: { id: 'ASC' },
+  });
+  if (!reservation) return;
+  const notifications = connection.getRepository(UserNotification);
+  if (
+    await notifications.existsBy({
+      userId: owner.id,
+      refType: 'reservation',
+      refId: reservation.id,
+    })
+  ) {
+    return;
+  }
+  const [product, branch] = await Promise.all([
+    connection.getRepository(Product).findOneByOrFail({
+      id: reservation.productId,
+    }),
+    connection.getRepository(Branch).findOneByOrFail({
+      id: reservation.branchId,
+    }),
+  ]);
+  const pickup = await connection
+    .getRepository(Appointment)
+    .findOneBy({ reservationId: reservation.id });
+  const now = Date.now();
+  const ago = (minutes: number) => new Date(now - minutes * 60_000);
+  const data = { code: reservation.code, branchId: reservation.branchId };
+  const ref = { opticaId: optica.id, refType: 'reservation', data };
+  await notifications.save([
+    notifications.create({
+      ...ref,
+      userId: owner.id,
+      type: 'reservation.new',
+      title: `Apartado nuevo ${reservation.code}`,
+      body: `${customer.name} apartó ${product.name} en ${branch.name}.`,
+      refId: reservation.id,
+      readAt: ago(30),
+      createdAt: ago(60),
+    }),
+    ...(pickup
+      ? [
+          notifications.create({
+            opticaId: optica.id,
+            userId: owner.id,
+            type: 'appointment.scheduled',
+            title: `Cita para recoger: ${reservation.code}`,
+            body: `${customer.name} agendó su cita para recoger ${reservation.code}.`,
+            refType: 'appointment',
+            refId: pickup.id,
+            data,
+            createdAt: ago(20),
+          }),
+        ]
+      : []),
+    notifications.create({
+      ...ref,
+      userId: owner.id,
+      type: 'reservation.message',
+      title: `Mensaje nuevo en ${reservation.code}`,
+      body: `${customer.name}: Perfecto, paso mañana a mediodía.`,
+      refId: reservation.id,
+      dedupeKey: `chat:${reservation.id}`,
+      createdAt: ago(5),
+    }),
+    notifications.create({
+      ...ref,
+      userId: customer.id,
+      type: 'reservation.confirmed',
+      title: 'Apartado confirmado',
+      body: `${optica.name} confirmó tu apartado ${reservation.code}. Te esperamos en ${branch.name}.`,
+      refId: reservation.id,
+      createdAt: ago(25),
+    }),
+    notifications.create({
+      ...ref,
+      userId: customer.id,
+      type: 'reservation.message',
+      title: `${optica.name} te escribió`,
+      body: `Sobre tu apartado ${reservation.code}: Claro, ya quedó confirmado. Te esperamos en la sucursal Centro.`,
+      refId: reservation.id,
+      readAt: ago(8),
+      createdAt: ago(10),
+    }),
+  ]);
+}
+
 export async function seedDemo(
   connection: DataSource,
   password: string,
@@ -215,14 +323,13 @@ export async function seedDemo(
       });
       await seedDemoCatalog(manager, existing.id, branches);
     });
-    return {
-      opticaCreated: false,
-      customerCreated: await seedDemoCustomer(
-        connection,
-        existing,
-        await bcrypt.hash(password, BCRYPT_ROUNDS),
-      ),
-    };
+    const customerCreated = await seedDemoCustomer(
+      connection,
+      existing,
+      await bcrypt.hash(password, BCRYPT_ROUNDS),
+    );
+    await seedDemoNotifications(connection, existing);
+    return { opticaCreated: false, customerCreated };
   }
 
   const created = await connection.transaction(async (manager) => {
@@ -357,14 +464,13 @@ export async function seedDemo(
     ]);
     return optica;
   });
-  return {
-    opticaCreated: true,
-    customerCreated: await seedDemoCustomer(
-      connection,
-      created,
-      await bcrypt.hash(password, BCRYPT_ROUNDS),
-    ),
-  };
+  const customerCreated = await seedDemoCustomer(
+    connection,
+    created,
+    await bcrypt.hash(password, BCRYPT_ROUNDS),
+  );
+  await seedDemoNotifications(connection, created);
+  return { opticaCreated: true, customerCreated };
 }
 
 if (require.main === module) {

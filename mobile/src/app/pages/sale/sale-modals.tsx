@@ -28,6 +28,7 @@ import {
   newPaymentLine,
 } from '../../shared/components/sale-payment-lines/sale-payment-lines';
 import { TextField } from '../../shared/components/text-field/text-field';
+import { SaleRxFile, saleFileMissing } from './sale-rx-file';
 import { colors, themed } from '../../shared/theme';
 
 interface BaseProps {
@@ -299,8 +300,14 @@ export function ConvertModal({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
+  const handwritten = hasRx && !sale.examId;
+
   const convert = () =>
     action.run(async () => {
+      if (saleFileMissing(sale)) {
+        action.setError(t('sales.detail.rxFile.missing'));
+        return;
+      }
       if (!(await cashIsOpen(sale, lines))) {
         action.setCashClosed(true);
         action.setError(t('sales.errors.CASH_CLOSED'));
@@ -327,6 +334,7 @@ export function ConvertModal({
     <Modal open={open} title={t('sales.detail.convert.title')} onClose={onClose}>
       <View style={styles.body}>
         <AppText style={styles.muted}>{t('sales.detail.convert.text')}</AppText>
+        {handwritten ? <SaleRxFile sale={sale} hint="convertNeeds" onSale={onSale} /> : null}
         <View>
           <AppText weight="semibold">{t('sales.pos.pay.title')}</AppText>
           <AppText variant="small" style={styles.muted}>
@@ -373,7 +381,7 @@ export function ConvertModal({
   );
 }
 
-export function LabModal({ sale, open, onClose }: Omit<BaseProps, 'onSale'>) {
+export function LabModal({ sale, open, onClose, onSale }: BaseProps) {
   const toasts = useToasts();
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const action = useAction(onClose);
@@ -401,6 +409,9 @@ export function LabModal({ sale, open, onClose }: Omit<BaseProps, 'onSale'>) {
     <Modal open={open} title={t('sales.detail.lab.title')} onClose={onClose}>
       <View style={styles.body}>
         <AppText style={styles.muted}>{t('sales.detail.lab.text')}</AppText>
+        {prescriptionHasData(sale.prescription) && !sale.examId ? (
+          <SaleRxFile sale={sale} hint="labNeeds" onSale={onSale} />
+        ) : null}
         <TextField
           label={t('sales.pos.lab.labName')}
           maxLength={80}
@@ -434,6 +445,10 @@ export function LabModal({ sale, open, onClose }: Omit<BaseProps, 'onSale'>) {
             disabled={action.saving}
             onPress={() =>
               action.run(async () => {
+                if (saleFileMissing(sale)) {
+                  action.setError(t('sales.detail.rxFile.missing'));
+                  return;
+                }
                 const order = await moneyApi.createLabOrder({
                   saleId: sale.id,
                   ...(draft.labName.trim() ? { labName: draft.labName.trim() } : {}),

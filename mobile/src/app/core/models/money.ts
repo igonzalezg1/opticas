@@ -111,6 +111,13 @@ export interface LabOrderDraft {
   lensDetail?: LensDetail;
 }
 
+export interface StoredFileRef {
+  id: string;
+  name: string;
+  mime: string;
+  size: number;
+}
+
 export interface CreateSalePayload {
   status: 'quote' | 'sale';
   branchId?: number;
@@ -118,6 +125,7 @@ export interface CreateSalePayload {
   sellerId?: number;
   examId?: number;
   prescription?: Prescription;
+  prescriptionFileId?: string;
   reservationId?: number;
   discount?: number;
   notes?: string;
@@ -127,6 +135,7 @@ export interface CreateSalePayload {
 }
 
 export interface ConvertSalePayload {
+  prescriptionFileId?: string;
   payments?: PaymentPayload[];
   labOrder?: LabOrderDraft;
 }
@@ -186,6 +195,7 @@ export interface SaleDetail extends SaleSummary {
   branch: { id: number; name: string; timezone: string };
   examId: number | null;
   prescription: Prescription | null;
+  prescriptionFile: StoredFileRef | null;
   notes: string | null;
   cancelledAt: string | null;
   cancelReason: string | null;
@@ -291,6 +301,7 @@ export interface LabHistoryEntry {
 export interface LabOrderDetail extends LabOrderSummary {
   branch: { id: number; name: string };
   prescription: Prescription;
+  prescriptionFile: StoredFileRef | null;
   lensDetail: LensDetail;
   notes: string | null;
   sale: {

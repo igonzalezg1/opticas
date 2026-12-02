@@ -478,7 +478,7 @@
           }
         </section>
 
-        <section class="card p-5" aria-labelledby="pos-rx">
+        <section #rxSection class="card scroll-mt-20 p-5" aria-labelledby="pos-rx">
           <div class="flex flex-wrap items-start justify-between gap-3">
             <div>
               <h2 id="pos-rx" class="h-app-3">{{ t('sales.pos.rx.title') }}</h2>
@@ -523,6 +523,25 @@
           @if (rxOpen()) {
             <div class="mt-4">
               <app-rx-editor [(rx)]="rx" idPrefix="pos-rx" />
+            </div>
+            <div class="mt-5 border-t border-line pt-4">
+              <div class="flex flex-wrap items-center gap-2">
+                <h3 class="font-semibold">{{ t('sales.pos.rx.fileTitle') }}</h3>
+                <span class="badge" [class]="examId() ? 'badge-neutral' : 'badge-warning'">
+                  {{ examId() ? t('sales.pos.rx.fileOptional') : t('sales.pos.rx.fileRequired') }}
+                </span>
+              </div>
+              <p class="text-small mt-1 mb-3 text-muted">
+                {{
+                  examId() ? t('sales.pos.rx.fileWhyOptional') : t('sales.pos.rx.fileWhyRequired')
+                }}
+              </p>
+              <app-rx-file [(file)]="rxFile" [required]="false" [idPrefix]="'pos-rx-file'" />
+              @if (rxFileError()) {
+                <p class="note note-danger mt-2 items-center" role="alert">
+                  <app-icon name="exclamation-circle" class="size-5" />{{ rxFileError() }}
+                </p>
+              }
             </div>
           }
         </section>
@@ -683,6 +702,19 @@
             }
           </dl>
         </div>
+
+        @if (fileMissing()) {
+          <p class="note note-warning mt-4" role="status">
+            <app-icon name="exclamation-triangle" class="size-5" />
+            <span>
+              {{ t('sales.pos.rx.fileMissing') }}
+              <button type="button" class="link font-semibold" (click)="goToRx()">
+                {{ t('sales.pos.rx.fileGo') }}
+              </button>
+              <span class="mt-1 block">{{ t('sales.pos.rx.fileQuoteNote') }}</span>
+            </span>
+          </p>
+        }
 
         <div class="mt-6 grid gap-2">
           <button

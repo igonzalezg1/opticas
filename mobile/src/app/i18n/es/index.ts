@@ -24,6 +24,8 @@ import { invoices } from './invoices';
 import { reports } from './reports';
 import { customer } from './customer';
 import { admin } from './admin';
+import { inbox } from './inbox';
+import { realtime } from './realtime';
 
 export const es = {
   common,
@@ -52,6 +54,8 @@ export const es = {
   reports,
   customer,
   admin,
+  inbox,
+  realtime,
 };
 
 export type Dictionary = typeof es;

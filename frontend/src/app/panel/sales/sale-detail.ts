@@ -16,9 +16,11 @@ import {
   LensDetail,
   SaleDetail,
   SalePaymentView,
+  StoredFileRef,
   Ticket,
 } from '../../core/models/money';
 import { Auth } from '../../core/services/auth';
+import { liveRefresh } from '../../core/services/live-refresh';
 import { MoneyApi } from '../../core/services/money-api';
 import { Toasts } from '../../core/services/toast';
 import { apiErrorCode } from '../../core/utils/format';
@@ -29,6 +31,7 @@ import {
   PaymentLine,
   cashChange,
   hasCashPayment,
+  needsPrescriptionFile,
   paymentLinesToPayload,
   prescriptionHasData,
 } from '../../core/utils/sales';
@@ -36,6 +39,7 @@ import { ErrorNote } from '../../shared/components/error-note/error-note';
 import { Icon } from '../../shared/components/icon/icon';
 import { Modal } from '../../shared/components/modal/modal';
 import { MoneyPrint } from '../../shared/components/money-print/money-print';
+import { RxFile } from '../../shared/components/rx-file/rx-file';
 import { RxView } from '../../shared/components/rx-view/rx-view';
 import { SaleInvoiceForm } from '../../shared/components/sale-invoice-form/sale-invoice-form';
 import {
@@ -57,6 +61,7 @@ type SaleModal = 'pay' | 'void' | 'deliver' | 'cancel' | 'convert' | 'lab' | 'no
     Icon,
     Modal,
     MoneyPrint,
+    RxFile,
     RxView,
     SaleInvoiceForm,
     SalePaymentLines,
@@ -90,6 +95,7 @@ export class SaleDetailPage {
   protected readonly ticket = signal<Ticket | null>(null);
   protected readonly ticketLoading = signal(false);
   protected readonly cashClosed = signal(false);
+  protected readonly fileError = signal('');
 
   protected readonly payLines = signal<PaymentLine[]>([]);
   protected readonly convertLines = signal<PaymentLine[]>([]);
@@ -120,6 +126,23 @@ export class SaleDetailPage {
 
   protected readonly zone = computed(() => this.sale()?.branch.timezone ?? 'America/Mexico_City');
   protected readonly hasRx = computed(() => prescriptionHasData(this.sale()?.prescription));
+  protected readonly handwrittenRx = computed(
+    () => prescriptionHasData(this.sale()?.prescription) && !this.sale()?.examId,
+  );
+  protected readonly fileMissing = computed(() => {
+    const sale = this.sale();
+    return (
+      !!sale &&
+      needsPrescriptionFile({
+        prescription: sale.prescription,
+        examId: sale.examId,
+        fileId: sale.prescriptionFile?.id,
+      })
+    );
+  });
+  protected readonly canAttachFile = computed(
+    () => this.canSell() && this.sale()?.status !== 'cancelled',
+  );
   protected readonly activePayments = computed(
     () => this.sale()?.payments.filter((payment) => !payment.voidedAt) ?? [],
   );
@@ -134,10 +157,26 @@ export class SaleDetailPage {
   );
 
   constructor() {
+    liveRefresh(
+      'panel',
+      ['sale.updated'],
+      () => void this.refresh(),
+      (event) => event.saleId === this.sale()?.id,
+    );
     effect(() => {
       const id = Number(this.params()?.get('id'));
       if (id) untracked(() => void this.load(id));
     });
+  }
+
+  private async refresh(): Promise<void> {
+    const id = this.sale()?.id;
+    if (!id || this.saving()) return;
+    try {
+      this.sale.set(await this.api.sale(id));
+    } catch {
+      return;
+    }
   }
 
   private async load(id: number): Promise<void> {
@@ -167,6 +206,7 @@ export class SaleDetailPage {
     const sale = this.sale();
     if (!sale) return;
     this.actionError.set('');
+    this.fileError.set('');
     this.cashClosed.set(false);
     this.cancelReason = '';
     this.notesText = sale.notes ?? '';
@@ -273,9 +313,32 @@ export class SaleDetailPage {
     });
   }
 
+  protected async attachFile(file: StoredFileRef | null): Promise<void> {
+    const sale = this.sale();
+    if (!sale || file?.id === sale.prescriptionFile?.id) return;
+    this.fileError.set('');
+    try {
+      this.sale.set(await this.api.updateSalePrescriptionFile(sale.id, file?.id ?? null));
+      if (file) this.toasts.success(t('sales.detail.rxFile.toast'));
+    } catch (reason) {
+      this.fileError.set(moneyErrorMessage(reason));
+      try {
+        this.sale.set(await this.api.sale(sale.id));
+      } catch {
+        this.sale.set({ ...sale });
+      }
+    }
+  }
+
+  private blockedByMissingFile(): boolean {
+    if (!this.fileMissing()) return false;
+    this.fileError.set(t('sales.detail.rxFile.missing'));
+    return true;
+  }
+
   protected convert(): Promise<void> {
     const sale = this.sale();
-    if (!sale) return Promise.resolve();
+    if (!sale || this.blockedByMissingFile()) return Promise.resolve();
     return this.run(async () => {
       const lines = this.convertLines();
       if (!(await this.cashIsOpen(sale, lines))) return;
@@ -300,7 +363,7 @@ export class SaleDetailPage {
 
   protected createLab(): Promise<void> {
     const sale = this.sale();
-    if (!sale) return Promise.resolve();
+    if (!sale || this.blockedByMissingFile()) return Promise.resolve();
     return this.run(async () => {
       const draft = this.labDraft;
       const order = await this.api.createLabOrder({

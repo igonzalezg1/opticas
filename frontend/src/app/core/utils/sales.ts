@@ -267,3 +267,31 @@ export const LENS_TREATMENTS = [
   'hardCoat',
   'polarized',
 ] as const;
+
+export const RX_FILE_MAX_BYTES = 10 * 1024 * 1024;
+export const RX_FILE_MIMES = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'] as const;
+export const RX_FILE_ACCEPT = RX_FILE_MIMES.join(',');
+
+export type RxFileProblem = 'type' | 'size' | 'empty';
+
+export function rxFileProblem(file: { type: string; size: number }): RxFileProblem | null {
+  if (!(RX_FILE_MIMES as readonly string[]).includes(file.type)) return 'type';
+  if (file.size <= 0) return 'empty';
+  if (file.size > RX_FILE_MAX_BYTES) return 'size';
+  return null;
+}
+
+/** `true` cuando la receta es de otra parte (sin examen) y todavía no tiene el archivo firmado. */
+export function needsPrescriptionFile(input: {
+  prescription: Prescription | null | undefined;
+  examId: number | null | undefined;
+  fileId: string | null | undefined;
+}): boolean {
+  return prescriptionHasData(input.prescription) && !input.examId && !input.fileId;
+}
+
+export function formatFileSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}

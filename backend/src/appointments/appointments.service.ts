@@ -25,11 +25,14 @@ import type { AuthUser } from '../common/auth';
 import { addDays, localDate, localRange } from '../common/dates';
 import { normalizePhone } from '../common/mexico';
 import { opticaOf } from '../common/optica-staff';
+import { InboxService } from '../inbox/inbox.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { Optica } from '../opticas/optica.entity';
 import { Patient, patientFullName } from '../patients/patient.entity';
 import { PatientsService } from '../patients/patients.service';
 import { Reservation } from '../portal/reservation.entity';
+import { announceAppointment, announceReservation } from '../realtime/announce';
+import { RealtimeService } from '../realtime/realtime.service';
 import { User, UserRole } from '../users/user.entity';
 import { Appointment, AppointmentStatus } from './appointment.entity';
 import {
@@ -72,6 +75,8 @@ export class AppointmentsService implements OnModuleInit, OnModuleDestroy {
     private readonly patients: PatientsService,
     private readonly notifications: NotificationsService,
     private readonly config: ConfigService,
+    private readonly realtime: RealtimeService,
+    private readonly inbox: InboxService,
   ) {}
 
   onModuleInit(): void {
@@ -184,6 +189,7 @@ export class AppointmentsService implements OnModuleInit, OnModuleDestroy {
         createdByUserId: user.id,
       }),
     );
+    await this.announce(saved);
     return this.viewOf(opticaId, saved.id);
   }
 
@@ -230,6 +236,7 @@ export class AppointmentsService implements OnModuleInit, OnModuleDestroy {
     if (dto.type !== undefined) appointment.type = dto.type;
     if (dto.notes !== undefined) appointment.notes = dto.notes?.trim() || null;
     await this.appointments.save(appointment);
+    await this.announce(appointment);
     return this.viewOf(opticaId, id);
   }
 
@@ -247,6 +254,7 @@ export class AppointmentsService implements OnModuleInit, OnModuleDestroy {
     }
     appointment.status = dto.status;
     await this.appointments.save(appointment);
+    await this.announce(appointment);
     return this.viewOf(opticaId, id);
   }
 
@@ -357,6 +365,7 @@ export class AppointmentsService implements OnModuleInit, OnModuleDestroy {
     if (reminderSentAt) {
       await this.appointments.update({ id }, { reminderSentAt });
     }
+    await this.remindCustomersInApp([appointment]);
     return {
       sent: !!message,
       reminderSentAt,
@@ -430,7 +439,61 @@ export class AppointmentsService implements OnModuleInit, OnModuleDestroy {
         );
       }
     }
+    await this.remindCustomersInApp(due);
     return sent;
+  }
+
+  /** La campanita de quien apartó avisa de la cita para recoger, además del aviso por WhatsApp. */
+  private async remindCustomersInApp(
+    appointments: Appointment[],
+  ): Promise<void> {
+    const linked = appointments.filter((item) => item.reservationId);
+    if (!linked.length) return;
+    const [reservations, branches] = await Promise.all([
+      this.reservations.findBy({
+        id: In(linked.map((item) => item.reservationId as number)),
+      }),
+      this.branchRepo.findBy({
+        id: In([...new Set(linked.map((item) => item.branchId))]),
+      }),
+    ]);
+    for (const appointment of linked) {
+      const reservation = reservations.find(
+        (item) => item.id === appointment.reservationId,
+      );
+      const branch = branches.find((item) => item.id === appointment.branchId);
+      if (!reservation?.customerUserId || !branch) continue;
+      const day = formatLocalDay(appointment.startsAt, branch.timezone);
+      const time = formatLocalTime(appointment.startsAt, branch.timezone);
+      await this.appointments.manager.transaction((manager) =>
+        this.inbox.notify(manager, {
+          userIds: [reservation.customerUserId as number],
+          opticaId: reservation.opticaId,
+          type: 'appointment.reminder',
+          title: 'Recordatorio de tu cita',
+          body: `Te esperamos en ${branch.name} el ${day} a las ${time} para recoger tu apartado ${reservation.code}.`,
+          refType: 'reservation',
+          refId: reservation.id,
+          data: { code: reservation.code, appointmentId: appointment.id },
+        }),
+      );
+    }
+  }
+
+  private async announce(appointment: Appointment): Promise<void> {
+    announceAppointment(this.realtime, undefined, appointment);
+    if (!appointment.reservationId) return;
+    const reservation = await this.reservations.findOneBy({
+      id: appointment.reservationId,
+    });
+    if (reservation) {
+      announceReservation(
+        this.realtime,
+        undefined,
+        reservation,
+        reservation.status,
+      );
+    }
   }
 
   private async findOwned(opticaId: number, id: number): Promise<Appointment> {

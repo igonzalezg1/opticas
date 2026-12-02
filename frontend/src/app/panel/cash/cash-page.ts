@@ -14,6 +14,7 @@ import { CashSessionDetail, CashSessionSummary } from '../../core/models/money';
 import { Branch } from '../../core/models/models';
 import { Api } from '../../core/services/api';
 import { Auth } from '../../core/services/auth';
+import { liveRefresh } from '../../core/services/live-refresh';
 import { MoneyApi } from '../../core/services/money-api';
 import { Paged } from '../../core/services/paged';
 import { Toasts } from '../../core/services/toast';
@@ -77,6 +78,9 @@ export class CashPage {
 
   constructor() {
     void this.init();
+    liveRefresh('panel', ['sale.updated'], () => {
+      if (!this.loading()) void this.load();
+    });
     effect(() => {
       const branchId = this.branchId();
       if (this.branches().length === 0 && this.auth.user()?.branchId == null) return;

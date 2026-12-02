@@ -119,6 +119,20 @@
           <section class="card p-5" aria-labelledby="sd-rx">
             <h2 id="sd-rx" class="h-app-3 mb-3">{{ t('sales.detail.rx') }}</h2>
             <app-rx-view [rx]="sale.prescription" />
+            <div class="mt-5 border-t border-line pt-4">
+              <h3 class="mb-2 font-semibold">{{ t('sales.detail.rxFile.title') }}</h3>
+              @if (fileMissing()) {
+                <p class="text-small mb-3 text-muted">{{ t('sales.detail.rxFile.missing') }}</p>
+              }
+              <app-rx-file
+                [file]="sale.prescriptionFile"
+                [readonly]="!canAttachFile()"
+                [required]="!sale.examId"
+                idPrefix="sd-rx-file"
+                (fileChange)="attachFile($event)"
+              />
+              <app-error-note class="mt-2" [message]="modal() ? '' : fileError()" />
+            </div>
           </section>
         }
 
@@ -422,6 +436,21 @@
       [subtitle]="t('sales.detail.convert.text')"
       (closed)="closeModal()"
     >
+      @if (handwrittenRx()) {
+        <div class="mb-5">
+          <h3 class="font-semibold">{{ t('sales.detail.rxFile.title') }}</h3>
+          @if (fileMissing()) {
+            <p class="text-small mb-3 text-muted">{{ t('sales.detail.rxFile.convertNeeds') }}</p>
+          }
+          <app-rx-file
+            [file]="sale.prescriptionFile"
+            [required]="true"
+            idPrefix="cv-rx-file"
+            (fileChange)="attachFile($event)"
+          />
+          <app-error-note class="mt-2" [message]="fileError()" />
+        </div>
+      }
       <h3 class="font-semibold">{{ t('sales.pos.pay.title') }}</h3>
       <p class="text-small mb-3 text-muted">{{ t('sales.pos.pay.lead') }}</p>
       <app-sale-payment-lines [(lines)]="convertLines" [due]="sale.total" idPrefix="convert" />
@@ -471,6 +500,21 @@
       [subtitle]="t('sales.detail.lab.text')"
       (closed)="closeModal()"
     >
+      @if (handwrittenRx()) {
+        <div class="mb-4">
+          <h3 class="font-semibold">{{ t('sales.detail.rxFile.title') }}</h3>
+          @if (fileMissing()) {
+            <p class="text-small mb-3 text-muted">{{ t('sales.detail.rxFile.labNeeds') }}</p>
+          }
+          <app-rx-file
+            [file]="sale.prescriptionFile"
+            [required]="true"
+            idPrefix="lb-rx-file"
+            (fileChange)="attachFile($event)"
+          />
+          <app-error-note class="mt-2" [message]="fileError()" />
+        </div>
+      }
       <div class="grid gap-3 sm:grid-cols-2">
         <div>
           <label class="field-label" for="lb-name">{{ t('sales.pos.lab.labName') }}</label>
@@ -540,7 +584,7 @@
 @if (ticket(); as data) {
   <div class="hidden print:block">
     <app-money-print>
-      <app-sale-ticket [ticket]="data" />
+      <app-sale-ticket [ticket]="data" [signedRx]="!!sale()?.prescriptionFile" />
     </app-money-print>
   </div>
 }

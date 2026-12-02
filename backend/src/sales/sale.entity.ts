@@ -9,6 +9,7 @@ import {
   PrimaryGeneratedColumn,
 } from 'typeorm';
 import { MoneyColumn } from '../common/columns';
+import { StoredFile } from '../files/stored-file.entity';
 import type { LensDetail, Prescription } from '../exams/prescription';
 import type { ProductKind } from '../inventory/product.entity';
 import { Patient } from '../patients/patient.entity';
@@ -81,6 +82,15 @@ export class Sale {
   /** Copia de la receta al vender: no cambia aunque el examen se corrija después. */
   @Column({ type: 'jsonb', nullable: true })
   prescription: Prescription | null;
+
+  /** Foto o PDF de la receta firmada; obligatoria cuando la receta se capturó a mano. */
+  @Index()
+  @Column({ type: 'uuid', nullable: true })
+  prescriptionFileId: string | null;
+
+  @ManyToOne(() => StoredFile, { nullable: true, onDelete: 'SET NULL' })
+  @JoinColumn({ name: 'prescriptionFileId' })
+  prescriptionFile?: StoredFile | null;
 
   /** Si la venta nació de un apartado del portal. */
   @Column({ type: 'int', nullable: true })

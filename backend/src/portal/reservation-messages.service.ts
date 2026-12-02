@@ -1,15 +1,18 @@
 import { ConflictException, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, MoreThan, Repository } from 'typeorm';
+import { EntityManager, In, MoreThan, Repository } from 'typeorm';
 import { Branch } from '../branches/branch.entity';
 import type { AuthUser } from '../common/auth';
 import { localDate } from '../common/dates';
 import { ProspectsService } from '../crm/prospects.service';
 import { FollowUp } from '../crm/follow-up.entity';
+import { InboxService, preview } from '../inbox/inbox.service';
 import { Message } from '../notifications/message.entity';
 import { NotificationsService } from '../notifications/notifications.service';
 import { Optica } from '../opticas/optica.entity';
-import { User } from '../users/user.entity';
+import type { Audience } from '../realtime/events';
+import { RealtimeService } from '../realtime/realtime.service';
+import { User, UserRole } from '../users/user.entity';
 import {
   MessageSender,
   ReservationMessage,
@@ -21,6 +24,7 @@ const PAGE_SIZE = 200;
 const CHAT_GRACE_MS = 7 * 24 * 3_600_000;
 const NOTICE_EVERY_MS = 30 * 60_000;
 const NOTICE_TYPE = 'reservation_chat';
+const CHAT_NOTIFICATION = 'reservation.message';
 
 export interface ChatMessage {
   id: number;
@@ -45,6 +49,8 @@ export class ReservationMessagesService {
     private readonly reservations: ReservationsService,
     private readonly notifications: NotificationsService,
     private readonly prospects: ProspectsService,
+    private readonly inbox: InboxService,
+    private readonly realtime: RealtimeService,
   ) {}
 
   async listForCustomer(
@@ -53,7 +59,7 @@ export class ReservationMessagesService {
     after?: number,
   ): Promise<ChatMessage[]> {
     const reservation = await this.reservations.findOfCustomer(userId, code);
-    return this.read(reservation, 'customer', after);
+    return this.read(reservation, 'customer', userId, after);
   }
 
   async listForStaff(
@@ -62,7 +68,7 @@ export class ReservationMessagesService {
     after?: number,
   ): Promise<ChatMessage[]> {
     const reservation = await this.reservations.findOwned(user, id);
-    return this.read(reservation, 'optica', after);
+    return this.read(reservation, 'optica', user.id, after);
   }
 
   async sendAsCustomer(
@@ -72,8 +78,35 @@ export class ReservationMessagesService {
   ): Promise<ChatMessage> {
     const reservation = await this.reservations.findOfCustomer(userId, code);
     this.assertWritable(reservation);
-    const saved = await this.save(reservation, 'customer', userId, body);
+    const saved = await this.messages.manager.transaction(async (manager) => {
+      const message = await this.save(
+        manager,
+        reservation,
+        'customer',
+        userId,
+        body,
+      );
+      await this.inbox.notifyStaff(
+        manager,
+        {
+          opticaId: reservation.opticaId,
+          branchId: reservation.branchId,
+          roles: [UserRole.Owner, UserRole.Seller],
+        },
+        {
+          type: CHAT_NOTIFICATION,
+          title: `Mensaje nuevo en ${reservation.code}`,
+          body: `${reservation.customerName}: ${preview(message.body)}`,
+          refType: 'reservation',
+          refId: reservation.id,
+          data: { code: reservation.code, branchId: reservation.branchId },
+          dedupeKey: `chat:${reservation.id}`,
+        },
+      );
+      return message;
+    });
     await this.keepFollowUpPending(reservation);
+    await this.publish(reservation, saved);
     return (await this.views(reservation, 'customer', [saved]))[0];
   }
 
@@ -84,9 +117,61 @@ export class ReservationMessagesService {
   ): Promise<ChatMessage> {
     const reservation = await this.reservations.findOwned(user, id);
     this.assertWritable(reservation);
-    const saved = await this.save(reservation, 'optica', user.id, body);
+    const optica = await this.opticas.findOneByOrFail({
+      id: reservation.opticaId,
+    });
+    const saved = await this.messages.manager.transaction(async (manager) => {
+      const message = await this.save(
+        manager,
+        reservation,
+        'optica',
+        user.id,
+        body,
+      );
+      if (reservation.customerUserId) {
+        await this.inbox.notify(manager, {
+          userIds: [reservation.customerUserId],
+          opticaId: reservation.opticaId,
+          type: CHAT_NOTIFICATION,
+          title: `${optica.name} te escribió`,
+          body: `Sobre tu apartado ${reservation.code}: ${preview(message.body)}`,
+          refType: 'reservation',
+          refId: reservation.id,
+          data: { code: reservation.code, branchId: reservation.branchId },
+          dedupeKey: `chat:${reservation.id}`,
+        });
+      }
+      return message;
+    });
     await this.warnCustomer(reservation);
+    await this.publish(reservation, saved);
     return (await this.views(reservation, 'optica', [saved]))[0];
+  }
+
+  /** Cada parte recibe el mensaje como lo ve en sus rutas: el cliente, con el nombre de la óptica. */
+  private async publish(
+    reservation: Reservation,
+    message: ReservationMessage,
+  ): Promise<void> {
+    const [forCustomer] = await this.views(reservation, 'customer', [message]);
+    const [forStaff] = await this.views(reservation, 'optica', [message]);
+    const base = { reservationId: reservation.id, code: reservation.code };
+    if (reservation.customerUserId) {
+      this.realtime.publish({
+        type: 'chat.message',
+        data: { ...base, message: forCustomer },
+        audience: { kind: 'user', userId: reservation.customerUserId },
+      });
+    }
+    this.realtime.publish({
+      type: 'chat.message',
+      data: { ...base, message: forStaff },
+      audience: {
+        kind: 'optica',
+        opticaId: reservation.opticaId,
+        branchId: reservation.branchId,
+      },
+    });
   }
 
   /** Se escribe mientras el apartado esté activo y hasta 7 días después de resuelto. */
@@ -107,13 +192,14 @@ export class ReservationMessagesService {
   }
 
   private save(
+    manager: EntityManager,
     reservation: Reservation,
     sender: MessageSender,
     senderUserId: number,
     body: string,
   ): Promise<ReservationMessage> {
-    return this.messages.save(
-      this.messages.create({
+    return manager.save(
+      manager.create(ReservationMessage, {
         reservationId: reservation.id,
         opticaId: reservation.opticaId,
         sender,
@@ -128,6 +214,7 @@ export class ReservationMessagesService {
   private async read(
     reservation: Reservation,
     viewer: MessageSender,
+    viewerUserId: number,
     after?: number,
   ): Promise<ChatMessage[]> {
     const builder = this.messages
@@ -147,8 +234,43 @@ export class ReservationMessagesService {
         { readAt },
       );
       for (const row of unread) row.readAt = readAt;
+      this.announceRead(reservation, viewer, unread);
     }
+    await this.inbox.markReadByRef(
+      viewerUserId,
+      CHAT_NOTIFICATION,
+      'reservation',
+      reservation.id,
+    );
     return this.views(reservation, viewer, rows);
+  }
+
+  private announceRead(
+    reservation: Reservation,
+    reader: MessageSender,
+    read: ReservationMessage[],
+  ): void {
+    const audience: Audience | null =
+      reader === 'customer'
+        ? {
+            kind: 'optica',
+            opticaId: reservation.opticaId,
+            branchId: reservation.branchId,
+          }
+        : reservation.customerUserId
+          ? { kind: 'user', userId: reservation.customerUserId }
+          : null;
+    if (!audience) return;
+    this.realtime.publish({
+      type: 'chat.read',
+      data: {
+        reservationId: reservation.id,
+        code: reservation.code,
+        reader,
+        upToId: Math.max(...read.map((row) => row.id)),
+      },
+      audience,
+    });
   }
 
   private async views(

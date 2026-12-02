@@ -15,13 +15,14 @@ import { ReservationStatus, ReservationSummary, StaffReservation } from '../../c
 import { Api } from '../../core/services/api';
 import { mediaUrl } from '../../core/services/api-client';
 import { Auth } from '../../core/services/auth';
+import { liveRefresh } from '../../core/services/live-refresh';
 import { Paged } from '../../core/services/paged';
 import { PortalApi } from '../../core/services/portal-api';
 import { Toasts } from '../../core/services/toast';
 import { apiErrorCode, apiErrorMessage } from '../../core/utils/format';
 import { formatPhone, pesos } from '../../core/utils/mexico';
 import { isActiveReservation, timeLeft } from '../../core/utils/portal';
-import { INBOX_POLL_MS, previewMessage, sortByAttention } from '../../core/utils/reservation-chat';
+import { previewMessage, sortByAttention } from '../../core/utils/reservation-chat';
 import { sessionWhen } from '../../core/utils/dates';
 import { ErrorNote } from '../../shared/components/error-note/error-note';
 import { Icon } from '../../shared/components/icon/icon';
@@ -93,14 +94,12 @@ export class ReservationsInboxPage {
   constructor() {
     void this.init();
     const tick = setInterval(() => this.now.set(Date.now()), 30_000);
-    const refresh = setInterval(() => this.refreshVisible(), INBOX_POLL_MS);
-    const onVisible = () => this.refreshVisible();
-    document.addEventListener('visibilitychange', onVisible);
-    inject(DestroyRef).onDestroy(() => {
-      clearInterval(tick);
-      clearInterval(refresh);
-      document.removeEventListener('visibilitychange', onVisible);
-    });
+    inject(DestroyRef).onDestroy(() => clearInterval(tick));
+    liveRefresh(
+      'panel',
+      ['reservation.updated', 'chat.message', 'appointment.updated', 'lead.created'],
+      () => this.refreshVisible(),
+    );
     effect(() => {
       const query = {
         status: this.status() || undefined,
@@ -121,18 +120,21 @@ export class ReservationsInboxPage {
         .then((branches) => this.branches.set(branches))
         .catch(() => undefined),
       this.refreshSummary(),
-      this.portal
-        .leads({ status: 'new', limit: 1 })
-        .then((page) => this.newLeads.set(page.total))
-        .catch(() => undefined),
+      this.refreshLeads(),
     ]);
   }
 
   private refreshVisible(): void {
-    if (document.hidden) return;
     void this.refreshSummary();
-    if (!this.list.loading() && !this.list.loadingMore() && this.list.items().length <= 20) {
-      void this.list.refresh();
+    void this.refreshLeads();
+    if (!this.list.loading() && !this.list.loadingMore()) void this.list.refreshAll();
+  }
+
+  private async refreshLeads(): Promise<void> {
+    try {
+      this.newLeads.set((await this.portal.leads({ status: 'new', limit: 1 })).total);
+    } catch {
+      // El contador es accesorio.
     }
   }
 

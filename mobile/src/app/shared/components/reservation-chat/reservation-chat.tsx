@@ -12,15 +12,17 @@ import { locale } from '../../../core/i18n/i18n';
 import { useT } from '../../../core/i18n/use-t';
 import { clockTime } from '../../../core/utils/dates';
 import { ChatMessage } from '../../../core/models/portal';
+import { ChatMessageEvent, ChatReadEvent } from '../../../core/models/realtime';
+import { useInbox } from '../../../core/services/inbox';
+import { useLiveRefresh } from '../../../core/services/live-refresh';
+import { useRealtime, useRealtimeStatus } from '../../../core/services/realtime';
 import { portalApi } from '../../../core/services/portal-api';
 import { apiErrorCode, apiErrorMessage } from '../../../core/utils/format';
 import {
   CHAT_MAX_LENGTH,
-  CHAT_POLL_MS,
   ChatEntry,
   groupByDay,
   isSendable,
-  lastServerId,
   localDay,
   mergeMessages,
 } from '../../../core/utils/reservation-chat';
@@ -34,7 +36,6 @@ import { styles } from './reservation-chat.styles';
 import { useScreenActive } from './use-screen-active';
 
 const QUICK_REPLIES = ['held', 'ready', 'prescription', 'schedule'] as const;
-const FULL_REFRESH_EVERY = 6;
 const STICK_DISTANCE = 96;
 
 type Row =
@@ -62,10 +63,12 @@ function dayLabel(key: string, startsAt: string, timeZone: string, t: (key: stri
   }
 }
 
-/** Chat del apartado con la persona: burbujas, envío optimista y consulta periódica de mensajes nuevos. */
+/** Chat del apartado con la persona: burbujas, envío optimista y mensajes nuevos en vivo. */
 export function ReservationChat({ reservationId, timezone, canWrite, closed }: Props) {
   const t = useT();
   const active = useScreenActive();
+  const status = useRealtimeStatus();
+  const { watchChat } = useInbox();
   const listRef = useRef<FlatList<Row>>(null);
   const inputRef = useRef<ComponentRef<typeof TextInput>>(null);
 
@@ -79,8 +82,8 @@ export function ReservationChat({ reservationId, timezone, canWrite, closed }: P
 
   const entriesRef = useRef<ChatEntry[]>([]);
   const generation = useRef(0);
-  const polling = useRef(false);
-  const ticks = useRef(0);
+  const syncing = useRef(false);
+  const skippedEcho = useRef(false);
   const tempId = useRef(0);
   const stick = useRef(true);
 
@@ -119,36 +122,78 @@ export function ReservationChat({ reservationId, timezone, canWrite, closed }: P
     start();
   }, [start]);
 
-  const poll = useCallback(async () => {
-    if (polling.current) return;
-    const current = generation.current;
-    polling.current = true;
-    ticks.current += 1;
-    const full = ticks.current % FULL_REFRESH_EVERY === 0;
-    const last = lastServerId(entriesRef.current);
-    try {
-      const messages = await portalApi.staffReservationMessages(
-        reservationId,
-        full || last === 0 ? undefined : last
-      );
-      if (current !== generation.current || messages.length === 0) return;
-      const known = new Set(entriesRef.current.map((entry) => entry.id));
-      const arrived = messages.some((message: ChatMessage) => !known.has(message.id));
-      update((items) => mergeMessages(items, messages));
-      if (arrived && !stick.current) setUnseen(true);
-    } catch {
-      // Una consulta fallida se reintenta sola en el siguiente ciclo.
-    } finally {
-      polling.current = false;
-    }
-  }, [reservationId, update]);
+  useEffect(() => {
+    if (!active) return;
+    return watchChat(reservationId);
+  }, [active, watchChat, reservationId]);
 
   const ready = !loading && !loadError;
-  useEffect(() => {
-    if (!active || !ready) return;
-    const timer = setInterval(poll, CHAT_POLL_MS);
-    return () => clearInterval(timer);
-  }, [active, ready, poll]);
+
+  const absorb = useCallback(
+    (messages: ChatMessage[]) => {
+      const known = new Set(entriesRef.current.map((entry) => entry.id));
+      const arrived = messages.some((message) => !known.has(message.id));
+      update((items) => mergeMessages(items, messages));
+      if (arrived && !stick.current) setUnseen(true);
+    },
+    [update]
+  );
+
+  const sync = useCallback(async () => {
+    if (!ready || syncing.current) return;
+    const current = generation.current;
+    syncing.current = true;
+    try {
+      const messages = await portalApi.staffReservationMessages(reservationId);
+      if (current === generation.current) absorb(messages);
+    } catch {
+      // La siguiente reconexión o consulta lo reintenta.
+    } finally {
+      syncing.current = false;
+    }
+  }, [ready, reservationId, absorb]);
+
+  useLiveRefresh([], sync);
+
+  const markSeen = useCallback(
+    async (lastId: number) => {
+      try {
+        await portalApi.staffReservationMessages(reservationId, lastId);
+      } catch {
+        // Quedan por leer hasta la próxima vez que se abra.
+      }
+    },
+    [reservationId]
+  );
+
+  useRealtime('chat.message', (event: ChatMessageEvent) => {
+    if (event.reservationId !== reservationId || !ready) return;
+    if (entriesRef.current.some((entry) => entry.id === event.message.id)) return;
+    if (
+      event.message.sender === 'optica' &&
+      entriesRef.current.some((entry) => entry.delivery === 'sending')
+    ) {
+      skippedEcho.current = true;
+      return;
+    }
+    absorb([event.message]);
+    if (event.message.sender === 'customer' && active) markSeen(event.message.id);
+  });
+
+  useRealtime('chat.read', (event: ChatReadEvent) => {
+    if (event.reservationId !== reservationId || event.reader !== 'customer') return;
+    const readAt = new Date().toISOString();
+    update((items) =>
+      items.map((entry) =>
+        entry.sender === 'optica' &&
+        entry.delivery === 'sent' &&
+        entry.id <= event.upToId &&
+        !entry.readAt
+          ? { ...entry, readAt }
+          : entry
+      )
+    );
+  });
 
   const rows = useMemo<Row[]>(() => {
     const result: Row[] = [];
@@ -205,6 +250,10 @@ export function ReservationChat({ reservationId, timezone, canWrite, closed }: P
         )
       );
       scrollToEnd();
+      if (skippedEcho.current) {
+        skippedEcho.current = false;
+        sync();
+      }
     } catch (reason) {
       if (current !== generation.current) return;
       if (apiErrorCode(reason) === 'CHAT_CLOSED') {
@@ -364,6 +413,13 @@ export function ReservationChat({ reservationId, timezone, canWrite, closed }: P
 
   return (
     <View style={styles.root}>
+      {status !== 'online' && ready ? (
+        <View style={styles.offline} accessibilityRole="alert">
+          <AppText variant="small" style={styles.offlineText}>
+            {t('realtime.reconnecting')}
+          </AppText>
+        </View>
+      ) : null}
       <View style={styles.listWrap}>
         {body}
         {unseen ? (

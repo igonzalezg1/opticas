@@ -1,0 +1,123 @@
+<button
+  #trigger
+  type="button"
+  class="relative inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors duration-150"
+  [class]="onDark() ? 'text-white/80 hover:bg-white/10' : 'text-fg hover:bg-sunken'"
+  aria-haspopup="dialog"
+  [attr.aria-expanded]="open()"
+  [attr.aria-label]="ariaLabel()"
+  (click)="toggle()"
+>
+  <app-icon name="bell" class="size-6" />
+  @if (feed().unread() > 0) {
+    <span
+      class="absolute top-0 right-0 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-accent px-1 text-[11px] leading-none font-bold text-on-accent tabular-nums"
+      aria-hidden="true"
+    >
+      {{ label() }}
+    </span>
+  }
+</button>
+
+@if (open()) {
+  <div
+    #panel
+    role="dialog"
+    tabindex="-1"
+    [attr.aria-label]="t('inbox.title')"
+    class="z-[70] flex flex-col bg-card text-fg outline-none max-sm:fixed max-sm:inset-0 sm:absolute sm:max-h-[min(580px,calc(100dvh-6rem))] sm:w-[400px] sm:rounded-2xl sm:border sm:border-line sm:shadow-pop"
+    [class]="panelClass()"
+    animate.enter="menu-in"
+  >
+    <header
+      class="flex items-center justify-between gap-3 border-b border-line px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 sm:pt-3"
+    >
+      <h2 class="h-app-3">{{ t('inbox.title') }}</h2>
+      <div class="flex items-center gap-1">
+        @if (feed().unread() > 0) {
+          <button
+            type="button"
+            class="link text-[14px] font-semibold"
+            (click)="feed().markAllRead()"
+          >
+            {{ t('inbox.markAll') }}
+          </button>
+        }
+        <button
+          type="button"
+          class="icon-btn -mr-2 sm:hidden"
+          [attr.aria-label]="t('inbox.close')"
+          (click)="close()"
+        >
+          <app-icon name="x-mark" class="size-5" />
+        </button>
+      </div>
+    </header>
+
+    <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+      @if (feed().loading()) {
+        <div class="space-y-3 p-4" [attr.aria-label]="t('inbox.loading')">
+          <div class="skeleton h-14 w-full"></div>
+          <div class="skeleton h-14 w-full"></div>
+          <div class="skeleton h-14 w-full"></div>
+        </div>
+      } @else if (feed().error() && feed().items().length === 0) {
+        <div class="p-4">
+          <app-error-note [message]="feed().error()" />
+          <button type="button" class="btn btn-secondary btn-sm mt-3" (click)="feed().load()">
+            {{ t('common.retry') }}
+          </button>
+        </div>
+      } @else if (feed().items().length === 0) {
+        <div class="px-5 py-10">
+          <p class="h-app-3">{{ t('inbox.empty') }}</p>
+          <p class="mt-1 max-w-[300px] text-[15px] text-muted">{{ t('inbox.emptyHint') }}</p>
+        </div>
+      } @else {
+        <ul>
+          @for (item of feed().items(); track item.id) {
+            <li class="border-b border-line last:border-b-0">
+              <button
+                type="button"
+                class="row-link items-start !px-4 !py-3.5"
+                (click)="select(item)"
+              >
+                <span class="icon-box mt-0.5 !size-9">
+                  <app-icon [name]="icon(item)" class="size-5" />
+                </span>
+                <span class="min-w-0 flex-1">
+                  <span class="block text-[15px] leading-5" [class.font-semibold]="!item.readAt">
+                    {{ item.title }}
+                  </span>
+                  <span class="mt-0.5 line-clamp-2 block text-[14px] leading-5 text-muted">
+                    {{ item.body }}
+                  </span>
+                  <span class="text-small mt-1 block text-subtle">{{ ago(item) }}</span>
+                </span>
+                @if (!item.readAt) {
+                  <span
+                    class="mt-2 size-2.5 shrink-0 rounded-full bg-brand"
+                    aria-hidden="true"
+                  ></span>
+                  <span class="sr-only">{{ t('inbox.unreadDot') }}</span>
+                }
+              </button>
+            </li>
+          }
+        </ul>
+        @if (feed().hasMore()) {
+          <div class="p-3">
+            <button
+              type="button"
+              class="btn btn-secondary btn-sm w-full"
+              [disabled]="feed().loadingMore()"
+              (click)="feed().loadMore()"
+            >
+              {{ t('inbox.more') }}
+            </button>
+          </div>
+        }
+      }
+    </div>
+  </div>
+}

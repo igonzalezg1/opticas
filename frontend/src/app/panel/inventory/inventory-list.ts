@@ -15,6 +15,7 @@ import { mediaUrl } from '../../core/services/api-client';
 import { Api } from '../../core/services/api';
 import { Auth } from '../../core/services/auth';
 import { CatalogApi } from '../../core/services/catalog-api';
+import { liveRefresh } from '../../core/services/live-refresh';
 import { Paged } from '../../core/services/paged';
 import { Toasts } from '../../core/services/toast';
 import { stockLevel } from '../../core/utils/catalog';
@@ -70,6 +71,15 @@ export class InventoryListPage {
 
   constructor() {
     void this.loadBranches();
+    liveRefresh(
+      'panel',
+      ['stock.updated'],
+      () => {
+        void this.list.refreshAll();
+        void this.refreshLowStock();
+      },
+      (event) => this.branchId() === null || event.branchId === this.branchId(),
+    );
     effect(() => {
       if (!this.branchesReady()) return;
       const query = {
@@ -101,6 +111,14 @@ export class InventoryListPage {
       this.loadError.set(apiErrorMessage(reason));
     } finally {
       this.branchesReady.set(true);
+    }
+  }
+
+  private async refreshLowStock(): Promise<void> {
+    try {
+      this.lowStockCount.set((await this.catalog.lowStock(this.branchId() ?? undefined)).length);
+    } catch {
+      // El contador es accesorio.
     }
   }
 

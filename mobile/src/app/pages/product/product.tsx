@@ -19,6 +19,7 @@ import { Branch } from '../../core/models/models';
 import { api } from '../../core/services/api';
 import { useAuth } from '../../core/services/auth';
 import { catalogApi } from '../../core/services/catalog-api';
+import { useLiveRefresh } from '../../core/services/live-refresh';
 import { RootStackParamList } from '../../core/services/navigation';
 import { useToasts } from '../../core/services/toast';
 import { parseAmount, ProductFormError, validateProductForm } from '../../core/utils/catalog';
@@ -316,6 +317,19 @@ export function ProductPage() {
       setSaving(false);
     }
   };
+
+  useLiveRefresh(
+    ['stock.updated'],
+    async () => {
+      if (productId === null || loading) return;
+      try {
+        setProduct(await catalogApi.product(productId));
+      } catch {
+        // La existencia se ve al recargar.
+      }
+    },
+    (event) => event.productId === productId
+  );
 
   const openDialog = (mode: StockMode, branchId: number | null) => {
     setDialogBranchId(branchId);

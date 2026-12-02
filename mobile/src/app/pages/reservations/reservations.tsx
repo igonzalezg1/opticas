@@ -1,6 +1,6 @@
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, Image, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { tCount } from '../../core/i18n/i18n';
@@ -13,20 +13,21 @@ import { useAuth } from '../../core/services/auth';
 import { RootStackParamList } from '../../core/services/navigation';
 import { portalApi } from '../../core/services/portal-api';
 import { useToasts } from '../../core/services/toast';
+import { useLiveRefresh } from '../../core/services/live-refresh';
 import { usePaged } from '../../core/services/use-paged';
 import { sessionWhen } from '../../core/utils/dates';
 import { apiErrorCode, apiErrorMessage } from '../../core/utils/format';
 import { formatPhone, pesos } from '../../core/utils/mexico';
-import { INBOX_POLL_MS, previewMessage, sortByAttention } from '../../core/utils/reservation-chat';
+import { previewMessage, sortByAttention } from '../../core/utils/reservation-chat';
 import { AppText } from '../../shared/components/app-text/app-text';
 import { Badge } from '../../shared/components/badge/badge';
 import { Button } from '../../shared/components/button/button';
 import { Card } from '../../shared/components/card/card';
 import { ErrorNote } from '../../shared/components/error-note/error-note';
 import { Icon } from '../../shared/components/icon/icon';
+import { InboxBell } from '../../shared/components/inbox-bell/inbox-bell';
 import { Screen } from '../../shared/components/screen/screen';
 import { Segmented } from '../../shared/components/segmented/segmented';
-import { useScreenActive } from '../../shared/components/reservation-chat/use-screen-active';
 import { Select } from '../../shared/components/select/select';
 import { Skeleton } from '../../shared/components/skeleton/skeleton';
 import { TextField } from '../../shared/components/text-field/text-field';
@@ -62,7 +63,6 @@ export function ReservationsPage() {
   const [confirmingId, setConfirmingId] = useState<number | null>(null);
   const [overrides, setOverrides] = useState<Record<number, StaffReservation>>({});
   const [pulling, setPulling] = useState(false);
-  const active = useScreenActive();
 
   const refreshSummary = useCallback(() => {
     portalApi
@@ -118,20 +118,14 @@ export function ReservationsPage() {
     [list.items, overrides]
   );
 
-  const { refresh, loading, loadingMore, items: loaded } = list;
-  const quiet = !loading && !loadingMore && loaded.length <= PAGE_SIZE;
-  const refreshVisible = useRef<() => void>(() => undefined);
-  refreshVisible.current = () => {
-    refreshSummary();
-    if (quiet) refresh();
-  };
-
-  useEffect(() => {
-    if (!active) return;
-    refreshVisible.current();
-    const timer = setInterval(() => refreshVisible.current(), INBOX_POLL_MS);
-    return () => clearInterval(timer);
-  }, [active]);
+  const { refreshAll } = list;
+  useLiveRefresh(
+    ['reservation.updated', 'chat.message', 'appointment.updated', 'lead.created'],
+    () => {
+      refreshSummary();
+      return refreshAll();
+    }
+  );
 
   const counts = summary?.counts;
   const tab: Tab | null =
@@ -288,9 +282,12 @@ export function ReservationsPage() {
     <Screen tone="surface">
       <SafeAreaView style={styles.screen} edges={['top']}>
         <View style={styles.title}>
-          <AppText variant="h1" accessibilityRole="header">
-            {t('reservations.title')}
-          </AppText>
+          <View style={styles.titleRow}>
+            <AppText variant="h1" accessibilityRole="header" style={styles.flex}>
+              {t('reservations.title')}
+            </AppText>
+            <InboxBell />
+          </View>
           <AppText style={styles.muted}>{t('reservations.lead')}</AppText>
         </View>
         <FlatList
@@ -471,6 +468,8 @@ const styles = themed(() =>
   StyleSheet.create({
     screen: { flex: 1 },
     title: { gap: 4, paddingHorizontal: gutter, paddingTop: 8, paddingBottom: 12 },
+    titleRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+    flex: { flex: 1 },
     scroll: { paddingHorizontal: gutter, paddingBottom: 40 },
     header: { gap: 14, marginBottom: 16 },
     leads: { alignSelf: 'flex-start' },

@@ -4,6 +4,11 @@
     <h2 class="h-app-3 truncate">{{ t('reservations.chat.title', { name: customerName() }) }}</h2>
     <p class="text-small truncate text-muted">{{ t('reservations.chat.subtitle') }}</p>
   </div>
+  @if (status() !== 'online') {
+    <span class="badge badge-warning ml-auto shrink-0" role="status">{{
+      t('realtime.reconnecting')
+    }}</span>
+  }
 </header>
 
 <div class="relative min-h-0 flex-1">

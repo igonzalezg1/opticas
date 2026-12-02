@@ -8,6 +8,7 @@ import { Branch } from '../../core/models/models';
 import { CashSessionDetail } from '../../core/models/money';
 import { api } from '../../core/services/api';
 import { useAuth } from '../../core/services/auth';
+import { useLiveRefresh } from '../../core/services/live-refresh';
 import { moneyApi } from '../../core/services/money-api';
 import { RootStackParamList } from '../../core/services/navigation';
 import { useToasts } from '../../core/services/toast';
@@ -90,6 +91,8 @@ export function CashPage() {
   useEffect(() => {
     if (ready) load();
   }, [ready, load]);
+
+  useLiveRefresh(['sale.updated'], () => (ready ? load() : undefined));
 
   const fetchHistory = useCallback(
     (page: number) =>

@@ -10,8 +10,10 @@ import { ActivityIndicator, StatusBar, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppRoutes } from './app.routes';
 import { AuthProvider, useAuth } from './core/services/auth';
+import { InboxProvider } from './core/services/inbox';
 import { navigationRef } from './core/services/navigation';
 import { onSubscriptionRequired } from './core/services/subscription-gate';
+import { useRealtimeConnection } from './core/services/realtime';
 import { ToastsProvider, useToasts } from './core/services/toast';
 import { statusBarStyle, useThemeMode, useThemeReady } from './core/theme/theme';
 import { colors, themed, ThemeMode } from './shared/theme';
@@ -49,7 +51,8 @@ function SubscriptionGate() {
 }
 
 function Shell() {
-  const { ready } = useAuth();
+  const { ready, user } = useAuth();
+  useRealtimeConnection(user !== null);
   const themeReady = useThemeReady();
   const mode = useThemeMode();
   const navigationState = useRef<NavigationState | undefined>(undefined);
@@ -87,7 +90,9 @@ export function App() {
     <SafeAreaProvider>
       <ToastsProvider>
         <AuthProvider>
-          <Shell />
+          <InboxProvider>
+            <Shell />
+          </InboxProvider>
         </AuthProvider>
       </ToastsProvider>
     </SafeAreaProvider>

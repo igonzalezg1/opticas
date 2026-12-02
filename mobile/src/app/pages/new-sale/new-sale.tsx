@@ -1,10 +1,11 @@
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Keyboard,
   KeyboardAvoidingView,
   Platform,
+  ScrollViewInstance,
   ScrollView,
   StyleSheet,
   View,
@@ -18,9 +19,12 @@ import {
   PatientOption,
   Prescription,
   StaffReservation,
+  StoredFileRef,
 } from '../../core/models/money';
+import { StockUpdatedEvent } from '../../core/models/realtime';
 import { api } from '../../core/services/api';
 import { useAuth } from '../../core/services/auth';
+import { useRealtime, useRealtimeResync } from '../../core/services/realtime';
 import { moneyApi } from '../../core/services/money-api';
 import { RootStackParamList } from '../../core/services/navigation';
 import { useToasts } from '../../core/services/toast';
@@ -40,6 +44,7 @@ import {
   formatDiopter,
   hasCashPayment,
   isFree,
+  needsPrescriptionFile,
   paymentLinesToPayload,
   paymentsTotal,
   prescriptionHasData,
@@ -48,6 +53,7 @@ import {
   stockShortfall,
 } from '../../core/utils/sales';
 import { AppText } from '../../shared/components/app-text/app-text';
+import { Badge } from '../../shared/components/badge/badge';
 import { Button } from '../../shared/components/button/button';
 import { Checkbox } from '../../shared/components/checkbox/checkbox';
 import { ErrorNote } from '../../shared/components/error-note/error-note';
@@ -57,6 +63,7 @@ import { MoneyDayField } from '../../shared/components/money-day-field/money-day
 import { MoneyRow } from '../../shared/components/money-row/money-row';
 import { PageHeader } from '../../shared/components/page-header/page-header';
 import { RxEditor } from '../../shared/components/rx-editor/rx-editor';
+import { RxFile } from '../../shared/components/rx-file/rx-file';
 import { SalePatientPicker } from '../../shared/components/sale-patient-picker/sale-patient-picker';
 import { SalePaymentLines } from '../../shared/components/sale-payment-lines/sale-payment-lines';
 import { SaleSection } from '../../shared/components/sale-section/sale-section';
@@ -103,6 +110,9 @@ export function NewSalePage() {
     frameDescription: '',
     notes: '',
   });
+  const [rxFile, setRxFile] = useState<StoredFileRef | null>(null);
+  const [rxFileError, setRxFileError] = useState('');
+  const [rxSignal, setRxSignal] = useState(0);
   const [notes, setNotes] = useState('');
   const [payments, setPayments] = useState<PaymentLine[]>([]);
   const [saving, setSaving] = useState(false);
@@ -112,6 +122,8 @@ export function NewSalePage() {
   const [cashError, setCashError] = useState('');
   const [keyboard, setKeyboard] = useState(false);
   const examToApply = useRef(params?.examId ?? null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  const rxTop = useRef(0);
 
   useEffect(() => {
     const show = Keyboard.addListener('keyboardDidShow', () => setKeyboard(true));
@@ -221,6 +233,11 @@ export function NewSalePage() {
   const hasRx = prescriptionHasData(rx);
   const rxProblem = prescriptionProblem(rx);
   const rxVisible = rxOpen || hasRx;
+  const fileMissing = needsPrescriptionFile({
+    prescription: rx,
+    examId,
+    fileId: rxFile?.id,
+  });
 
   const itemsProblem = (() => {
     if (!lines.length) return 'noItems';
@@ -233,6 +250,7 @@ export function NewSalePage() {
 
   const saleProblem = (() => {
     if (itemsProblem) return itemsProblem;
+    if (fileMissing) return 'rxFile';
     if (labOn && !hasRx) return 'labRx';
     if (paid > totals.total) return 'exceeds';
     if (
@@ -259,6 +277,7 @@ export function NewSalePage() {
     if (hasRx) {
       payload.prescription = rx;
       if (examId) payload.examId = examId;
+      if (rxFile) payload.prescriptionFileId = rxFile.id;
     }
     if (totals.discount > 0) payload.discount = totals.discount;
     if (notes.trim()) payload.notes = notes.trim();
@@ -280,12 +299,69 @@ export function NewSalePage() {
     return payload;
   };
 
+  const goToRx = () => {
+    setRxSignal((value) => value + 1);
+    scrollRef.current?.scrollTo({ y: Math.max(0, rxTop.current - 12), animated: true });
+  };
+
+  useEffect(() => {
+    if (!rxFile) return;
+    setRxFileError('');
+    setError((current) => (current === t('sales.pos.problems.rxFile') ? '' : current));
+  }, [rxFile]);
+
+  const refreshStock = useCallback(async () => {
+    const ids = [...new Set(lines.flatMap((line) => (line.productId ? [line.productId] : [])))];
+    const held = reservation;
+    await Promise.all(
+      ids.map(async (id) => {
+        try {
+          const product = await moneyApi.product(id, branchId ?? undefined);
+          if (!product.tracksStock) return;
+          const extra = held && held.product.id === id ? held.quantity : 0;
+          setLines((current) =>
+            current.map((line) =>
+              line.productId === id ? { ...line, available: product.stock.available + extra } : line
+            )
+          );
+        } catch {
+          // Se conserva la existencia que ya se tenía.
+        }
+      })
+    );
+  }, [lines, reservation, branchId]);
+
+  useRealtime('stock.updated', (event: StockUpdatedEvent) => {
+    if (event.branchId !== branchId) return;
+    const held =
+      reservation && reservation.product.id === event.productId ? reservation.quantity : 0;
+    const touched = lines.filter(
+      (line) => line.productId === event.productId && line.available !== null
+    );
+    if (!touched.length) return;
+    const next = lines.map((line) =>
+      line.productId === event.productId && line.available !== null
+        ? { ...line, available: event.available + held }
+        : line
+    );
+    setLines(next);
+    if (next.some((line) => line.productId === event.productId && stockShortfall(next, line) > 0)) {
+      toasts.error(t('sales.pos.items.stockChanged', { name: touched[0].description }));
+    }
+  });
+
+  useRealtimeResync(() => refreshStock());
+
   const submit = async (mode: 'quote' | 'sale') => {
     if (saving) return;
     setError('');
     const problem = mode === 'quote' ? itemsProblem : saleProblem;
     if (problem) {
       setError(t(`sales.pos.problems.${problem}`));
+      if (problem === 'rxFile') {
+        setRxFileError(t('sales.pos.rx.fileMissing'));
+        goToRx();
+      }
       return;
     }
     setSaving(true);
@@ -306,8 +382,12 @@ export function NewSalePage() {
       else toasts.success(t('sales.pos.toasts.sale', { folio: sale.folio }));
       navigation.replace('Sale', { id: sale.id });
     } catch (reason) {
-      if (apiErrorCode(reason) === 'CASH_CLOSED') setCashPrompt(true);
-      else setError(moneyErrorMessage(reason));
+      const code = apiErrorCode(reason);
+      if (code === 'CASH_CLOSED') setCashPrompt(true);
+      else if (code === 'PRESCRIPTION_FILE_REQUIRED' || code === 'FILE_NOT_FOUND') {
+        setRxFileError(moneyErrorMessage(reason));
+        goToRx();
+      } else setError(moneyErrorMessage(reason));
     } finally {
       setSaving(false);
     }
@@ -339,6 +419,8 @@ export function NewSalePage() {
     setRx(emptyPrescription());
     setExamId(null);
     setExamNote('');
+    setRxFile(null);
+    setRxFileError('');
     setRxOpen(false);
     setLabOn(false);
   };
@@ -442,57 +524,74 @@ export function NewSalePage() {
           <SaleItemsSection branchId={branchId} lines={lines} onChange={setLines} />
         </SaleSection>
 
-        <SaleSection
-          title={t('sales.pos.rx.title')}
-          summary={
-            hasRx
-              ? `${formatDiopter(rx.od.sphere)} / ${formatDiopter(rx.os.sphere)}`
-              : t('sales.pos.rx.hint')
-          }
-        >
-          <AppText style={styles.muted}>{t('sales.pos.rx.hint')}</AppText>
-          {patient && exams.length ? (
-            <View style={styles.gap}>
-              <Select
-                label={t('sales.pos.rx.exam')}
-                value={examId ?? 0}
-                options={examOptions}
-                onChange={(id) => {
-                  const exam = exams.find((candidate) => candidate.id === id);
-                  if (exam) pickExam(exam);
-                }}
-              />
-              {examNote ? (
-                <AppText variant="small" style={styles.muted}>
-                  {examNote}
-                </AppText>
-              ) : null}
-            </View>
-          ) : patient ? (
-            <AppText style={styles.muted}>{t('sales.pos.rx.noExams')}</AppText>
-          ) : (
-            <AppText style={styles.muted}>{t('sales.pos.rx.needPatient')}</AppText>
-          )}
-          {rxVisible ? (
-            <>
-              <RxEditor rx={rx} onChange={setRx} />
+        <View onLayout={(event) => (rxTop.current = event.nativeEvent.layout.y)}>
+          <SaleSection
+            title={t('sales.pos.rx.title')}
+            openSignal={rxSignal}
+            summary={
+              hasRx
+                ? `${formatDiopter(rx.od.sphere)} / ${formatDiopter(rx.os.sphere)}`
+                : t('sales.pos.rx.hint')
+            }
+          >
+            <AppText style={styles.muted}>{t('sales.pos.rx.hint')}</AppText>
+            {patient && exams.length ? (
+              <View style={styles.gap}>
+                <Select
+                  label={t('sales.pos.rx.exam')}
+                  value={examId ?? 0}
+                  options={examOptions}
+                  onChange={(id) => {
+                    const exam = exams.find((candidate) => candidate.id === id);
+                    if (exam) pickExam(exam);
+                  }}
+                />
+                {examNote ? (
+                  <AppText variant="small" style={styles.muted}>
+                    {examNote}
+                  </AppText>
+                ) : null}
+              </View>
+            ) : patient ? (
+              <AppText style={styles.muted}>{t('sales.pos.rx.noExams')}</AppText>
+            ) : (
+              <AppText style={styles.muted}>{t('sales.pos.rx.needPatient')}</AppText>
+            )}
+            {rxVisible ? (
+              <>
+                <RxEditor rx={rx} onChange={setRx} />
+                <View style={styles.fileBlock}>
+                  <View style={styles.fileHead}>
+                    <AppText variant="h3">{t('sales.pos.rx.fileTitle')}</AppText>
+                    <Badge
+                      tone={examId ? 'neutral' : 'warning'}
+                      label={t(examId ? 'sales.pos.rx.fileOptional' : 'sales.pos.rx.fileRequired')}
+                    />
+                  </View>
+                  <AppText variant="small" style={styles.muted}>
+                    {t(examId ? 'sales.pos.rx.fileWhyOptional' : 'sales.pos.rx.fileWhyRequired')}
+                  </AppText>
+                  <RxFile file={rxFile} onChange={setRxFile} />
+                  <ErrorNote message={rxFileError} />
+                </View>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  label={t('sales.pos.rx.remove')}
+                  onPress={removeRx}
+                />
+              </>
+            ) : (
               <Button
                 size="sm"
-                variant="ghost"
-                label={t('sales.pos.rx.remove')}
-                onPress={removeRx}
+                variant="secondary"
+                icon="plus"
+                label={t('sales.pos.rx.add')}
+                onPress={() => setRxOpen(true)}
               />
-            </>
-          ) : (
-            <Button
-              size="sm"
-              variant="secondary"
-              icon="plus"
-              label={t('sales.pos.rx.add')}
-              onPress={() => setRxOpen(true)}
-            />
-          )}
-        </SaleSection>
+            )}
+          </SaleSection>
+        </View>
 
         <SaleSection
           title={t('sales.pos.lab.title')}
@@ -588,6 +687,22 @@ export function NewSalePage() {
               {t('sales.pos.summary.taxIncluded')}
             </AppText>
           </View>
+          {fileMissing ? (
+            <View style={styles.warning} accessibilityRole="alert">
+              <AppText>{t('sales.pos.rx.fileMissing')}</AppText>
+              <AppText
+                weight="semibold"
+                accessibilityRole="link"
+                style={styles.link}
+                onPress={goToRx}
+              >
+                {t('sales.pos.rx.fileGo')}
+              </AppText>
+              <AppText variant="small" style={styles.muted}>
+                {t('sales.pos.rx.fileQuoteNote')}
+              </AppText>
+            </View>
+          ) : null}
           <View style={styles.pay}>
             <AppText variant="h3">{t('sales.pos.pay.title')}</AppText>
             <AppText variant="small" style={styles.muted}>
@@ -627,6 +742,7 @@ export function NewSalePage() {
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
           <ScrollView
+            ref={scrollRef}
             contentContainerStyle={styles.scroll}
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="on-drag"
@@ -697,6 +813,15 @@ const styles = themed(() =>
     gap: { gap: 14 },
     skeleton: { height: 160, borderRadius: radius.lg },
     muted: { color: colors.muted },
+    link: { color: colors.brandText },
+    fileBlock: {
+      gap: 8,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: colors.border,
+      paddingTop: 14,
+    },
+    fileHead: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
+    warning: { borderRadius: radius.md, backgroundColor: colors.warningSoft, padding: 14, gap: 4 },
     info: { borderRadius: radius.md, backgroundColor: colors.infoSoft, padding: 14, gap: 2 },
     totalRow: {
       borderTopWidth: StyleSheet.hairlineWidth,

@@ -5,6 +5,7 @@ import { Auth } from '../../core/services/auth';
 import { Toasts } from '../../core/services/toast';
 import { sectionsFor } from '../../core/utils/sections';
 import { Avatar } from '../../shared/components/avatar/avatar';
+import { InboxBell } from '../../shared/components/inbox-bell/inbox-bell';
 import { Icon } from '../../shared/components/icon/icon';
 import { Logo } from '../../shared/components/logo/logo';
 import { ThemeToggle } from '../../shared/components/theme-toggle/theme-toggle';
@@ -15,7 +16,7 @@ import { ThemeToggle } from '../../shared/components/theme-toggle/theme-toggle';
  */
 @Component({
   selector: 'app-panel-layout',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, Avatar, Icon, Logo, ThemeToggle],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, Avatar, Icon, InboxBell, Logo, ThemeToggle],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './panel-layout.html',
 })

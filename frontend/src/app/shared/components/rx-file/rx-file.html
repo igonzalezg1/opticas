@@ -1,0 +1,148 @@
+@let current = file();
+@if (current) {
+  <div class="flex flex-wrap items-center gap-3 rounded-xl border border-line bg-surface p-3">
+    <span class="icon-box">
+      <app-icon [name]="viewerIsImage() ? 'photo' : 'document-text'" class="size-5" />
+    </span>
+    <div class="min-w-0 flex-1">
+      <p class="truncate font-semibold">{{ current.name }}</p>
+      <p class="text-small text-muted">{{ formatFileSize(current.size) }}</p>
+    </div>
+    <div class="flex flex-wrap items-center gap-2">
+      <button type="button" class="btn btn-outline btn-sm" (click)="openViewer()">
+        <app-icon name="eye" class="size-5" />
+        {{ t('sales.rxFile.view') }}
+      </button>
+      @if (!readonly()) {
+        <button
+          type="button"
+          class="btn btn-ghost btn-sm"
+          [disabled]="uploading()"
+          (click)="choose()"
+        >
+          {{ uploading() ? t('sales.rxFile.uploading') : t('sales.rxFile.change') }}
+        </button>
+        @if (!required()) {
+          <button type="button" class="btn btn-ghost btn-sm" (click)="remove()">
+            {{ t('sales.rxFile.remove') }}
+          </button>
+        }
+      }
+    </div>
+  </div>
+} @else if (readonly()) {
+  <p class="text-muted">{{ t('sales.rxFile.none') }}</p>
+} @else {
+  <div
+    class="rounded-xl border-2 border-dashed p-4 text-center transition-colors"
+    [class]="dragging() ? 'border-brand bg-surface' : 'border-line-strong'"
+    (dragover)="onDragOver($event)"
+    (dragleave)="dragging.set(false)"
+    (drop)="onDrop($event)"
+  >
+    @if (uploading()) {
+      <p class="flex items-center justify-center gap-2 py-3 font-semibold" role="status">
+        <span class="spinner"></span>{{ t('sales.rxFile.uploading') }}
+      </p>
+    } @else {
+      <app-icon name="arrow-up-tray" class="mx-auto size-6 text-muted" />
+      <p class="mt-1 font-semibold">{{ t('sales.rxFile.drop') }}</p>
+      <p class="text-small text-muted">{{ t('sales.rxFile.accepted') }}</p>
+      <div class="mt-3 flex flex-wrap justify-center gap-2">
+        <button type="button" class="btn btn-outline btn-sm" (click)="choose()">
+          <app-icon name="paper-clip" class="size-5" />
+          {{ t('sales.rxFile.choose') }}
+        </button>
+        <button
+          type="button"
+          class="btn btn-outline btn-sm hidden pointer-coarse:inline-flex"
+          (click)="takePhoto()"
+        >
+          <app-icon name="camera" class="size-5" />
+          {{ t('sales.rxFile.photo') }}
+        </button>
+      </div>
+    }
+  </div>
+}
+
+@if (!readonly()) {
+  <input
+    #picker
+    type="file"
+    class="sr-only"
+    tabindex="-1"
+    [id]="idPrefix() + '-input'"
+    [attr.accept]="accept"
+    [attr.aria-label]="t('sales.rxFile.choose')"
+    (change)="onPicked(picker)"
+  />
+  <input
+    #camera
+    type="file"
+    class="sr-only"
+    tabindex="-1"
+    accept="image/*"
+    capture="environment"
+    [attr.aria-label]="t('sales.rxFile.photo')"
+    (change)="onPicked(camera)"
+  />
+  @if (error()) {
+    <p class="note note-danger mt-2 items-center" role="alert">
+      <app-icon name="exclamation-circle" class="size-5" />{{ error() }}
+    </p>
+  }
+}
+
+<app-modal
+  [open]="viewerOpen()"
+  size="lg"
+  [title]="t('sales.rxFile.viewerTitle')"
+  [subtitle]="current?.name ?? ''"
+  (closed)="closeViewer()"
+>
+  @if (viewerLoading()) {
+    <p class="flex items-center justify-center gap-2 py-16 text-muted" role="status">
+      <span class="spinner"></span>{{ t('sales.rxFile.loading') }}
+    </p>
+  } @else if (viewerError()) {
+    <p class="note note-danger" role="alert">{{ viewerError() }}</p>
+  } @else if (viewerUrl(); as url) {
+    @if (viewerIsImage()) {
+      <img
+        class="mx-auto max-h-[70dvh] max-w-full rounded-lg object-contain"
+        [src]="url"
+        [alt]="t('sales.rxFile.viewerTitle')"
+      />
+    } @else {
+      <iframe
+        class="h-[65dvh] w-full rounded-lg border border-line"
+        [src]="viewerFrameUrl()"
+        [title]="t('sales.rxFile.viewerTitle')"
+      ></iframe>
+    }
+  }
+  <div modal-footer class="flex flex-wrap items-center justify-between gap-2">
+    <p class="text-small text-muted">
+      @if (!viewerIsImage()) {
+        {{ t('sales.rxFile.pdfFallback') }}
+      }
+    </p>
+    <div class="flex gap-2">
+      <button
+        type="button"
+        class="btn btn-outline btn-sm"
+        [disabled]="!viewerUrl()"
+        (click)="openInTab()"
+      >
+        {{ t('sales.rxFile.openTab') }}
+      </button>
+      @if (viewerUrl(); as url) {
+        <a class="btn btn-primary btn-sm" [href]="url" [attr.download]="current?.name">
+          <app-icon name="arrow-down-tray" class="size-5" />
+          {{ t('sales.rxFile.download') }}
+        </a>
+      }
+    </div>
+  </div>
+</app-modal>

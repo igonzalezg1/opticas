@@ -1,4 +1,7 @@
+import { HttpClient, HttpContext } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
+import { environment } from '../../../environments/environment';
 import {
   CashSessionDetail,
   CashSessionQuery,
@@ -32,18 +35,20 @@ import {
   SaleSummary,
   SalesGroupBy,
   SalesReport,
+  StoredFileRef,
   StaffReservation,
   Ticket,
   UpdateLabOrderPayload,
 } from '../models/money';
 import { Page } from '../models/models';
 import { ProductDetailView, ProductView } from '../models/catalog';
-import { ApiClient } from './api-client';
+import { ApiClient, SESSION_KIND } from './api-client';
 
 /** Ventas, laboratorio, caja, facturación y reportes. */
 @Injectable({ providedIn: 'root' })
 export class MoneyApi {
   private readonly client = inject(ApiClient);
+  private readonly http = inject(HttpClient);
 
   readonly sales = (query: SaleListQuery = {}) =>
     this.client.get<Page<SaleSummary>>('/sales', { ...query });
@@ -72,6 +77,21 @@ export class MoneyApi {
 
   readonly updateSaleNotes = (id: number, notes: string) =>
     this.client.patch<SaleDetail>(`/sales/${id}`, { notes });
+
+  readonly updateSalePrescriptionFile = (id: number, prescriptionFileId: string | null) =>
+    this.client.patch<SaleDetail>(`/sales/${id}`, { prescriptionFileId });
+
+  readonly uploadFile = (name: string, data: string) =>
+    this.client.post<StoredFileRef>('/files', { name, data });
+
+  /** El archivo llega como binario; no pasa por `ApiClient`, que siempre espera JSON. */
+  readonly fileBlob = (id: string) =>
+    firstValueFrom(
+      this.http.get(`${environment.apiUrl}/files/${encodeURIComponent(id)}`, {
+        responseType: 'blob',
+        context: new HttpContext().set(SESSION_KIND, 'panel'),
+      }),
+    );
 
   readonly reservation = (id: number) => this.client.get<StaffReservation>(`/reservations/${id}`);
 

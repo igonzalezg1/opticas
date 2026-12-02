@@ -18,6 +18,7 @@ export class SaleTicket {
   protected readonly formatPhone = formatPhone;
 
   readonly ticket = input.required<Ticket>();
+  readonly signedRx = input(false);
 
   protected readonly address = computed(() => addressLine(this.ticket().branch));
 }

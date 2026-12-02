@@ -8,6 +8,7 @@ import { TodayPage } from '../src/app/pages/today/today';
 import { emptyPrescription } from '../src/app/core/utils/prescription';
 import { ExamRxInput } from '../src/app/shared/components/exam-rx-input/exam-rx-input';
 
+jest.mock('../src/app/core/services/realtime', () => require('../test-support/fake-realtime'));
 jest.mock(
   'react-native-safe-area-context',
   () => require('react-native-safe-area-context/jest/mock').default
@@ -16,6 +17,7 @@ jest.mock('@react-navigation/native', () => ({
   createNavigationContainerRef: () => ({}),
   useNavigation: () => ({ navigate: jest.fn(), goBack: jest.fn(), setParams: jest.fn() }),
   useRoute: () => ({ params: {} }),
+  useIsFocused: () => true,
   useFocusEffect: (effect: () => void) => require('react').useEffect(effect, []),
 }));
 jest.mock('../src/app/core/services/auth', () => ({

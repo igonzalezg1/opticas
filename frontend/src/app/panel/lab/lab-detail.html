@@ -84,6 +84,10 @@
         <section class="card p-5" aria-labelledby="ld-rx">
           <h2 id="ld-rx" class="h-app-3 mb-3">{{ t('lab.detail.rx') }}</h2>
           <app-rx-view [rx]="order.prescription" />
+          <div class="mt-5 border-t border-line pt-4">
+            <h3 class="mb-2 font-semibold">{{ t('lab.detail.signedRx') }}</h3>
+            <app-rx-file [file]="order.prescriptionFile" [readonly]="true" idPrefix="ld-rx-file" />
+          </div>
         </section>
 
         <section class="card p-5" aria-labelledby="ld-lens">
@@ -403,6 +407,9 @@
         </dl>
         <h2 class="mt-4 mb-1 text-[15px] font-bold">{{ t('lab.detail.rx') }}</h2>
         <app-rx-view [rx]="order.prescription" />
+        @if (order.prescriptionFile) {
+          <p class="mt-1">{{ t('lab.detail.sheet.signedRx') }}</p>
+        }
         <h2 class="mt-4 mb-1 text-[15px] font-bold">{{ t('lab.detail.lens') }}</h2>
         @if (lensIsEmpty(order.lensDetail)) {
           <p>{{ t('lab.detail.noLens') }}</p>

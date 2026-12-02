@@ -39,6 +39,7 @@ export type SettingsParamList = {
   OpticaProfile: undefined;
   Branches: undefined;
   Staff: undefined;
+  Notifications: undefined;
 };
 
 export type ScreenParamList = AuthParamList &
@@ -62,9 +63,12 @@ export type RootStackParamList = ScreenParamList & {
 };
 
 /** Pantallas que se abren sin parámetros obligatorios, como las secciones del sistema. */
-export type SectionScreen = {
-  [K in keyof ScreenParamList]: undefined extends ScreenParamList[K] ? K : never;
-}[keyof ScreenParamList];
+export type SectionScreen = Exclude<
+  {
+    [K in keyof ScreenParamList]: undefined extends ScreenParamList[K] ? K : never;
+  }[keyof ScreenParamList],
+  'Notifications'
+>;
 
 /** Pantalla de cada sección de `SECTIONS`, por su `label`. */
 export const SECTION_SCREENS: Record<string, SectionScreen> = {

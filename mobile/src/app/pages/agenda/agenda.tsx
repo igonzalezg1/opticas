@@ -1,4 +1,4 @@
-import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
+import { useNavigation, useRoute } from '@react-navigation/native';
 import { NativeStackNavigationProp, NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
@@ -10,6 +10,7 @@ import { Branch, StaffOption } from '../../core/models/models';
 import { api } from '../../core/services/api';
 import { useAuth } from '../../core/services/auth';
 import { clinicApi } from '../../core/services/clinic-api';
+import { useLiveRefresh } from '../../core/services/live-refresh';
 import { RootStackParamList } from '../../core/services/navigation';
 import { useToasts } from '../../core/services/toast';
 import { addDays, dayNumber, weekdayInitials, weekOf } from '../../core/utils/calendar';
@@ -123,10 +124,12 @@ export function AgendaPage() {
     reload();
   }, [reload]);
 
-  useFocusEffect(
-    useCallback(() => {
-      if (loaded.current) reload();
-    }, [reload])
+  useLiveRefresh(
+    ['appointment.updated'],
+    () => {
+      if (loaded.current) return reload();
+    },
+    (event) => event.branchId === branchId
   );
 
   const items = useMemo(() => list?.items ?? [], [list]);

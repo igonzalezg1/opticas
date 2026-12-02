@@ -18,7 +18,11 @@ import {
   SelectQueryBuilder,
 } from 'typeorm';
 import type { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
-import { ACTIVE_PICKUP_STATUSES, cancelPickups } from '../appointments/pickup';
+import {
+  ACTIVE_PICKUP_STATUSES,
+  cancelPickups,
+  ChangedPickup,
+} from '../appointments/pickup';
 import { Appointment } from '../appointments/appointment.entity';
 import { Branch } from '../branches/branch.entity';
 import type { AuthUser } from '../common/auth';
@@ -27,13 +31,18 @@ import { normalizePhone } from '../common/mexico';
 import { opticaOf } from '../common/optica-staff';
 import { Page, pageOf, toPage } from '../common/pagination';
 import { ProspectsService } from '../crm/prospects.service';
+import { FilesService } from '../files/files.service';
+import { InboxService, NotifyInput } from '../inbox/inbox.service';
 import { likePattern } from '../inventory/like';
 import { Product } from '../inventory/product.entity';
 import { StockService } from '../inventory/stock.service';
 import { imageUrl } from '../media/media.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { Optica } from '../opticas/optica.entity';
-import { User } from '../users/user.entity';
+import { announceAppointment, announceReservation } from '../realtime/announce';
+import { RealtimeService } from '../realtime/realtime.service';
+import { RealtimeTicketsService } from '../realtime/realtime-tickets.service';
+import { User, UserRole } from '../users/user.entity';
 import { CreateReservationDto } from './dto/portal.dto';
 import {
   ExtendReservationDto,
@@ -57,6 +66,7 @@ const EXPIRE_EVERY_MS = 5 * 60_000;
 const SOON_HOURS = 12;
 const REFERENCE_TYPE = 'reservation';
 const LAST_MESSAGE_CHARS = 120;
+const FRONT_DESK = [UserRole.Owner, UserRole.Seller];
 
 export const newReservationCode = (): string =>
   `AP-${Array.from({ length: 6 }, () => CODE_ALPHABET[randomInt(CODE_ALPHABET.length)]).join('')}`;
@@ -156,6 +166,18 @@ const effectiveStatus = (
     ? 'expired'
     : reservation.status;
 
+type ExpiredRow = Pick<
+  Reservation,
+  | 'id'
+  | 'opticaId'
+  | 'branchId'
+  | 'productId'
+  | 'quantity'
+  | 'code'
+  | 'customerUserId'
+  | 'customerName'
+>;
+
 const closedError = () =>
   new ConflictException({
     message: 'Este apartado ya no está activo.',
@@ -181,16 +203,34 @@ export class ReservationsService implements OnModuleInit, OnModuleDestroy {
     private readonly stock: StockService,
     private readonly prospects: ProspectsService,
     private readonly notifications: NotificationsService,
+    private readonly realtime: RealtimeService,
+    private readonly inbox: InboxService,
+    private readonly files: FilesService,
+    private readonly tickets: RealtimeTicketsService,
   ) {}
 
   onModuleInit() {
     if (process.env.NODE_ENV === 'test') return;
     this.timer = setInterval(() => {
-      this.expireDue().catch((error) =>
-        this.logger.error(`No se pudieron vencer los apartados: ${error}`),
-      );
+      void this.runMaintenance();
     }, EXPIRE_EVERY_MS);
     this.timer.unref();
+  }
+
+  /** Tarea periódica; cada paso es seguro con dos instancias a la vez. */
+  async runMaintenance(): Promise<void> {
+    const steps: [string, () => Promise<unknown>][] = [
+      ['vencer los apartados', () => this.expireDue()],
+      ['avisar los apartados por vencer', () => this.notifyExpiringSoon()],
+      ['limpiar notificaciones', () => this.inbox.purgeOld()],
+      ['limpiar archivos sin uso', () => this.files.purgeOrphans()],
+      ['limpiar boletos de tiempo real', () => this.tickets.purgeExpired()],
+    ];
+    for (const [label, step] of steps) {
+      await step().catch((error: unknown) =>
+        this.logger.error(`No se pudo ${label}: ${String(error)}`),
+      );
+    }
   }
 
   onModuleDestroy() {
@@ -212,24 +252,146 @@ export class ReservationsService implements OnModuleInit, OnModuleDestroy {
           .where(
             `id IN (SELECT id FROM reservations WHERE status IN ('pending', 'confirmed') AND "expiresAt" <= now() ORDER BY id LIMIT ${EXPIRE_BATCH} FOR UPDATE SKIP LOCKED)`,
           )
-          .returning(['id', 'opticaId', 'branchId', 'productId', 'quantity'])
+          .returning([
+            'id',
+            'opticaId',
+            'branchId',
+            'productId',
+            'quantity',
+            'code',
+            'customerUserId',
+            'customerName',
+          ])
           .execute();
-        const rows = result.raw as Pick<
-          Reservation,
-          'id' | 'opticaId' | 'branchId' | 'productId' | 'quantity'
-        >[];
+        const rows = result.raw as ExpiredRow[];
         for (const row of rows) {
           await this.releaseStock(manager, row, 'Apartado vencido');
         }
-        await cancelPickups(
+        const pickups = await cancelPickups(
           manager,
           rows.map((row) => row.id),
         );
+        await this.onExpired(manager, rows, pickups);
         return rows.length;
       });
       total += batch;
       if (batch < EXPIRE_BATCH) return total;
     }
+  }
+
+  private async onExpired(
+    manager: EntityManager,
+    rows: ExpiredRow[],
+    pickups: ChangedPickup[],
+  ): Promise<void> {
+    if (!rows.length) return;
+    const products = new Map(
+      (
+        await manager.find(Product, {
+          where: { id: In(rows.map((row) => row.productId)) },
+          select: { id: true, name: true },
+        })
+      ).map((product) => [product.id, product.name]),
+    );
+    for (const row of rows) {
+      announceReservation(this.realtime, manager, row, 'expired');
+      const productName = products.get(row.productId) ?? 'el producto';
+      const ref = {
+        refType: REFERENCE_TYPE,
+        refId: row.id,
+        data: { code: row.code, branchId: row.branchId },
+      };
+      await this.notifyCustomer(manager, row, {
+        ...ref,
+        type: 'reservation.expired',
+        title: 'Apartado vencido',
+        body: `Tu apartado ${row.code} de ${productName} venció sin recogerse y la pieza se liberó.`,
+      });
+      await this.inbox.notifyStaff(
+        manager,
+        { opticaId: row.opticaId, branchId: row.branchId, roles: FRONT_DESK },
+        {
+          ...ref,
+          type: 'reservation.expired',
+          title: `Apartado vencido ${row.code}`,
+          body: `El apartado ${row.code} de ${row.customerName} (${productName}) venció sin recogerse.`,
+        },
+      );
+    }
+    for (const pickup of pickups) {
+      announceAppointment(this.realtime, manager, pickup);
+    }
+  }
+
+  /** Avisa una sola vez, a quien apartó, que le quedan menos de 12 h. Devuelve cuántos avisos salieron. */
+  async notifyExpiringSoon(): Promise<number> {
+    let total = 0;
+    for (;;) {
+      const batch = await this.stock.transaction(async (manager) => {
+        const claimed: unknown = await manager.query(
+          `UPDATE reservations SET "expiryNoticeAt" = now()
+           WHERE id IN (
+             SELECT id FROM reservations
+             WHERE status IN ('pending', 'confirmed')
+               AND "expiresAt" > now()
+               AND "expiresAt" <= now() + make_interval(hours => $1)
+               AND "expiresAt" - "createdAt" > make_interval(hours => $1)
+               AND "expiryNoticeAt" IS NULL
+               AND "customerUserId" IS NOT NULL
+             ORDER BY id LIMIT $2 FOR UPDATE SKIP LOCKED)
+           RETURNING id, code, "opticaId", "branchId", "productId", "customerUserId", "expiresAt"`,
+          [SOON_HOURS, EXPIRE_BATCH],
+        );
+        const rows = (
+          Array.isArray(claimed) && Array.isArray(claimed[0])
+            ? claimed[0]
+            : claimed
+        ) as Pick<
+          Reservation,
+          | 'id'
+          | 'code'
+          | 'opticaId'
+          | 'branchId'
+          | 'productId'
+          | 'customerUserId'
+          | 'expiresAt'
+        >[];
+        if (!rows.length) return 0;
+        const [products, branches] = await Promise.all([
+          manager.findBy(Product, { id: In(rows.map((row) => row.productId)) }),
+          manager.findBy(Branch, { id: In(rows.map((row) => row.branchId)) }),
+        ]);
+        for (const row of rows) {
+          const productName =
+            products.find((item) => item.id === row.productId)?.name ??
+            'el producto';
+          const branch = branches.find((item) => item.id === row.branchId);
+          await this.notifyCustomer(manager, row, {
+            type: 'reservation.expiring',
+            title: 'Tu apartado vence pronto',
+            body: `Tu apartado ${row.code} de ${productName} vence el ${this.deadline(row.expiresAt, branch?.timezone)}. Pasa por él o agenda tu cita.`,
+            refType: REFERENCE_TYPE,
+            refId: row.id,
+            data: { code: row.code, branchId: row.branchId },
+          });
+        }
+        return rows.length;
+      });
+      total += batch;
+      if (batch < EXPIRE_BATCH) return total;
+    }
+  }
+
+  private notifyCustomer(
+    manager: EntityManager,
+    reservation: Pick<Reservation, 'opticaId' | 'customerUserId'>,
+    input: Omit<NotifyInput, 'userIds' | 'opticaId'>,
+  ): Promise<void> {
+    return this.inbox.notify(manager, {
+      ...input,
+      userIds: reservation.customerUserId ? [reservation.customerUserId] : [],
+      opticaId: reservation.opticaId,
+    });
   }
 
   private releaseStock(
@@ -447,12 +609,12 @@ export class ReservationsService implements OnModuleInit, OnModuleDestroy {
     });
   }
 
-  private deadline(reservation: Reservation, timezone: string): string {
+  private deadline(expiresAt: Date, timezone = 'America/Mexico_City'): string {
     return new Intl.DateTimeFormat('es-MX', {
       timeZone: timezone,
       dateStyle: 'long',
       timeStyle: 'short',
-    }).format(reservation.expiresAt);
+    }).format(expiresAt);
   }
 
   private notify(reservation: Reservation, body: string) {
@@ -575,13 +737,26 @@ export class ReservationsService implements OnModuleInit, OnModuleDestroy {
         refType: REFERENCE_TYPE,
         refId: reservation.id,
       });
+      announceReservation(this.realtime, manager, reservation, 'pending');
+      await this.inbox.notifyStaff(
+        manager,
+        { opticaId: optica.id, branchId: branch.id, roles: FRONT_DESK },
+        {
+          type: 'reservation.new',
+          title: `Apartado nuevo ${code}`,
+          body: `${reservation.customerName} apartó ${product.name} en ${branch.name}.`,
+          refType: REFERENCE_TYPE,
+          refId: reservation.id,
+          data: { code, branchId: branch.id },
+        },
+      );
       return { reservation, product, optica, branch };
     });
 
     const { reservation, product, optica, branch } = created;
     await this.notify(
       reservation,
-      `${optica.name}: apartaste ${product.name} en ${branch.name}. Tu folio es ${reservation.code}. Pasa por él antes del ${this.deadline(reservation, branch.timezone)}`,
+      `${optica.name}: apartaste ${product.name} en ${branch.name}. Tu folio es ${reservation.code}. Pasa por él antes del ${this.deadline(reservation.expiresAt, branch.timezone)}`,
     );
     return (await this.publicViews([reservation]))[0];
   }
@@ -628,12 +803,35 @@ export class ReservationsService implements OnModuleInit, OnModuleDestroy {
       );
       if (!moved) return false;
       await this.releaseStock(manager, reservation, 'Apartado cancelado');
-      await cancelPickups(manager, [reservation.id]);
+      const pickups = await cancelPickups(manager, [reservation.id]);
       await this.prospects.closeFollowUps(
         manager,
         reservation.opticaId,
         REFERENCE_TYPE,
         reservation.id,
+      );
+      announceReservation(this.realtime, manager, reservation, 'cancelled');
+      for (const pickup of pickups) {
+        announceAppointment(this.realtime, manager, pickup);
+      }
+      const product = await manager.findOneByOrFail(Product, {
+        id: reservation.productId,
+      });
+      await this.inbox.notifyStaff(
+        manager,
+        {
+          opticaId: reservation.opticaId,
+          branchId: reservation.branchId,
+          roles: FRONT_DESK,
+        },
+        {
+          type: 'reservation.cancelled',
+          title: `Apartado cancelado ${reservation.code}`,
+          body: `${reservation.customerName} canceló su apartado ${reservation.code} (${product.name}).`,
+          refType: REFERENCE_TYPE,
+          refId: reservation.id,
+          data: { code: reservation.code, branchId: reservation.branchId },
+        },
       );
       return true;
     });
@@ -773,23 +971,34 @@ export class ReservationsService implements OnModuleInit, OnModuleDestroy {
 
   async confirm(user: AuthUser, id: number): Promise<StaffReservation> {
     const reservation = await this.findOwned(user, id);
-    const done = await this.stock.transaction((manager) =>
-      this.transition(manager, id, ['pending'], {
-        status: 'confirmed',
-        confirmedAt: new Date(),
-      }),
-    );
-    if (!done) {
-      await this.expireDue();
-      throw closedError();
-    }
     const [optica, branch] = await Promise.all([
       this.opticas.findOneByOrFail({ id: reservation.opticaId }),
       this.branches.findOneByOrFail({ id: reservation.branchId }),
     ]);
+    const done = await this.stock.transaction(async (manager) => {
+      const moved = await this.transition(manager, id, ['pending'], {
+        status: 'confirmed',
+        confirmedAt: new Date(),
+      });
+      if (!moved) return false;
+      announceReservation(this.realtime, manager, reservation, 'confirmed');
+      await this.notifyCustomer(manager, reservation, {
+        type: 'reservation.confirmed',
+        title: 'Apartado confirmado',
+        body: `${optica.name} confirmó tu apartado ${reservation.code}. Te esperamos en ${branch.name} antes del ${this.deadline(reservation.expiresAt, branch.timezone)}.`,
+        refType: REFERENCE_TYPE,
+        refId: reservation.id,
+        data: { code: reservation.code, branchId: reservation.branchId },
+      });
+      return true;
+    });
+    if (!done) {
+      await this.expireDue();
+      throw closedError();
+    }
     await this.notify(
       reservation,
-      `${optica.name}: tu apartado ${reservation.code} fue confirmado. Te esperamos en ${branch.name} antes del ${this.deadline(reservation, branch.timezone)}`,
+      `${optica.name}: tu apartado ${reservation.code} fue confirmado. Te esperamos en ${branch.name} antes del ${this.deadline(reservation.expiresAt, branch.timezone)}`,
     );
     return (await this.staffViews([await this.findOwned(user, id)]))[0];
   }
@@ -801,6 +1010,9 @@ export class ReservationsService implements OnModuleInit, OnModuleDestroy {
   ): Promise<StaffReservation> {
     const reservation = await this.findOwned(user, id);
     const reason = dto.reason.trim();
+    const optica = await this.opticas.findOneByOrFail({
+      id: reservation.opticaId,
+    });
     const done = await this.stock.transaction(async (manager) => {
       const moved = await this.transition(
         manager,
@@ -820,22 +1032,31 @@ export class ReservationsService implements OnModuleInit, OnModuleDestroy {
         'Apartado rechazado',
         user.id,
       );
-      await cancelPickups(manager, [id]);
+      const pickups = await cancelPickups(manager, [id]);
       await this.prospects.closeFollowUps(
         manager,
         reservation.opticaId,
         REFERENCE_TYPE,
         id,
       );
+      announceReservation(this.realtime, manager, reservation, 'rejected');
+      for (const pickup of pickups) {
+        announceAppointment(this.realtime, manager, pickup);
+      }
+      await this.notifyCustomer(manager, reservation, {
+        type: 'reservation.rejected',
+        title: 'Apartado rechazado',
+        body: `${optica.name} no pudo mantener tu apartado ${reservation.code}. Motivo: ${reason}.`,
+        refType: REFERENCE_TYPE,
+        refId: id,
+        data: { code: reservation.code, branchId: reservation.branchId },
+      });
       return true;
     });
     if (!done) {
       await this.expireDue();
       throw closedError();
     }
-    const optica = await this.opticas.findOneByOrFail({
-      id: reservation.opticaId,
-    });
     await this.notify(
       reservation,
       `${optica.name}: no pudimos mantener tu apartado ${reservation.code}. Motivo: ${reason}.`,
@@ -848,20 +1069,44 @@ export class ReservationsService implements OnModuleInit, OnModuleDestroy {
     id: number,
     dto: ExtendReservationDto,
   ): Promise<StaffReservation> {
-    await this.findOwned(user, id);
-    const result = await this.reservations
-      .createQueryBuilder()
-      .update(Reservation)
-      .set({
-        expiresAt: () => `"expiresAt" + make_interval(hours => :extraHours)`,
-      })
-      .where('id = :id AND status IN (:...active) AND "expiresAt" > now()', {
-        id,
-        active: ACTIVE_RESERVATION_STATUSES,
-      })
-      .setParameter('extraHours', dto.hours)
-      .execute();
-    if (result.affected !== 1) {
+    const reservation = await this.findOwned(user, id);
+    const [optica, branch] = await Promise.all([
+      this.opticas.findOneByOrFail({ id: reservation.opticaId }),
+      this.branches.findOneByOrFail({ id: reservation.branchId }),
+    ]);
+    const done = await this.stock.transaction(async (manager) => {
+      const result = await manager
+        .createQueryBuilder()
+        .update(Reservation)
+        .set({
+          expiresAt: () => `"expiresAt" + make_interval(hours => :extraHours)`,
+        })
+        .where('id = :id AND status IN (:...active) AND "expiresAt" > now()', {
+          id,
+          active: ACTIVE_RESERVATION_STATUSES,
+        })
+        .setParameter('extraHours', dto.hours)
+        .returning(['expiresAt'])
+        .execute();
+      const [row] = result.raw as Pick<Reservation, 'expiresAt'>[];
+      if (!row) return false;
+      announceReservation(
+        this.realtime,
+        manager,
+        reservation,
+        reservation.status,
+      );
+      await this.notifyCustomer(manager, reservation, {
+        type: 'reservation.extended',
+        title: 'Apartado alargado',
+        body: `${optica.name} alargó tu apartado ${reservation.code}. Ahora vence el ${this.deadline(row.expiresAt, branch.timezone)}.`,
+        refType: REFERENCE_TYPE,
+        refId: id,
+        data: { code: reservation.code, branchId: reservation.branchId },
+      });
+      return true;
+    });
+    if (!done) {
       await this.expireDue();
       throw closedError();
     }

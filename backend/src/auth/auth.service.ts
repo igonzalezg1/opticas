@@ -18,6 +18,7 @@ import { createOpticaWithBranch } from '../opticas/optica-setup';
 import { DataSource, IsNull, Repository } from 'typeorm';
 import { Optica, normalizeJoinCode } from '../opticas/optica.entity';
 import { LEGAL_VERSION } from '../common/legal';
+import { InboxService } from '../inbox/inbox.service';
 import { normalizePhone } from '../common/mexico';
 import { BCRYPT_ROUNDS } from '../common/passwords';
 import { MailQueueService } from '../mail/mail-queue.service';
@@ -97,6 +98,7 @@ export class AuthService {
     private readonly config: ConfigService,
     private readonly dataSource: DataSource,
     private readonly mailQueue: MailQueueService,
+    private readonly inbox: InboxService,
   ) {}
 
   /**
@@ -203,6 +205,9 @@ export class AuthService {
     if (!user.approved) {
       if (!wasVerified) await this.notifyOwners(user);
       return { pendingApproval: true };
+    }
+    if (!wasVerified && user.role === UserRole.Owner) {
+      await this.notifyAdmins(user);
     }
     return this.buildResponse(user, remember);
   }
@@ -339,8 +344,37 @@ export class AuthService {
     }
   }
 
+  private notifyAdmins(user: User): Promise<void> {
+    const opticaName = user.optica?.name ?? 'una óptica nueva';
+    return this.dataSource.transaction((manager) =>
+      this.inbox.notifyAdmins(manager, {
+        type: 'optica.new',
+        title: 'Óptica nueva registrada',
+        body: `${user.name} (${user.email}) registró ${opticaName}.`,
+        refType: 'optica',
+        refId: user.opticaId,
+      }),
+    );
+  }
+
   /** Avisa a los administradores de la óptica que alguien pidió unirse. */
   private async notifyOwners(user: User): Promise<void> {
+    if (user.opticaId) {
+      const opticaId = user.opticaId;
+      await this.dataSource.transaction((manager) =>
+        this.inbox.notifyStaff(
+          manager,
+          { opticaId, roles: [UserRole.Owner] },
+          {
+            type: 'staff.join_request',
+            title: 'Solicitud para unirse',
+            body: `${user.name} (${user.email}) pidió unirse a tu equipo con el código de la óptica.`,
+            refType: 'staff',
+            refId: user.id,
+          },
+        ),
+      );
+    }
     const admins = await this.repo.findBy({
       opticaId: user.opticaId ?? -1,
       role: UserRole.Owner,

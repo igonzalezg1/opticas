@@ -17,6 +17,7 @@ import { Button } from '../../shared/components/button/button';
 import { Card } from '../../shared/components/card/card';
 import { ErrorNote } from '../../shared/components/error-note/error-note';
 import { Icon } from '../../shared/components/icon/icon';
+import { InboxBell } from '../../shared/components/inbox-bell/inbox-bell';
 import { Screen } from '../../shared/components/screen/screen';
 import { Segmented } from '../../shared/components/segmented/segmented';
 import { Skeleton } from '../../shared/components/skeleton/skeleton';
@@ -137,6 +138,7 @@ export function PatientsPage() {
             </AppText>
             <AppText style={styles.muted}>{t('patients.lead')}</AppText>
           </View>
+          <InboxBell />
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={t('patients.new')}

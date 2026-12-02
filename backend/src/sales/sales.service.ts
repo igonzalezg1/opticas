@@ -19,6 +19,7 @@ import { Page, pageOf, toPage } from '../common/pagination';
 import { FolioService } from '../core/folio.service';
 import { ProspectsService } from '../crm/prospects.service';
 import { Exam } from '../exams/exam.entity';
+import { FilesService } from '../files/files.service';
 import type { Prescription } from '../exams/prescription';
 import { Product } from '../inventory/product.entity';
 import { StockService } from '../inventory/stock.service';
@@ -27,6 +28,8 @@ import { LabOrder } from '../lab/lab-order.entity';
 import { LabService } from '../lab/lab.service';
 import { Optica } from '../opticas/optica.entity';
 import { Patient, patientFullName } from '../patients/patient.entity';
+import { announceAppointment, announceReservation } from '../realtime/announce';
+import { RealtimeService } from '../realtime/realtime.service';
 import {
   ACTIVE_RESERVATION_STATUSES,
   Reservation,
@@ -86,6 +89,8 @@ export class SalesService {
     private readonly stock: StockService,
     private readonly prospects: ProspectsService,
     private readonly labs: LabService,
+    private readonly files: FilesService,
+    private readonly realtime: RealtimeService,
   ) {}
 
   async create(user: AuthUser, dto: CreateSaleDto) {
@@ -139,6 +144,14 @@ export class SalesService {
       if (dto.status === 'sale' && dto.labOrder && !clinical.prescription) {
         throw this.prescriptionRequired();
       }
+      const prescriptionFileId = await this.resolveFile(
+        manager,
+        opticaId,
+        dto.prescriptionFileId,
+      );
+      if (dto.status === 'sale') {
+        this.assertSignedPrescription(clinical, prescriptionFileId);
+      }
       const drafts = await this.draftItems(manager, user, dto.items);
       const totals = this.totals(drafts, dto.discount ?? 0);
       const folio = await this.folios.next(
@@ -160,6 +173,7 @@ export class SalesService {
           paid: 0,
           examId: clinical.examId,
           prescription: clinical.prescription,
+          prescriptionFileId,
           reservationId: reservation?.id ?? null,
           notes: dto.notes?.trim() || null,
           items: drafts.map((draft) => manager.create(SaleItem, draft)),
@@ -176,6 +190,7 @@ export class SalesService {
           labOrder: dto.labOrder,
         });
       }
+      this.announce(manager, sale);
       return sale.id;
     });
     return this.detail(user, saleId);
@@ -201,6 +216,10 @@ export class SalesService {
       if (dto.labOrder && !sale.prescription) {
         throw this.prescriptionRequired();
       }
+      sale.prescriptionFileId =
+        (await this.resolveFile(manager, opticaId, dto.prescriptionFileId)) ??
+        sale.prescriptionFileId;
+      this.assertSignedPrescription(sale, sale.prescriptionFileId);
       sale.folio = await this.folios.next(manager, opticaId, branch.id, 'sale');
       sale.status = 'open';
       await manager.save(sale);
@@ -214,6 +233,7 @@ export class SalesService {
         payments: dto.payments ?? [],
         labOrder: dto.labOrder,
       });
+      this.announce(manager, sale);
     });
     return this.detail(user, id);
   }
@@ -235,6 +255,16 @@ export class SalesService {
         );
       }
       if (dto.notes !== undefined) sale.notes = dto.notes.trim() || null;
+      if (dto.prescriptionFileId !== undefined) {
+        sale.prescriptionFileId = await this.resolveFile(
+          manager,
+          opticaId,
+          dto.prescriptionFileId,
+        );
+        if (sale.status !== 'quote') {
+          this.assertSignedPrescription(sale, sale.prescriptionFileId);
+        }
+      }
       if (editsQuote) {
         if (
           dto.patientId !== undefined ||
@@ -271,6 +301,7 @@ export class SalesService {
         }
       }
       await manager.save(sale);
+      this.announce(manager, sale);
     });
     return this.detail(user, id);
   }
@@ -289,6 +320,7 @@ export class SalesService {
       }
       await this.recordPayments(manager, user, sale, [dto]);
       await manager.save(sale);
+      this.announce(manager, sale);
     });
     return this.detail(user, id);
   }
@@ -310,6 +342,7 @@ export class SalesService {
       await manager.save(payment);
       await this.refreshPaid(manager, sale);
       await manager.save(sale);
+      this.announce(manager, sale);
     });
     return this.detail(user, id);
   }
@@ -347,6 +380,7 @@ export class SalesService {
         now,
         branch.timezone,
       );
+      this.announce(manager, sale);
     });
     return this.detail(user, id);
   }
@@ -418,6 +452,7 @@ export class SalesService {
             'lab_order',
             order.id,
           );
+          this.labs.announce(manager, order);
         }
       }
       sale.status = 'cancelled';
@@ -425,6 +460,7 @@ export class SalesService {
       sale.cancelledAt = now;
       sale.cancelReason = reason.trim();
       await manager.save(sale);
+      this.announce(manager, sale);
     });
     return this.detail(user, id);
   }
@@ -483,7 +519,7 @@ export class SalesService {
 
   async detail(user: AuthUser, id: number) {
     const sale = await this.find(user, id);
-    const [items, payments, orders, invoice, reservation, branch] =
+    const [items, payments, orders, invoice, reservation, branch, files] =
       await Promise.all([
         this.items.find({ where: { saleId: id }, order: { id: 'ASC' } }),
         this.payments.find({ where: { saleId: id }, order: { id: 'ASC' } }),
@@ -496,6 +532,7 @@ export class SalesService {
           where: [{ saleId: id }, { id: sale.reservationId ?? -1 }],
         }),
         this.branches.findOneByOrFail({ id: sale.branchId }),
+        this.files.references([sale.prescriptionFileId]),
       ]);
     const names = await this.names([
       sale.sellerId,
@@ -506,6 +543,7 @@ export class SalesService {
       branch: { id: branch.id, name: branch.name, timezone: branch.timezone },
       examId: sale.examId,
       prescription: sale.prescription,
+      prescriptionFile: files.get(sale.prescriptionFileId ?? '') ?? null,
       notes: sale.notes,
       deliveredAt: sale.deliveredAt,
       cancelledAt: sale.cancelledAt,
@@ -679,6 +717,50 @@ export class SalesService {
     return new Map(found.map((item) => [item.id, item.name]));
   }
 
+  private announce(manager: EntityManager, sale: Sale): void {
+    this.realtime.publish(
+      {
+        type: 'sale.updated',
+        data: {
+          saleId: sale.id,
+          folio: sale.folio,
+          branchId: sale.branchId,
+          status: sale.status,
+        },
+        audience: {
+          kind: 'optica',
+          opticaId: sale.opticaId,
+          branchId: sale.branchId,
+        },
+      },
+      manager,
+    );
+  }
+
+  /** `null` limpia el archivo; un id debe ser de un archivo de esta óptica. */
+  private async resolveFile(
+    manager: EntityManager,
+    opticaId: number,
+    fileId: string | null | undefined,
+  ): Promise<string | null> {
+    if (!fileId) return null;
+    await this.files.assertOwned(opticaId, fileId, manager);
+    return fileId;
+  }
+
+  /** La receta capturada a mano (sin examen de la óptica) exige el archivo de la receta firmada. */
+  private assertSignedPrescription(
+    sale: Pick<Sale, 'prescription' | 'examId'>,
+    fileId: string | null,
+  ): void {
+    if (sale.prescription && !sale.examId && !fileId) {
+      throw bad(
+        'Adjunta la foto o el PDF de la receta firmada: la receta se capturó a mano.',
+        'PRESCRIPTION_FILE_REQUIRED',
+      );
+    }
+  }
+
   private prescriptionRequired() {
     return bad(
       'La orden de laboratorio necesita la receta de la venta.',
@@ -848,7 +930,11 @@ export class SalesService {
           resolvedByUserId: user.id,
         },
       );
-      await completePickups(manager, reservation.id);
+      const pickups = await completePickups(manager, reservation.id);
+      announceReservation(this.realtime, manager, reservation, 'fulfilled');
+      for (const pickup of pickups) {
+        announceAppointment(this.realtime, manager, pickup);
+      }
       await this.prospects.closeFollowUps(
         manager,
         opticaId,

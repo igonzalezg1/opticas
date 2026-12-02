@@ -15,6 +15,7 @@ import { LAB_BOARD_STATUSES, LabOrderDetail, LabOrderStatus } from '../../core/m
 import { Branch } from '../../core/models/models';
 import { Api } from '../../core/services/api';
 import { Auth } from '../../core/services/auth';
+import { liveRefresh } from '../../core/services/live-refresh';
 import { MoneyApi } from '../../core/services/money-api';
 import { Toasts } from '../../core/services/toast';
 import { formatPhone, pesos } from '../../core/utils/mexico';
@@ -32,6 +33,7 @@ import { ErrorNote } from '../../shared/components/error-note/error-note';
 import { Icon } from '../../shared/components/icon/icon';
 import { Modal } from '../../shared/components/modal/modal';
 import { MoneyPrint } from '../../shared/components/money-print/money-print';
+import { RxFile } from '../../shared/components/rx-file/rx-file';
 import { RxView } from '../../shared/components/rx-view/rx-view';
 import { ZelunkoSeal } from '../../shared/components/zelunko-seal/zelunko-seal';
 
@@ -40,7 +42,17 @@ type LabModal = 'edit' | 'cancel';
 /** Una orden de laboratorio: la receta y las micas como las necesita el laboratorio. */
 @Component({
   selector: 'app-lab-detail',
-  imports: [FormsModule, RouterLink, ErrorNote, Icon, Modal, MoneyPrint, RxView, ZelunkoSeal],
+  imports: [
+    FormsModule,
+    RouterLink,
+    ErrorNote,
+    Icon,
+    Modal,
+    MoneyPrint,
+    RxFile,
+    RxView,
+    ZelunkoSeal,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './lab-detail.html',
 })
@@ -102,6 +114,12 @@ export class LabDetailPage {
   });
 
   constructor() {
+    liveRefresh(
+      'panel',
+      ['lab.updated'],
+      () => void this.refresh(),
+      (event) => event.labOrderId === this.order()?.id,
+    );
     void this.coreApi
       .branches()
       .then((branches) => this.branches.set(branches))
@@ -121,6 +139,16 @@ export class LabDetailPage {
       this.error.set(moneyErrorMessage(reason));
     } finally {
       this.loading.set(false);
+    }
+  }
+
+  private async refresh(): Promise<void> {
+    const id = this.order()?.id;
+    if (!id || this.saving()) return;
+    try {
+      this.order.set(await this.api.labOrder(id));
+    } catch {
+      return;
     }
   }
 

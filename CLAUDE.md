@@ -60,8 +60,16 @@ Voz directa, sin emojis, sin cifras inventadas.
 - Tres tipos de usuario con sesión propia (`X-Session`): cliente del portal (`portal`), personal
   de óptica (`panel`, y la app sin encabezado) y administrador de la plataforma (`admin`). En la
   web: `CustomerAuth`, `Auth` y `AdminAuth`; las llamadas salen con `ApiClient.withSession(...)`.
-- El público necesita cuenta con correo verificado para apartar; cada apartado tiene su chat
-  (por consulta periódica) y su cita para recoger.
+- El público necesita cuenta con correo verificado para apartar; cada apartado tiene su chat y
+  su cita para recoger.
+- Tiempo real por WebSocket (`/api/realtime`, con boleto de un solo uso). Las dos instancias del
+  API se avisan por `LISTEN`/`NOTIFY` de PostgreSQL y los eventos salen después del commit. En la
+  web: `Realtime` y `liveRefresh`; en la app: `useRealtime` y `useLiveRefresh`. Una pantalla nueva
+  con datos que cambian se suscribe a su evento en vez de consultar cada cierto tiempo.
+- Campanita: `InboxService.notify` en el API crea la notificación y la publica; al agregar un
+  aviso nuevo, documenta su tipo y destino en `docs/api/notificaciones.md`.
+- Una receta capturada a mano en una venta exige el archivo de la receta firmada
+  (`/api/files`, privado: solo el personal de esa óptica).
 - `backend/src/core` es global: repositorios de todas las entidades y los servicios transversales.
   Las existencias solo se tocan con `StockService`, dentro de una transacción.
 - Cada área tiene su servicio del API y sus modelos con el mismo nombre en la web y en la app:

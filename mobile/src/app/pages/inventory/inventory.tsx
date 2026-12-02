@@ -12,6 +12,7 @@ import { useAuth } from '../../core/services/auth';
 import { catalogApi } from '../../core/services/catalog-api';
 import { RootStackParamList } from '../../core/services/navigation';
 import { useToasts } from '../../core/services/toast';
+import { useLiveRefresh } from '../../core/services/live-refresh';
 import { usePaged } from '../../core/services/use-paged';
 import { apiErrorMessage } from '../../core/utils/format';
 import { AppText } from '../../shared/components/app-text/app-text';
@@ -104,6 +105,16 @@ export function InventoryPage() {
   }, [ready, branchId]);
 
   useEffect(refreshLowStock, [refreshLowStock]);
+
+  const { refreshAll } = list;
+  useLiveRefresh(
+    ['stock.updated'],
+    () => {
+      refreshAll();
+      refreshLowStock();
+    },
+    (event) => branchId === null || event.branchId === branchId
+  );
 
   const items = useMemo(
     () => list.items.map((item) => ({ ...item, ...overrides[item.id] })),

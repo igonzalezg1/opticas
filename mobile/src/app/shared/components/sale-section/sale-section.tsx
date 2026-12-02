@@ -1,4 +1,4 @@
-import { ReactNode, useState } from 'react';
+import { ReactNode, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { colors, themed } from '../../theme';
 import { AppText } from '../app-text/app-text';
@@ -10,12 +10,23 @@ interface Props {
   /** Lo que se ve con la sección plegada: el paciente elegido, el número de partidas… */
   summary?: string;
   defaultOpen?: boolean;
+  /** Cada vez que cambia a un número mayor que cero la sección se abre. */
+  openSignal?: number;
   children: ReactNode;
 }
 
 /** Sección plegable del punto de venta, para armar la venta en el teléfono por pasos. */
-export function SaleSection({ title, summary, defaultOpen = false, children }: Props) {
+export function SaleSection({
+  title,
+  summary,
+  defaultOpen = false,
+  openSignal = 0,
+  children,
+}: Props) {
   const [open, setOpen] = useState(defaultOpen);
+  useEffect(() => {
+    if (openSignal > 0) setOpen(true);
+  }, [openSignal]);
   return (
     <Card flush>
       <Pressable

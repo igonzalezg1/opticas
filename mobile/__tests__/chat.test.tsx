@@ -1,4 +1,5 @@
 import React from 'react';
+import { AppState } from 'react-native';
 import ReactTestRenderer from 'react-test-renderer';
 import { t } from '../src/app/core/i18n/i18n';
 import { ApiError } from '../src/app/core/services/api-error';
@@ -23,6 +24,7 @@ jest.mock('@react-navigation/native', () => ({
   useRoute: () => ({ params: { id: 4 } }),
   useIsFocused: () => true,
 }));
+jest.mock('../src/app/core/services/realtime', () => require('../test-support/fake-realtime'));
 jest.mock('../src/app/core/services/auth', () => ({
   useAuth: jest.fn(),
 }));
@@ -49,6 +51,7 @@ jest.mock('../src/app/core/services/portal-api', () => ({
 
 const { useAuth } = jest.requireMock('../src/app/core/services/auth');
 const { portalApi } = jest.requireMock('../src/app/core/services/portal-api');
+const { realtime } = jest.requireMock('../src/app/core/services/realtime');
 
 const reservation = {
   id: 4,
@@ -140,6 +143,64 @@ describe('chat del apartado', () => {
     await ReactTestRenderer.act(async () => send.props.onPress());
     expect(portalApi.sendStaffReservationMessage).toHaveBeenCalledWith(4, 'Te esperamos hoy');
     expect(text(renderer)).toContain('Te esperamos hoy');
+    await unmount(renderer);
+  });
+
+  it('recibe un mensaje por evento sin volver a consultar y sin duplicarlo', async () => {
+    Object.assign(AppState, { currentState: 'active' });
+    const renderer = await render(<ReservationChatPage />);
+    const queries = portalApi.staffReservationMessages.mock.calls.length;
+    const arrived = {
+      id: 3,
+      sender: 'customer',
+      senderName: 'Mario Ruiz',
+      body: 'Voy para allá',
+      readAt: null,
+      createdAt: new Date().toISOString(),
+    };
+    const event = { reservationId: 4, code: 'AP-1025', message: arrived };
+    await ReactTestRenderer.act(async () => realtime.emit('chat.message', event));
+    await ReactTestRenderer.act(async () => realtime.emit('chat.message', event));
+    expect(text(renderer).split('Voy para allá')).toHaveLength(2);
+    expect(portalApi.staffReservationMessages.mock.calls.length).toBe(queries + 1);
+    expect(portalApi.staffReservationMessages).toHaveBeenLastCalledWith(4, 3);
+    await unmount(renderer);
+  });
+
+  it('ignora los mensajes de otro apartado', async () => {
+    const renderer = await render(<ReservationChatPage />);
+    await ReactTestRenderer.act(async () =>
+      realtime.emit('chat.message', {
+        reservationId: 99,
+        code: 'AP-9',
+        message: { ...messages[0], id: 50, body: 'Otro apartado' },
+      })
+    );
+    expect(text(renderer)).not.toContain('Otro apartado');
+    await unmount(renderer);
+  });
+
+  it('el eco del mensaje propio no duplica la burbuja', async () => {
+    const sent = {
+      id: 3,
+      sender: 'optica',
+      senderName: 'Ana López',
+      body: 'Te esperamos hoy',
+      readAt: null,
+      createdAt: new Date().toISOString(),
+    };
+    portalApi.sendStaffReservationMessage.mockImplementation(async () => {
+      realtime.emit('chat.message', { reservationId: 4, code: 'AP-1025', message: sent });
+      return sent;
+    });
+    const renderer = await render(<ReservationChatPage />);
+    const input = renderer.root.findByProps({
+      accessibilityLabel: t('reservations.chat.label'),
+    });
+    await ReactTestRenderer.act(async () => input.props.onChangeText('Te esperamos hoy'));
+    const send = renderer.root.findByProps({ accessibilityLabel: t('reservations.chat.send') });
+    await ReactTestRenderer.act(async () => send.props.onPress());
+    expect(text(renderer).split('Te esperamos hoy')).toHaveLength(2);
     await unmount(renderer);
   });
 

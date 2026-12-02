@@ -10,6 +10,7 @@ import { RouterLink } from '@angular/router';
 import { t } from '../../core/i18n/i18n';
 import { LeadStatus, LeadView } from '../../core/models/portal';
 import { Auth } from '../../core/services/auth';
+import { liveRefresh } from '../../core/services/live-refresh';
 import { Paged } from '../../core/services/paged';
 import { PortalApi } from '../../core/services/portal-api';
 import { Toasts } from '../../core/services/toast';
@@ -53,6 +54,7 @@ export class LeadsPage {
       const status = tab && tab !== 'all' ? tab : undefined;
       this.list.load((page) => this.portal.leads({ status, page, limit: 20 }));
     });
+    liveRefresh('panel', ['lead.created'], () => this.list.refreshAll());
   }
 
   protected whatsapp(lead: LeadView): string {

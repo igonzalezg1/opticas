@@ -32,6 +32,7 @@ export function labOrderText(order: LabOrderDetail, createdAt: string): string {
     '',
     t('lab.detail.rx'),
     ...rxLines(order.prescription),
+    order.prescriptionFile ? t('lab.detail.sheet.signedRx') : null,
     '',
     t('lab.detail.lens'),
     ...lensLines,

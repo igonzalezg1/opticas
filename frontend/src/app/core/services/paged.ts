@@ -42,6 +42,34 @@ export class Paged<T extends { id: number | string }> {
     return this.fetchPage ? this.first() : Promise.resolve();
   }
 
+  /** Vuelve a pedir todas las páginas ya cargadas, para actualizar sin perder el «Ver más». */
+  async refreshAll(): Promise<void> {
+    const fetchPage = this.fetchPage;
+    if (!fetchPage || this.busy) return;
+    const current = ++this.generation;
+    const pages = this.page;
+    this.busy = true;
+    try {
+      const results: Page<T>[] = [];
+      for (let number = 1; number <= pages; number++) {
+        const page = await fetchPage(number);
+        if (current !== this.generation) return;
+        results.push(page);
+        if (page.page * page.limit >= page.total) break;
+      }
+      const last = results[results.length - 1];
+      const seen = new Set<T['id']>();
+      const items = results
+        .flatMap((page) => page.items)
+        .filter((item) => (seen.has(item.id) ? false : (seen.add(item.id), true)));
+      this.apply(last, items);
+    } catch {
+      // Se conserva lo que ya se ve; la próxima actualización lo reintenta.
+    } finally {
+      if (current === this.generation) this.busy = false;
+    }
+  }
+
   private apply(page: Page<T>, items: T[]): void {
     this.page = page.page;
     this.total.set(page.total);

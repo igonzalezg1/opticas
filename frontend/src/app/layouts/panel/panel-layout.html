@@ -10,13 +10,16 @@
     class="fixed inset-y-0 left-0 z-30 hidden w-[264px] flex-col border-r border-line bg-card lg:flex print:hidden"
     style="view-transition-name: panel-nav"
   >
-    <a
-      routerLink="/panel"
-      class="flex h-[72px] shrink-0 items-center px-6"
-      [attr.aria-label]="t('nav.panel.goToToday')"
-    >
-      <app-logo />
-    </a>
+    <div class="flex h-[72px] shrink-0 items-center justify-between pr-3 pl-6">
+      <a
+        routerLink="/panel"
+        class="flex h-full items-center"
+        [attr.aria-label]="t('nav.panel.goToToday')"
+      >
+        <app-logo />
+      </a>
+      <app-inbox-bell kind="panel" panelClass="sm:top-full sm:left-0 sm:mt-2" />
+    </div>
 
     <nav
       class="flex flex-1 flex-col gap-1 overflow-y-auto px-3 py-2"
@@ -67,6 +70,19 @@
       </div>
     }
   </aside>
+
+  <div
+    class="sticky top-0 z-40 flex h-14 items-center justify-between border-b border-line bg-card pr-2 pl-4 lg:hidden print:hidden"
+  >
+    <a
+      routerLink="/panel"
+      class="flex h-full items-center"
+      [attr.aria-label]="t('nav.panel.goToToday')"
+    >
+      <app-logo />
+    </a>
+    <app-inbox-bell kind="panel" panelClass="sm:top-full sm:right-0 sm:mt-2" />
+  </div>
 
   <main id="contenido" class="min-h-dvh pb-[calc(4.5rem+env(safe-area-inset-bottom))] lg:pb-0">
     <router-outlet />

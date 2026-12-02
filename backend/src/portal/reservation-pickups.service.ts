@@ -11,11 +11,16 @@ import { AppointmentsService } from '../appointments/appointments.service';
 import { ACTIVE_PICKUP_STATUSES, cancelPickups } from '../appointments/pickup';
 import { Branch } from '../branches/branch.entity';
 import { localDate } from '../common/dates';
+import { InboxService } from '../inbox/inbox.service';
 import { StockService } from '../inventory/stock.service';
+import { announceAppointment, announceReservation } from '../realtime/announce';
+import { RealtimeService } from '../realtime/realtime.service';
+import { UserRole } from '../users/user.entity';
 import { ACTIVE_RESERVATION_STATUSES, Reservation } from './reservation.entity';
 import { PickupAppointment, ReservationsService } from './reservations.service';
 
 const PICKUP_MINUTES = 30;
+const FRONT_DESK = [UserRole.Owner, UserRole.Seller];
 
 const closed = () =>
   new ConflictException({
@@ -40,7 +45,17 @@ export class ReservationPickupsService {
     private readonly reservations: ReservationsService,
     private readonly agenda: AppointmentsService,
     private readonly stock: StockService,
+    private readonly realtime: RealtimeService,
+    private readonly inbox: InboxService,
   ) {}
+
+  private whenText(startsAt: Date, timezone: string): string {
+    return new Intl.DateTimeFormat('es-MX', {
+      timeZone: timezone,
+      dateStyle: 'long',
+      timeStyle: 'short',
+    }).format(startsAt);
+  }
 
   private isOpen(reservation: Reservation, now: Date): boolean {
     return (
@@ -143,7 +158,7 @@ export class ReservationPickupsService {
         current?.id,
         manager,
       );
-      return manager.save(
+      const appointment = await manager.save(
         current
           ? Object.assign(current, { startsAt, endsAt, reminderSentAt: null })
           : manager.create(Appointment, {
@@ -167,6 +182,39 @@ export class ReservationPickupsService {
               createdByUserId: userId,
             }),
       );
+      announceReservation(
+        this.realtime,
+        manager,
+        reservation,
+        reservation.status,
+      );
+      announceAppointment(this.realtime, manager, appointment);
+      const when = this.whenText(startsAt, branch.timezone);
+      await this.inbox.notifyStaff(
+        manager,
+        {
+          opticaId: reservation.opticaId,
+          branchId: branch.id,
+          roles: FRONT_DESK,
+        },
+        {
+          type: current ? 'appointment.rescheduled' : 'appointment.scheduled',
+          title: current
+            ? `Cita cambiada: ${reservation.code}`
+            : `Cita para recoger: ${reservation.code}`,
+          body: current
+            ? `${reservation.customerName} cambió su cita para recoger ${reservation.code} al ${when}.`
+            : `${reservation.customerName} agendó su cita para recoger ${reservation.code} el ${when}.`,
+          refType: 'appointment',
+          refId: appointment.id,
+          data: {
+            code: reservation.code,
+            branchId: branch.id,
+            reservationId: reservation.id,
+          },
+        },
+      );
+      return appointment;
     });
     return toPickup(saved);
   }
@@ -180,8 +228,38 @@ export class ReservationPickupsService {
     if (!active) {
       throw new NotFoundException('Este apartado no tiene una cita activa');
     }
-    await this.stock.transaction((manager) =>
-      cancelPickups(manager, [reservation.id]),
-    );
+    await this.stock.transaction(async (manager) => {
+      const cancelled = await cancelPickups(manager, [reservation.id]);
+      announceReservation(
+        this.realtime,
+        manager,
+        reservation,
+        reservation.status,
+      );
+      for (const appointment of cancelled) {
+        announceAppointment(this.realtime, manager, appointment);
+      }
+      if (!cancelled.length) return;
+      await this.inbox.notifyStaff(
+        manager,
+        {
+          opticaId: reservation.opticaId,
+          branchId: reservation.branchId,
+          roles: FRONT_DESK,
+        },
+        {
+          type: 'appointment.cancelled',
+          title: `Cita cancelada: ${reservation.code}`,
+          body: `${reservation.customerName} canceló su cita para recoger ${reservation.code}.`,
+          refType: 'appointment',
+          refId: cancelled[0].id,
+          data: {
+            code: reservation.code,
+            branchId: reservation.branchId,
+            reservationId: reservation.id,
+          },
+        },
+      );
+    });
   }
 }

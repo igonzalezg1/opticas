@@ -59,6 +59,8 @@ Límite 10/min. Body `{ email: string; code: string /* 6 dígitos */; remember?:
 - Cliente con cliente web correcto: `{ user: PublicUser }` y la cookie de sesión (en la app, `{ accessToken, user }`).
 - Personal que espera aprobación: `{ pendingApproval: true }`.
 
+Efecto en la campanita ([`notificaciones.md`](notificaciones.md)): la primera vez que alguien que pidió unirse confirma su correo, el dueño recibe `staff.join_request`; la primera vez que el dueño de una óptica nueva lo confirma, los administradores reciben `optica.new`. Para el WebSocket, `POST /realtime/ticket` ([`tiempo-real.md`](tiempo-real.md)).
+
 Errores: `400` código incorrecto o vencido (al 5.º intento se invalida), `403 ACCOUNT_DISABLED`, `403 WRONG_PORTAL`.
 
 ### POST /auth/resend-verification

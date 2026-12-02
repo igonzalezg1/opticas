@@ -12,6 +12,7 @@ import { t, tCount } from '../../core/i18n/i18n';
 import { Dashboard } from '../../core/models/clinic';
 import { Branch } from '../../core/models/models';
 import { Auth } from '../../core/services/auth';
+import { liveRefresh } from '../../core/services/live-refresh';
 import { ClinicApi } from '../../core/services/clinic-api';
 import { appointmentName, statusBadge } from '../../core/utils/clinic';
 import { clockTime, dayOverline, greeting, startsIn } from '../../core/utils/dates';
@@ -200,6 +201,18 @@ export class TodayPage {
   });
 
   constructor() {
+    liveRefresh(
+      'panel',
+      [
+        'reservation.updated',
+        'appointment.updated',
+        'sale.updated',
+        'lab.updated',
+        'stock.updated',
+        'lead.created',
+      ],
+      () => this.refresh(),
+    );
     effect(() => {
       const branchId = this.branchId();
       if (branchId !== null) untracked(() => void this.load(branchId));
@@ -217,6 +230,10 @@ export class TodayPage {
 
   protected startsIn(iso: string): string {
     return startsIn(iso, this.now());
+  }
+
+  private refresh(): Promise<void> {
+    return this.load(this.branchId() ?? undefined);
   }
 
   private async load(branchId: number | undefined): Promise<void> {

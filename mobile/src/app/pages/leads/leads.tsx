@@ -9,6 +9,7 @@ import { useAuth } from '../../core/services/auth';
 import { RootStackParamList } from '../../core/services/navigation';
 import { portalApi } from '../../core/services/portal-api';
 import { useToasts } from '../../core/services/toast';
+import { useLiveRefresh } from '../../core/services/live-refresh';
 import { usePaged } from '../../core/services/use-paged';
 import { apiErrorMessage } from '../../core/utils/format';
 import { formatPhone, whatsappLink } from '../../core/utils/mexico';
@@ -47,6 +48,7 @@ export function LeadsPage() {
     [tab]
   );
   const list = usePaged(fetchPage);
+  useLiveRefresh(['lead.created'], list.refreshAll);
 
   useEffect(() => {
     setOverrides({});

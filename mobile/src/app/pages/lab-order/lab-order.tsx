@@ -8,6 +8,7 @@ import { Branch } from '../../core/models/models';
 import { LAB_BOARD_STATUSES, LabOrderDetail, LabOrderStatus } from '../../core/models/money';
 import { api } from '../../core/services/api';
 import { useAuth } from '../../core/services/auth';
+import { useLiveRefresh } from '../../core/services/live-refresh';
 import { moneyApi } from '../../core/services/money-api';
 import { RootStackParamList } from '../../core/services/navigation';
 import { useToasts } from '../../core/services/toast';
@@ -32,6 +33,7 @@ import { MoneyRow } from '../../shared/components/money-row/money-row';
 import { MoneySection } from '../../shared/components/money-section/money-section';
 import { shareText } from '../../shared/components/money-print/money-print';
 import { PageHeader } from '../../shared/components/page-header/page-header';
+import { RxFile } from '../../shared/components/rx-file/rx-file';
 import { RxView } from '../../shared/components/rx-view/rx-view';
 import { LabStatusBadge } from '../../shared/components/sale-status/sale-status';
 import { Screen } from '../../shared/components/screen/screen';
@@ -91,6 +93,19 @@ export function LabOrderPage() {
   }, [id]);
 
   useEffect(load, [load]);
+
+  useLiveRefresh(
+    ['lab.updated'],
+    async () => {
+      if (saving) return;
+      try {
+        setOrder(await moneyApi.labOrder(id));
+      } catch {
+        // Se conserva lo que ya se ve.
+      }
+    },
+    (event) => event.labOrderId === id
+  );
 
   useEffect(() => {
     api
@@ -269,6 +284,10 @@ export function LabOrderPage() {
 
         <MoneySection title={t('lab.detail.rx')}>
           <RxView rx={current.prescription} />
+          <View style={styles.signedRx}>
+            <AppText weight="semibold">{t('lab.detail.signedRx')}</AppText>
+            <RxFile file={current.prescriptionFile} onChange={() => undefined} readOnly />
+          </View>
         </MoneySection>
 
         <MoneySection title={t('lab.detail.lens')}>
@@ -514,6 +533,7 @@ const styles = themed(() =>
     titleRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 10 },
     figure: { fontVariant: ['tabular-nums'] },
     muted: { color: colors.muted },
+    signedRx: { gap: 8, marginTop: 8 },
     warning: { color: colors.warningText },
     success: { color: colors.successText },
     actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },

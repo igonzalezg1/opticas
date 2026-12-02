@@ -88,7 +88,9 @@ export const lab = {
       toast: 'Orden actualizada.',
       treatmentsHint: 'Separa los tratamientos con comas.',
     },
+    signedRx: 'Receta firmada',
     sheet: {
+      signedRx: 'Receta firmada en expediente',
       title: 'Orden de laboratorio',
       od: 'Ojo derecho',
       os: 'Ojo izquierdo',

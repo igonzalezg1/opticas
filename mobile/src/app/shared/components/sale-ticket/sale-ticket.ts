@@ -4,7 +4,7 @@ import { addressLine, formatPhone, pesos } from '../../../core/utils/mexico';
 import { textBlock } from '../money-print/money-print';
 
 /** El ticket de una venta como texto para compartir; trae lo mismo que el de la web. */
-export function ticketText(ticket: Ticket): string {
+export function ticketText(ticket: Ticket, signedRx = false): string {
   const phone = ticket.branch.phone ?? ticket.optica.phone;
   const address = addressLine(ticket.branch);
   const lines: (string | null | false)[] = [
@@ -46,6 +46,7 @@ export function ticketText(ticket: Ticket): string {
     lines.push(`${t('sales.ticket.paid')}: ${pesos(ticket.paid)}`);
     if (ticket.balance > 0) lines.push(`${t('sales.ticket.balance')}: ${pesos(ticket.balance)}`);
   }
+  if (signedRx) lines.push('', t('sales.ticket.signedRx'));
   lines.push('', t('sales.ticket.thanks'));
   return textBlock(lines);
 }

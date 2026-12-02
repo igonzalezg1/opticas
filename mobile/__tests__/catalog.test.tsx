@@ -7,6 +7,7 @@ import { InventoryPage } from '../src/app/pages/inventory/inventory';
 import { LeadsPage } from '../src/app/pages/leads/leads';
 import { ReservationsPage } from '../src/app/pages/reservations/reservations';
 
+jest.mock('../src/app/core/services/realtime', () => require('../test-support/fake-realtime'));
 jest.mock(
   'react-native-safe-area-context',
   () => require('react-native-safe-area-context/jest/mock').default

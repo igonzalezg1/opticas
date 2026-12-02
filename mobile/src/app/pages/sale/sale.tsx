@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { t } from '../../core/i18n/i18n';
 import { LensDetail, SaleDetail, SalePaymentView } from '../../core/models/money';
 import { useAuth } from '../../core/services/auth';
+import { useLiveRefresh } from '../../core/services/live-refresh';
 import { moneyApi } from '../../core/services/money-api';
 import { RootStackParamList } from '../../core/services/navigation';
 import { formatPhone, pesos } from '../../core/utils/mexico';
@@ -36,6 +37,7 @@ import {
   PayModal,
   VoidModal,
 } from './sale-modals';
+import { SaleRxFile } from './sale-rx-file';
 
 type SaleModalName = 'pay' | 'void' | 'deliver' | 'cancel' | 'convert' | 'lab' | 'notes';
 
@@ -79,6 +81,19 @@ export function SalePage() {
 
   useEffect(load, [load]);
 
+  useLiveRefresh(
+    ['sale.updated'],
+    async () => {
+      if (modal !== null) return;
+      try {
+        setSale(await moneyApi.sale(id));
+      } catch {
+        // Se conserva lo que ya se ve.
+      }
+    },
+    (event) => event.saleId === id
+  );
+
   const zone = sale?.branch.timezone ?? 'America/Mexico_City';
   const when = (iso: string) => formatDateTime(iso, zone);
   const closeModal = () => setModal(null);
@@ -88,7 +103,10 @@ export function SalePage() {
     setTicketLoading(true);
     setActionError('');
     try {
-      await shareText(ticketText(await moneyApi.saleTicket(sale.id)), sale.folio);
+      await shareText(
+        ticketText(await moneyApi.saleTicket(sale.id), !!sale.prescriptionFile),
+        sale.folio
+      );
     } catch (reason) {
       setActionError(moneyErrorMessage(reason));
     } finally {
@@ -205,6 +223,12 @@ export function SalePage() {
         {hasRx ? (
           <MoneySection title={t('sales.detail.rx')}>
             <RxView rx={current.prescription} />
+            <SaleRxFile
+              sale={current}
+              hint="missing"
+              readOnly={current.status === 'cancelled' || !canSell}
+              onSale={setSale}
+            />
           </MoneySection>
         ) : null}
 
@@ -391,7 +415,7 @@ export function SalePage() {
           onClose={closeModal}
           onSale={setSale}
         />
-        <LabModal sale={current} open={modal === 'lab'} onClose={closeModal} />
+        <LabModal sale={current} open={modal === 'lab'} onClose={closeModal} onSale={setSale} />
         <NotesModal sale={current} open={modal === 'notes'} onClose={closeModal} onSale={setSale} />
         <SaleInvoiceForm
           open={invoiceOpen}

@@ -42,6 +42,7 @@
       </a>
       <app-theme-toggle [onDark]="overHero()" />
       @if (customer.isLoggedIn()) {
+        <app-inbox-bell kind="portal" [onDark]="overHero()" />
         <div class="relative" data-account-menu>
           <button
             type="button"
@@ -53,9 +54,6 @@
           >
             <app-icon name="user-circle" class="size-5" />
             <span class="max-w-32 truncate">{{ displayName() }}</span>
-            @if (unread.count() > 0) {
-              <span class="size-2 rounded-full bg-accent" aria-hidden="true"></span>
-            }
             <app-icon name="chevron-down" class="size-4" />
           </button>
           @if (accountOpen()) {
@@ -65,10 +63,6 @@
             >
               <a routerLink="/mis-apartados" class="row-link rounded-xl">
                 <span class="flex-1">{{ t('nav.myReservations') }}</span>
-                @if (unread.count() > 0) {
-                  <span class="badge badge-dark tabular-nums">{{ unread.count() }}</span>
-                  <span class="sr-only">{{ tCount('nav.unread', unread.count()) }}</span>
-                }
               </a>
               <a routerLink="/cuenta/perfil" class="row-link rounded-xl">{{
                 t('nav.myAccount')
@@ -91,16 +85,21 @@
       }
     </div>
 
-    <button
-      type="button"
-      class="flex size-11 cursor-pointer items-center justify-center rounded-xl transition duration-150 hover:bg-current/10 lg:hidden"
-      [attr.aria-expanded]="mobileOpen()"
-      aria-controls="menu-movil"
-      [attr.aria-label]="t(mobileOpen() ? 'nav.closeMenu' : 'nav.openMenu')"
-      (click)="mobileOpen.set(!mobileOpen())"
-    >
-      <app-icon [name]="mobileOpen() ? 'x-mark' : 'bars-3'" class="size-6" />
-    </button>
+    <div class="flex items-center gap-1 lg:hidden">
+      @if (customer.isLoggedIn()) {
+        <app-inbox-bell kind="portal" [onDark]="overHero()" />
+      }
+      <button
+        type="button"
+        class="flex size-11 cursor-pointer items-center justify-center rounded-xl transition duration-150 hover:bg-current/10"
+        [attr.aria-expanded]="mobileOpen()"
+        aria-controls="menu-movil"
+        [attr.aria-label]="t(mobileOpen() ? 'nav.closeMenu' : 'nav.openMenu')"
+        (click)="mobileOpen.set(!mobileOpen())"
+      >
+        <app-icon [name]="mobileOpen() ? 'x-mark' : 'bars-3'" class="size-6" />
+      </button>
+    </div>
   </div>
 
   @if (mobileOpen()) {
@@ -131,10 +130,6 @@
               (click)="mobileOpen.set(false)"
             >
               {{ t('nav.myReservations') }}
-              @if (unread.count() > 0) {
-                <span class="badge badge-dark tabular-nums">{{ unread.count() }}</span>
-                <span class="sr-only">{{ tCount('nav.unread', unread.count()) }}</span>
-              }
             </a>
           </li>
           <li>

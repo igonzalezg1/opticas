@@ -9,6 +9,7 @@ import { sectionsFor } from '../../core/utils/sections';
 import { AppText } from '../../shared/components/app-text/app-text';
 import { Card } from '../../shared/components/card/card';
 import { Icon } from '../../shared/components/icon/icon';
+import { InboxBell } from '../../shared/components/inbox-bell/inbox-bell';
 import { Screen } from '../../shared/components/screen/screen';
 import { blockGap, colors, gutter, radius, themed } from '../../shared/theme';
 
@@ -25,9 +26,12 @@ export function MorePage() {
     <Screen tone="surface">
       <SafeAreaView style={styles.screen} edges={['top']}>
         <ScrollView contentContainerStyle={styles.scroll}>
-          <AppText variant="h1" accessibilityRole="header">
-            {t('nav.panel.more')}
-          </AppText>
+          <View style={styles.titleRow}>
+            <AppText variant="h1" accessibilityRole="header" style={styles.title}>
+              {t('nav.panel.more')}
+            </AppText>
+            <InboxBell />
+          </View>
           {GROUPS.map((group) => {
             const sections = rest.filter((section) => section.group === group);
             if (!sections.length) return null;
@@ -71,6 +75,8 @@ const styles = themed(() =>
   StyleSheet.create({
     screen: { flex: 1 },
     scroll: { paddingHorizontal: gutter, paddingTop: 16, paddingBottom: 32 },
+    titleRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+    title: { flex: 1 },
     group: { marginTop: blockGap, marginBottom: 10, color: colors.muted },
     row: {
       flexDirection: 'row',

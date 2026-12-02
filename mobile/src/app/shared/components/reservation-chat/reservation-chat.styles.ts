@@ -5,6 +5,12 @@ export const styles = themed(() =>
   StyleSheet.create({
     root: { flex: 1 },
     listWrap: { flex: 1 },
+    offline: {
+      paddingHorizontal: gutter,
+      paddingVertical: 6,
+      backgroundColor: colors.warningSoft,
+    },
+    offlineText: { color: colors.warningText },
     list: { paddingHorizontal: gutter, paddingVertical: 16, flexGrow: 1 },
     skeletons: { gap: 12, padding: gutter },
     skeletonLeft: { height: 48, width: '60%', borderRadius: radius.lg },

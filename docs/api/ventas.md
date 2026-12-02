@@ -24,7 +24,10 @@ interface LensDetail { design?: string | null; material?: string | null; treatme
   tint?: string | null; notes?: string | null }
 interface Person { id: number; name: string | null }
 interface PatientRef { id: number; name: string; phone: string | null }
+interface FileRef { id: string; name: string; mime: string; size: number; url: string } // url = /api/files/:id
 ```
+
+Cambios en vivo (venta, orden de laboratorio) por WebSocket: `sale.updated` y `lab.updated`, en [`tiempo-real.md`](tiempo-real.md).
 
 ## Ventas
 
@@ -43,6 +46,7 @@ interface CreateSaleBody {
   sellerId?: number;                     // solo owner/cashier pueden vender a nombre de otro
   examId?: number;                       // sin prescription, copia la receta del examen
   prescription?: Prescription;
+  prescriptionFileId?: string;           // id de POST /files: la receta firmada (ver "Receta firmada")
   reservationId?: number;                // solo status 'sale'
   discount?: number;                     // descuento general, <= suma de partidas
   notes?: string;
@@ -73,7 +77,7 @@ El efectivo exige caja abierta en la sucursal; todo pago se liga a la caja abier
 La orden de laboratorio toma `lensDetail` de `labOrder` o de la primera partida `lens`, y
 `frameDescription` del primer armazón/lente de sol.
 
-Errores: `OUT_OF_STOCK` (409), `RESERVATION_INACTIVE` (409), `RESERVATION_BRANCH_MISMATCH` (400),
+Errores: `PRESCRIPTION_FILE_REQUIRED` y `FILE_NOT_FOUND` (400, ver "Receta firmada"), `OUT_OF_STOCK` (409), `RESERVATION_INACTIVE` (409), `RESERVATION_BRANCH_MISMATCH` (400),
 `RESERVATION_ITEM_MISSING` (400), `CASH_CLOSED` (409), `PAYMENT_EXCEEDS_BALANCE` (400),
 `PRESCRIPTION_REQUIRED` (400), `ITEM_INCOMPLETE` (400), `PRODUCT_INACTIVE` (409), `QUOTE_NO_PAYMENTS` /
 `QUOTE_NO_LAB_ORDER` / `QUOTE_NO_RESERVATION` (400). 403 si un no-dueño manda `unitPrice` distinto al del
@@ -99,6 +103,7 @@ type SaleSummary = {
 interface SaleDetail extends SaleSummary {
   branch: { id: number; name: string; timezone: string };
   examId: number | null; prescription: Prescription | null; notes: string | null;
+  prescriptionFile: FileRef | null;      // la receta firmada, si se adjuntó
   cancelledAt: string | null; cancelReason: string | null;
   subtotal: number;                      // suma de partidas; total = subtotal - discount
   discount: number;
@@ -117,13 +122,29 @@ interface SaleDetail extends SaleSummary {
 
 ### `PATCH /sales/:id`
 
-Body (todo opcional): `notes`, `items`, `discount`, `patientId`, `examId`, `prescription`.
-Las notas siempre; lo demás solo mientras es cotización (`409 SALE_LOCKED`). Responde `SaleDetail`.
+Body (todo opcional): `notes`, `items`, `discount`, `patientId`, `examId`, `prescription`, `prescriptionFileId`.
+Las notas y `prescriptionFileId` siempre (así se adjunta la receta firmada a una venta anterior; `null` la quita, y en una
+venta con receta a mano no se puede quitar: `400 PRESCRIPTION_FILE_REQUIRED`); lo demás solo mientras es cotización
+(`409 SALE_LOCKED`). Responde `SaleDetail`.
 
 ### `POST /sales/:id/convert`
 
-Body: `{ payments?, labOrder? }` (mismos tipos que arriba). Cotización → venta con folio `V-`, mueve
-existencias y aplica las mismas reglas que crear. `409 NOT_A_QUOTE` si no es cotización. Responde `SaleDetail`.
+Body: `{ payments?, labOrder?, prescriptionFileId? }` (mismos tipos que arriba). Cotización → venta con folio `V-`, mueve
+existencias y aplica las mismas reglas que crear (incluida la receta firmada: si la cotización tiene receta a mano y
+no tiene archivo, se manda aquí o antes con `PATCH`). `409 NOT_A_QUOTE` si no es cotización. Responde `SaleDetail`.
+
+### Receta firmada
+
+Una receta puede llegar a la venta de dos formas: tomada de un examen de la óptica (`examId`) o capturada a mano
+(`prescription` sin `examId`). **Con receta capturada a mano se exige el archivo de la receta firmada** (la foto o el PDF
+que trae el paciente): sube el archivo con `POST /files` y manda su id en `prescriptionFileId`.
+
+- Al crear una **venta** (`status: 'sale'`) y al **convertir** una cotización: si hay receta y no hay `examId`, sin archivo responde `400 { code: 'PRESCRIPTION_FILE_REQUIRED' }`.
+- Una **cotización** se guarda sin archivo; no se convierte sin él.
+- Con receta de un examen propio (`examId`) no se exige, pero se puede adjuntar.
+- El archivo debe ser de la óptica (`400 FILE_NOT_FOUND` si no existe o es de otra).
+- `GET /sales/:id` regresa `prescriptionFile` y `GET /lab-orders/:id` lo trae desde su venta, para que el laboratorio vea la receta original.
+- Un archivo que no queda ligado a ninguna venta en 24 h se borra.
 
 ### `POST /sales/:id/payments`
 
@@ -186,18 +207,33 @@ type LabOrderSummary = {
 interface LabOrderDetail extends LabOrderSummary {
   branch: { id: number; name: string };
   prescription: Prescription; lensDetail: LensDetail; notes: string | null;
+  prescriptionFile: FileRef | null;      // la receta firmada de su venta
   sale: { id: number; folio: string | null; status: SaleStatus | null; total: number; paid: number; balance: number };
   history: Array<{ status: LabOrderStatus; at: string; userId: number | null; userName: string | null; note?: string | null }>;
   whatsappLink: string | null;           // wa.me al paciente con el aviso de "listo"
 }
 ```
 
-- `POST /lab-orders` — `{ saleId: number; labName?; promisedOn?: 'YYYY-MM-DD'; frameDescription?; notes?; lensDetail?; prescription? }`. Venta existente, no cotización ni cancelada (`409 SALE_NOT_ORDERABLE`); sin receta en el body ni en la venta, `400 PRESCRIPTION_REQUIRED`. Responde `LabOrderDetail`.
+- `POST /lab-orders` — `{ saleId: number; labName?; promisedOn?: 'YYYY-MM-DD'; frameDescription?; notes?; lensDetail?; prescription? }`. Venta existente, no cotización ni cancelada (`409 SALE_NOT_ORDERABLE`); sin receta en el body ni en la venta, `400 PRESCRIPTION_REQUIRED`; con receta a mano (la del body o la de la venta sin examen) y la venta sin archivo de receta firmada, `400 PRESCRIPTION_FILE_REQUIRED`. Responde `LabOrderDetail`.
 - `PATCH /lab-orders/:id` — `{ labName?, promisedOn?, notes?, lensDetail?, frameDescription? }` (`null` limpia). `409 LAB_ORDER_CLOSED` si está entregada o cancelada.
 - `POST /lab-orders/:id/status` — `{ status: LabOrderStatus; note?: string }`. Solo avanza (`ordered → in_lab → beveling → ready → delivered`, se puede saltar) o cancela; retroceder solo el dueño; una cancelada ya no cambia. `409 INVALID_TRANSITION` / `LAB_ORDER_CLOSED`.
   - `ready`: aviso por WhatsApp al paciente si tiene teléfono (`notifiedAt`), seguimiento `pickup` a 3 días (`refType: 'lab_order'`).
   - `delivered`: cierra ese seguimiento; si todas las órdenes no canceladas de la venta están entregadas y la venta no tiene `deliveredAt`, la marca (y agenda las garantías).
   - `cancelled`: cierra el seguimiento.
+
+## Archivos privados (receta firmada)
+
+Solo personal de la óptica. Son datos de salud: **nunca públicos** (a diferencia de `/api/media`), siempre con sesión y de la misma óptica.
+
+### `POST /files`
+Body `{ name: string; data: string }`: `data` es el archivo en base64, con o sin prefijo `data:...;base64,`. Límite de 30 por minuto. Tipos permitidos: PDF, JPEG, PNG y WebP, validados por los primeros bytes (no por la extensión ni por el tipo que declare el cliente); máximo 10 MB. Las imágenes se normalizan (rotación EXIF aplicada, máximo 2400 px por lado, sin metadatos); los PDF se guardan tal cual. `name` se sanea (sin rutas ni caracteres de control, máx. 120).
+
+`201 { id: string; name: string; mime: string; size: number }` (`size` en bytes ya normalizado). Errores `400`: `FILE_TYPE_NOT_ALLOWED`, `FILE_TOO_LARGE`, archivo vacío o ilegible.
+
+### `GET /files/:id`
+Regresa el archivo binario (no JSON) con su `Content-Type`, `Content-Disposition: inline; filename=…` y `Cache-Control: private, no-store`. `404` si no existe o es de otra óptica; `401` sin sesión y `403` con sesión de cliente. La respuesta binaria sale tal cual aunque la petición vaya cifrada (`X-Payload-Key`); los errores sí salen cifrados.
+
+Para mostrarlo: pide el archivo con la sesión (la etiqueta `<img>` o un `<iframe>` apuntando a la URL no mandan el encabezado ni el cifrado), conviértelo a un `blob:` y úsalo en `<img>` o `<iframe>`; el proxy prohíbe embeber `/api/*` en marcos (`frame-ancestors 'none'`).
 
 ## Caja
 

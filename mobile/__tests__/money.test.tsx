@@ -8,6 +8,7 @@ import { NewSalePage } from '../src/app/pages/new-sale/new-sale';
 import { SalePage } from '../src/app/pages/sale/sale';
 import { SalesPage } from '../src/app/pages/sales/sales';
 
+jest.mock('../src/app/core/services/realtime', () => require('../test-support/fake-realtime'));
 jest.mock(
   'react-native-safe-area-context',
   () => require('react-native-safe-area-context/jest/mock').default
@@ -15,6 +16,7 @@ jest.mock(
 jest.mock('@react-navigation/native', () => ({
   useNavigation: () => ({ navigate: jest.fn(), replace: jest.fn(), goBack: jest.fn() }),
   useRoute: () => ({ params: { id: 7 } }),
+  useIsFocused: () => true,
 }));
 jest.mock('../src/app/core/services/auth', () => ({
   useAuth: () => ({ user: { id: 1, role: 'owner', branchId: null, name: 'Ana' } }),
@@ -37,7 +39,45 @@ jest.mock('../src/app/core/services/money-api', () => ({
     sale: jest.fn(),
     currentCash: jest.fn(),
     cashSessions: jest.fn(),
+    createSale: jest.fn(),
+    uploadFile: jest.fn(),
+    patientExams: jest.fn(() => Promise.resolve([])),
   },
+}));
+jest.mock('../src/app/core/utils/images', () => ({
+  pickImage: jest.fn(() => Promise.resolve('AAAA')),
+}));
+jest.mock('../src/app/pages/new-sale/sale-items-section', () => ({
+  SaleItemsSection: ({ onChange }: { onChange: (lines: unknown[]) => void }) =>
+    require('react').createElement(require('react-native').Pressable, {
+      accessibilityLabel: 'agregar-partida',
+      onPress: () =>
+        onChange([
+          {
+            key: 'l1',
+            productId: null,
+            kind: 'lens',
+            description: 'Micas',
+            sku: null,
+            quantity: 1,
+            unitPrice: 800,
+            discount: 0,
+            lensDetail: {},
+            available: null,
+          },
+        ]),
+    }),
+}));
+jest.mock('../src/app/shared/components/rx-editor/rx-editor', () => ({
+  RxEditor: ({ onChange }: { onChange: (rx: unknown) => void }) =>
+    require('react').createElement(require('react-native').Pressable, {
+      accessibilityLabel: 'capturar-receta',
+      onPress: () =>
+        onChange({
+          od: { sphere: -1.5, cylinder: null, axis: null, add: null },
+          os: { sphere: -1.25, cylinder: null, axis: null, add: null },
+        }),
+    }),
 }));
 
 const mocked = moneyApi as jest.Mocked<typeof moneyApi>;
@@ -60,6 +100,7 @@ const detail: SaleDetail = {
   ...summary,
   branch: { id: 1, name: 'Centro', timezone: 'America/Mexico_City' },
   examId: null,
+  prescriptionFile: null,
   prescription: {
     od: { sphere: -1.5, cylinder: -0.5, axis: 90, add: null },
     os: { sphere: -1.25, cylinder: null, axis: null, add: null },
@@ -169,9 +210,75 @@ test('el punto de venta abre con sus secciones y el total', async () => {
   expect(screen).toContain(t('sales.pos.title'));
   expect(screen).toContain(t('sales.pos.patient.title'));
   expect(screen).toContain(t('sales.pos.items.title'));
-  expect(screen).toContain(t('sales.pos.items.empty'));
   expect(screen).toContain(t('sales.pos.actions.total'));
   await ReactTestRenderer.act(async () => renderer.unmount());
+});
+
+describe('receta a mano en el punto de venta', () => {
+  const press = (
+    renderer: ReactTestRenderer.ReactTestRenderer,
+    label: string | RegExp
+  ): Promise<void> => {
+    const node = renderer.root.find(
+      (candidate) =>
+        typeof candidate.props.onPress === 'function' &&
+        typeof candidate.props.accessibilityLabel === 'string' &&
+        (typeof label === 'string'
+          ? candidate.props.accessibilityLabel === label
+          : label.test(candidate.props.accessibilityLabel))
+    );
+    return ReactTestRenderer.act(async () => node.props.onPress());
+  };
+
+  const prepare = async () => {
+    const renderer = await render(<NewSalePage />);
+    await press(renderer, 'agregar-partida');
+    await press(renderer, new RegExp(`^${t('sales.pos.rx.title')}`));
+    await press(renderer, t('sales.pos.rx.add'));
+    await press(renderer, 'capturar-receta');
+    return renderer;
+  };
+
+  it('no deja cobrar sin el archivo de la receta firmada', async () => {
+    const renderer = await prepare();
+    expect(text(renderer)).toContain(t('sales.pos.rx.fileRequired'));
+    await press(renderer, t('sales.pos.actions.saveOpen'));
+    expect(mocked.createSale).not.toHaveBeenCalled();
+    const screen = text(renderer);
+    expect(screen).toContain(t('sales.pos.problems.rxFile'));
+    expect(screen).toContain(t('sales.pos.rx.fileMissing'));
+    await ReactTestRenderer.act(async () => renderer.unmount());
+  });
+
+  it('cobra con el archivo adjunto y lo manda en la venta', async () => {
+    mocked.uploadFile.mockResolvedValue({
+      id: 'file-1',
+      name: 'receta.jpg',
+      mime: 'image/jpeg',
+      size: 3,
+    });
+    mocked.createSale.mockResolvedValue({ ...detail, id: 31, folio: 'V-000031' });
+    const renderer = await prepare();
+    await press(renderer, t('sales.rxFile.choose'));
+    expect(mocked.uploadFile).toHaveBeenCalledWith(expect.stringMatching(/\.jpg$/), 'AAAA');
+    expect(text(renderer)).toContain('receta.jpg');
+    await press(renderer, t('sales.pos.actions.saveOpen'));
+    expect(mocked.createSale).toHaveBeenCalledTimes(1);
+    expect(mocked.createSale.mock.calls[0][0]).toMatchObject({
+      status: 'sale',
+      prescriptionFileId: 'file-1',
+    });
+    await ReactTestRenderer.act(async () => renderer.unmount());
+  });
+
+  it('guarda la cotización sin el archivo', async () => {
+    mocked.createSale.mockResolvedValue({ ...detail, id: 32, folio: 'C-000032' });
+    const renderer = await prepare();
+    await press(renderer, t('sales.pos.actions.saveQuote'));
+    expect(mocked.createSale.mock.calls[0][0]).toMatchObject({ status: 'quote' });
+    expect(mocked.createSale.mock.calls[0][0]).not.toHaveProperty('prescriptionFileId');
+    await ReactTestRenderer.act(async () => renderer.unmount());
+  });
 });
 
 test('la caja cerrada pide el fondo para abrirla', async () => {

@@ -7,10 +7,14 @@ import {
   signal,
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { t, tCount } from '../../../core/i18n/i18n';
 import { PickupAppointment, PublicReservation } from '../../../core/models/portal';
+import { ChatMessageEvent } from '../../../core/models/realtime';
 import { mediaUrl } from '../../../core/services/api-client';
+import { liveRefresh } from '../../../core/services/live-refresh';
+import { Realtime } from '../../../core/services/realtime';
 import { PortalApi } from '../../../core/services/portal-api';
 import { Toasts } from '../../../core/services/toast';
 import { apiErrorCode, apiErrorMessage } from '../../../core/utils/format';
@@ -20,17 +24,13 @@ import {
   deadlineText,
   isActiveReservation,
   mapsLink,
-  sumUnread,
   timeLeft,
 } from '../../../core/utils/portal';
-import { PortalUnread } from '../../../layouts/public/portal-unread';
 import { ErrorNote } from '../../../shared/components/error-note/error-note';
 import { Icon } from '../../../shared/components/icon/icon';
 import { Modal } from '../../../shared/components/modal/modal';
 import { PortalChat } from '../../../shared/components/portal-chat/portal-chat';
 import { PortalPickup } from '../../../shared/components/portal-pickup/portal-pickup';
-
-const REFRESH_MS = 30_000;
 
 @Component({
   selector: 'app-portal-my-reservations',
@@ -40,7 +40,7 @@ const REFRESH_MS = 30_000;
 })
 export class PortalMyReservationsPage {
   private readonly api = inject(PortalApi);
-  private readonly unread = inject(PortalUnread);
+  private readonly realtime = inject(Realtime);
   private readonly toasts = inject(Toasts);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -77,13 +77,15 @@ export class PortalMyReservationsPage {
   constructor() {
     void this.load().then(() => this.openFromQuery());
     const tick = setInterval(() => this.now.set(Date.now()), 30_000);
-    const refresh = setInterval(() => {
-      if (!document.hidden) void this.refresh();
-    }, REFRESH_MS);
-    inject(DestroyRef).onDestroy(() => {
-      clearInterval(tick);
-      clearInterval(refresh);
+    inject(DestroyRef).onDestroy(() => clearInterval(tick));
+    this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe(() => {
+      if (!this.loading()) void this.openFromQuery();
     });
+    liveRefresh('portal', ['reservation.updated'], () => this.refresh());
+    this.realtime
+      .on('portal', 'chat.message')
+      .pipe(takeUntilDestroyed())
+      .subscribe((event) => this.onChatMessage(event));
   }
 
   private async load(): Promise<void> {
@@ -108,15 +110,42 @@ export class PortalMyReservationsPage {
 
   private setList(list: PublicReservation[]): void {
     this.reservations.set(list);
-    this.unread.set(sumUnread(list));
   }
 
-  private openFromQuery(): void {
+  private onChatMessage(event: ChatMessageEvent): void {
+    const known = this.reservations().some((item) => item.code === event.code);
+    if (!known) {
+      void this.refresh();
+      return;
+    }
+    const fromOptica = event.message.sender === 'optica';
+    this.reservations.update((list) =>
+      list.map((item) =>
+        item.code === event.code
+          ? {
+              ...item,
+              lastMessage: {
+                sender: event.message.sender,
+                body: event.message.body.slice(0, 120),
+                createdAt: event.message.createdAt,
+              },
+              unreadMessages:
+                fromOptica && this.chatCode() !== event.code
+                  ? item.unreadMessages + 1
+                  : item.unreadMessages,
+            }
+          : item,
+      ),
+    );
+  }
+
+  private async openFromQuery(): Promise<void> {
     const params = this.route.snapshot.queryParamMap;
     const chat = params.get('chat');
     const schedule = params.get('agendar');
     const known = (code: string | null) =>
       code !== null && this.reservations().some((item) => item.code === code);
+    if ((chat || schedule) && !known(chat) && !known(schedule)) await this.refresh();
     if (known(chat)) this.chatCode.set(chat);
     else if (known(schedule)) this.pickupCode.set(schedule);
     if (chat || schedule) {
@@ -171,7 +200,6 @@ export class PortalMyReservationsPage {
     this.reservations.update((list) =>
       list.map((item) => (item.code === code ? { ...item, ...changes } : item)),
     );
-    this.unread.set(sumUnread(this.reservations()));
   }
 
   protected onChatRead(): void {

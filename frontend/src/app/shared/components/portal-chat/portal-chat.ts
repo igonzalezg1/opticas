@@ -2,7 +2,6 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
-  DestroyRef,
   effect,
   ElementRef,
   inject,
@@ -12,34 +11,38 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { t } from '../../../core/i18n/i18n';
 import { ChatMessage, PublicReservation } from '../../../core/models/portal';
+import { ChatMessageEvent, ChatReadEvent } from '../../../core/models/realtime';
+import { liveRefresh } from '../../../core/services/live-refresh';
+import { Inbox } from '../../../core/services/inbox';
+import { Realtime } from '../../../core/services/realtime';
 import { PortalApi } from '../../../core/services/portal-api';
 import { apiErrorCode, apiErrorMessage } from '../../../core/utils/format';
-import { lastMessageId, mergeMessages, messageTime } from '../../../core/utils/portal';
+import { mergeMessages, messageTime } from '../../../core/utils/portal';
 import { ErrorNote } from '../error-note/error-note';
 import { Modal } from '../modal/modal';
 
-const POLL_MS = 5_000;
 const MAX_LENGTH = 1000;
 
 interface ChatItem extends ChatMessage {
   state: 'sent' | 'sending' | 'failed';
 }
 
-/** Conversación con la óptica sobre un apartado; consulta cada 5 s mientras está abierta. */
+/** Conversación con la óptica sobre un apartado; los mensajes llegan por tiempo real. */
 @Component({
   selector: 'app-portal-chat',
   imports: [FormsModule, ErrorNote, Modal],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { '(document:visibilitychange)': 'onVisibility()' },
   templateUrl: './portal-chat.html',
 })
 export class PortalChat {
   private readonly api = inject(PortalApi);
-  private timer: ReturnType<typeof setInterval> | undefined;
-  private polling = false;
+  private readonly realtime = inject(Realtime);
+  private readonly inbox = inject(Inbox).feed('portal');
+  private syncing = false;
   private tempId = 0;
   private readonly list = viewChild<ElementRef<HTMLElement>>('list');
 
@@ -59,6 +62,7 @@ export class PortalChat {
   protected readonly chatClosed = signal(false);
   protected readonly draft = signal('');
   protected readonly now = signal(Date.now());
+  protected readonly status = this.realtime.status('portal');
 
   private readonly code = computed(() => this.reservation().code);
   protected readonly timeZone = computed(() => this.reservation().branch.timezone);
@@ -77,28 +81,29 @@ export class PortalChat {
       if (this.open()) {
         const code = this.code();
         untracked(() => void this.start(code));
-      } else {
-        untracked(() => this.stop());
       }
     });
-    inject(DestroyRef).onDestroy(() => this.stop());
+    effect((onCleanup) => {
+      if (this.open()) onCleanup(this.inbox.watchChat(this.code()));
+    });
+    liveRefresh('portal', [], () => this.sync());
+    this.realtime
+      .on('portal', 'chat.message')
+      .pipe(takeUntilDestroyed())
+      .subscribe((event) => this.onMessage(event));
+    this.realtime
+      .on('portal', 'chat.read')
+      .pipe(takeUntilDestroyed())
+      .subscribe((event) => this.onRead(event));
   }
 
   private async start(code: string): Promise<void> {
-    this.stop();
     this.messages.set([]);
     this.draft.set('');
     this.loadError.set('');
     this.sendError.set('');
     this.chatClosed.set(false);
     await this.load(code);
-    if (!this.open() || this.reservation().code !== code) return;
-    this.timer = setInterval(() => void this.poll(), POLL_MS);
-  }
-
-  private stop(): void {
-    clearInterval(this.timer);
-    this.timer = undefined;
   }
 
   protected async load(code = this.reservation().code): Promise<void> {
@@ -116,35 +121,68 @@ export class PortalChat {
     }
   }
 
-  protected onVisibility(): void {
-    if (!document.hidden && this.open() && this.timer) void this.poll();
-  }
-
-  private async poll(): Promise<void> {
-    if (document.hidden || this.polling || this.loading()) return;
-    this.polling = true;
+  private async sync(): Promise<void> {
+    if (!this.open() || this.syncing || this.loading()) return;
+    this.syncing = true;
     const code = this.reservation().code;
     try {
-      const after = lastMessageId(this.messages().filter((item) => item.state === 'sent'));
-      const incoming = await this.api.reservationMessages(code, after);
-      if (incoming.length === 0 || code !== this.reservation().code) return;
+      const incoming = await this.api.reservationMessages(code);
+      if (code !== this.reservation().code) return;
       this.now.set(Date.now());
       const nearEnd = this.isNearEnd();
-      this.messages.update((current) => {
-        const pending = current.filter((item) => item.state !== 'sent');
-        const merged = mergeMessages(
-          current.filter((item) => item.state === 'sent'),
-          incoming,
-        ).map((item) => ({ ...item, state: 'sent' as const }));
-        return [...merged, ...pending];
-      });
+      this.messages.update((current) => [
+        ...incoming.map((item) => ({ ...item, state: 'sent' as const })),
+        ...current.filter((item) => item.state !== 'sent'),
+      ]);
       this.read.emit();
       if (nearEnd) this.scrollToEnd();
     } catch {
-      // La próxima consulta lo reintenta; un fallo de red no interrumpe la lectura.
+      // La siguiente reconexión o consulta lo reintenta.
     } finally {
-      this.polling = false;
+      this.syncing = false;
     }
+  }
+
+  private onMessage(event: ChatMessageEvent): void {
+    if (!this.open() || event.code !== this.reservation().code) return;
+    const message = event.message;
+    if (this.messages().some((item) => item.id === message.id)) return;
+    const own = message.sender === 'customer';
+    if (own && this.messages().some((item) => item.state === 'sending')) return;
+    this.now.set(Date.now());
+    const nearEnd = this.isNearEnd();
+    this.messages.update((current) => {
+      const sent = mergeMessages(
+        current.filter((item) => item.state === 'sent'),
+        [message],
+      ).map((item) => ({ ...item, state: 'sent' as const }));
+      return [...sent, ...current.filter((item) => item.state !== 'sent')];
+    });
+    if (!own) {
+      this.read.emit();
+      if (!document.hidden) void this.markSeen(message.id);
+    }
+    if (nearEnd || own) this.scrollToEnd();
+  }
+
+  private async markSeen(lastId: number): Promise<void> {
+    try {
+      await this.api.reservationMessages(this.reservation().code, lastId);
+    } catch {
+      // Quedan por leer hasta la próxima vez que se abra.
+    }
+  }
+
+  private onRead(event: ChatReadEvent): void {
+    if (event.code !== this.reservation().code || event.reader !== 'optica') return;
+    const readAt = new Date().toISOString();
+    this.messages.update((current) =>
+      current.map((item) =>
+        item.sender === 'customer' && item.id > 0 && item.id <= event.upToId && !item.readAt
+          ? { ...item, readAt }
+          : item,
+      ),
+    );
   }
 
   protected onKeydown(event: Event): void {

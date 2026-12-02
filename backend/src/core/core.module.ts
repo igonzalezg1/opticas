@@ -10,6 +10,8 @@ import { Exam } from '../exams/exam.entity';
 import { Product } from '../inventory/product.entity';
 import { Stock, StockMovement } from '../inventory/stock.entity';
 import { StockService } from '../inventory/stock.service';
+import { StoredFile } from '../files/stored-file.entity';
+import { UserNotification } from '../inbox/user-notification.entity';
 import { Invoice } from '../invoices/invoice.entity';
 import { LabOrder } from '../lab/lab-order.entity';
 import { Image } from '../media/image.entity';
@@ -21,6 +23,7 @@ import { Patient } from '../patients/patient.entity';
 import { Lead } from '../portal/lead.entity';
 import { ReservationMessage } from '../portal/reservation-message.entity';
 import { Reservation } from '../portal/reservation.entity';
+import { RealtimeTicketUse } from '../realtime/realtime-ticket-use.entity';
 import { Payment, Sale, SaleItem } from '../sales/sale.entity';
 import { User } from '../users/user.entity';
 import { FolioCounter } from './folio.entity';
@@ -43,13 +46,16 @@ const ENTITIES = TypeOrmModule.forFeature([
   Patient,
   Payment,
   Product,
+  RealtimeTicketUse,
   Reservation,
   ReservationMessage,
   Sale,
   SaleItem,
   Stock,
   StockMovement,
+  StoredFile,
   User,
+  UserNotification,
 ]);
 
 /**

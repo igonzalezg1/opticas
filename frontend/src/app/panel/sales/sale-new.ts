@@ -9,6 +9,7 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { t } from '../../core/i18n/i18n';
@@ -21,10 +22,13 @@ import {
   Prescription,
   ProductKind,
   StaffReservation,
+  StoredFileRef,
 } from '../../core/models/money';
 import { Branch, StaffOption } from '../../core/models/models';
+import { StockUpdatedEvent } from '../../core/models/realtime';
 import { Api } from '../../core/services/api';
 import { Auth } from '../../core/services/auth';
+import { Realtime } from '../../core/services/realtime';
 import { MoneyApi } from '../../core/services/money-api';
 import { Toasts } from '../../core/services/toast';
 import { apiErrorCode, apiErrorStatus } from '../../core/utils/format';
@@ -46,6 +50,7 @@ import {
   hasCashPayment,
   isFree,
   lineTotal,
+  needsPrescriptionFile,
   paymentLinesToPayload,
   paymentsTotal,
   prescriptionHasData,
@@ -57,6 +62,7 @@ import { ErrorNote } from '../../shared/components/error-note/error-note';
 import { Icon } from '../../shared/components/icon/icon';
 import { Modal } from '../../shared/components/modal/modal';
 import { RxEditor } from '../../shared/components/rx-editor/rx-editor';
+import { RxFile } from '../../shared/components/rx-file/rx-file';
 import { SalePatientPicker } from '../../shared/components/sale-patient-picker/sale-patient-picker';
 import { SalePaymentLines } from '../../shared/components/sale-payment-lines/sale-payment-lines';
 import { moneyErrorMessage } from '../../core/utils/money-errors';
@@ -76,6 +82,7 @@ const FREE_KINDS = PRODUCT_KINDS;
     Icon,
     Modal,
     RxEditor,
+    RxFile,
     SalePatientPicker,
     SalePaymentLines,
   ],
@@ -89,6 +96,7 @@ export class SaleNewPage {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly toasts = inject(Toasts);
+  private readonly realtime = inject(Realtime);
 
   protected readonly t = t;
   protected readonly pesos = pesos;
@@ -103,6 +111,7 @@ export class SaleNewPage {
 
   private readonly searchInput = viewChild<ElementRef<HTMLInputElement>>('searchInput');
   private readonly paySection = viewChild<ElementRef<HTMLElement>>('paySection');
+  private readonly rxSection = viewChild<ElementRef<HTMLElement>>('rxSection');
 
   protected readonly canSell = computed(() => can(this.auth.user()?.role, 'sell'));
   protected readonly canPickSeller = computed(() => can(this.auth.user()?.role, 'sellAsOther'));
@@ -144,6 +153,8 @@ export class SaleNewPage {
   protected readonly exams = signal<PatientExam[]>([]);
   protected readonly examId = signal<number | null>(null);
   protected readonly examNote = signal('');
+  protected readonly rxFile = signal<StoredFileRef | null>(null);
+  protected readonly rxFileError = signal('');
 
   protected readonly labOn = signal(false);
   protected labDraft = { labName: '', promisedOn: '', frameDescription: '', notes: '' };
@@ -165,6 +176,13 @@ export class SaleNewPage {
   protected readonly change = computed(() => cashChange(this.payments()));
   protected readonly hasRx = computed(() => prescriptionHasData(this.rx()));
   protected readonly rxProblem = computed(() => prescriptionProblem(this.rx()));
+  protected readonly fileMissing = computed(() =>
+    needsPrescriptionFile({
+      prescription: this.rx(),
+      examId: this.examId(),
+      fileId: this.rxFile()?.id,
+    }),
+  );
   protected readonly prefill = computed(() => {
     const reservation = this.reservation();
     return reservation
@@ -185,6 +203,7 @@ export class SaleNewPage {
   protected readonly saleProblem = computed(() => {
     const base = this.itemsProblem();
     if (base) return base;
+    if (this.fileMissing()) return 'rxFile';
     if (this.labOn() && !this.hasRx()) return 'labRx';
     if (this.paid() > this.totals().total) return 'exceeds';
     if (
@@ -209,6 +228,23 @@ export class SaleNewPage {
 
   constructor() {
     void this.load();
+    this.realtime
+      .on('panel', 'stock.updated')
+      .pipe(takeUntilDestroyed())
+      .subscribe((event) => this.applyStock(event));
+    this.realtime
+      .resync('panel')
+      .pipe(takeUntilDestroyed())
+      .subscribe(() => void this.refreshStock());
+
+    effect(() => {
+      if (this.rxFile()) {
+        untracked(() => {
+          this.rxFileError.set('');
+          if (this.error() === t('sales.pos.problems.rxFile')) this.error.set('');
+        });
+      }
+    });
 
     effect(() => {
       const patient = this.patient();
@@ -285,6 +321,51 @@ export class SaleNewPage {
     }
   }
 
+  private async refreshStock(): Promise<void> {
+    const branchId = this.branchId() ?? undefined;
+    const ids = [
+      ...new Set(this.lines().flatMap((line) => (line.productId ? [line.productId] : []))),
+    ];
+    const held = this.reservation();
+    await Promise.all(
+      ids.map(async (id) => {
+        try {
+          const product = await this.api.product(id, branchId);
+          if (!product.tracksStock) return;
+          const extra = held && held.product.id === id ? held.quantity : 0;
+          this.lines.update((lines) =>
+            lines.map((line) =>
+              line.productId === id
+                ? { ...line, available: product.stock.available + extra }
+                : line,
+            ),
+          );
+        } catch {
+          return;
+        }
+      }),
+    );
+  }
+
+  private applyStock(event: StockUpdatedEvent): void {
+    if (event.branchId !== this.branchId()) return;
+    const reserved = this.reservation();
+    const held = reserved && reserved.product.id === event.productId ? reserved.quantity : 0;
+    const touched = this.lines().filter(
+      (line) => line.productId === event.productId && line.available !== null,
+    );
+    if (!touched.length) return;
+    this.lines.update((lines) =>
+      lines.map((line) =>
+        line.productId === event.productId && line.available !== null
+          ? { ...line, available: event.available + held }
+          : line,
+      ),
+    );
+    if (this.lines().some((line) => line.productId === event.productId && this.shortfall(line) > 0))
+      this.toasts.error(t('sales.pos.items.stockChanged', { name: touched[0].description }));
+  }
+
   private focusSearch(): void {
     this.searchInput()?.nativeElement.focus();
   }
@@ -319,6 +400,8 @@ export class SaleNewPage {
     this.rx.set(emptyPrescription());
     this.examId.set(null);
     this.examNote.set('');
+    this.rxFile.set(null);
+    this.rxFileError.set('');
     this.rxOpen.set(false);
     this.labOn.set(false);
   }
@@ -496,6 +579,10 @@ export class SaleNewPage {
     }
   }
 
+  protected goToRx(): void {
+    this.rxSection()?.nativeElement.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
   protected goToPay(): void {
     this.paySection()?.nativeElement.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
@@ -517,6 +604,8 @@ export class SaleNewPage {
       payload.prescription = this.rx();
       const examId = this.examId();
       if (examId) payload.examId = examId;
+      const fileId = this.rxFile()?.id;
+      if (fileId) payload.prescriptionFileId = fileId;
     }
     if (this.totals().discount > 0) payload.discount = this.totals().discount;
     if (this.notes().trim()) payload.notes = this.notes().trim();
@@ -542,9 +631,14 @@ export class SaleNewPage {
   protected async submit(mode: 'quote' | 'sale'): Promise<void> {
     if (this.saving()) return;
     this.error.set('');
+    this.rxFileError.set('');
     const problem = mode === 'quote' ? this.itemsProblem() : this.saleProblem();
     if (problem) {
       this.error.set(t(`sales.pos.problems.${problem}`));
+      if (problem === 'rxFile') {
+        this.rxFileError.set(t('sales.pos.rx.fileMissing'));
+        this.goToRx();
+      }
       return;
     }
     this.saving.set(true);
@@ -566,8 +660,12 @@ export class SaleNewPage {
       else this.toasts.success(t('sales.pos.toasts.sale', { folio: sale.folio }));
       await this.router.navigate(['/panel/sales', sale.id]);
     } catch (reason) {
-      if (apiErrorCode(reason) === 'CASH_CLOSED') this.cashPrompt.set(true);
-      else this.error.set(moneyErrorMessage(reason));
+      const code = apiErrorCode(reason);
+      if (code === 'CASH_CLOSED') this.cashPrompt.set(true);
+      else if (code === 'PRESCRIPTION_FILE_REQUIRED' || code === 'FILE_NOT_FOUND') {
+        this.rxFileError.set(moneyErrorMessage(reason));
+        this.goToRx();
+      } else this.error.set(moneyErrorMessage(reason));
     } finally {
       this.saving.set(false);
     }

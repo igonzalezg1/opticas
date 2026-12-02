@@ -4,6 +4,8 @@ Prefijo `/api`. Las rutas `/public/*` no llevan sesión. Las de `/portal/*` pide
 
 Qué se publica: solo ópticas `active` y `published` con al menos una sucursal activa, y de ellas solo productos `active` y `published`. Nunca se expone `cost`, `quantity`, `reserved`, `joinCode` ni datos fiscales. Lo demás responde `404`.
 
+Notificaciones de la campanita y eventos en vivo que generan los apartados, el chat, las citas y los contactos: [`notificaciones.md`](notificaciones.md) y [`tiempo-real.md`](tiempo-real.md). Cambios de estado (crear, confirmar, rechazar, alargar, cancelar, vencer, vender, agendar o cambiar la cita) publican `reservation.updated`; las citas, `appointment.updated`; un contacto nuevo, `lead.created`.
+
 Errores: `400` validación, `401` sin sesión o sesión vencida, `403` rol (un cliente en rutas del personal y al revés), `404`, `409`, `429`. Los que el cliente debe distinguir traen `code`. Las rutas que escriben tienen un límite por IP más estricto (`429` sin `code`).
 
 ```ts
@@ -128,7 +130,7 @@ Libera la pieza, cancela su cita activa y deja el apartado en `cancelled`. Respu
 
 ## Chat del apartado
 
-Entre quien apartó y la óptica. La web lo consulta cada pocos segundos con `after`. Se puede **leer siempre**; se puede **escribir** mientras el apartado esté activo y hasta 7 días después de resuelto (rechazo, cancelación, vencimiento o venta); después `409 CHAT_CLOSED`. Un apartado activo cuyo vencimiento ya pasó cuenta como resuelto desde `expiresAt`.
+Entre quien apartó y la óptica. En vivo llega por WebSocket (`chat.message` y `chat.read`, ver [`tiempo-real.md`](tiempo-real.md)); sin socket, la web lo consulta cada pocos segundos con `after`. Se puede **leer siempre**; se puede **escribir** mientras el apartado esté activo y hasta 7 días después de resuelto (rechazo, cancelación, vencimiento o venta); después `409 CHAT_CLOSED`. Un apartado activo cuyo vencimiento ya pasó cuenta como resuelto desde `expiresAt`.
 
 ```ts
 interface ChatMessage {
@@ -142,7 +144,7 @@ interface ChatMessage {
 ```
 
 ### GET /portal/reservations/:code/messages
-Query `after?: number` (id): solo los mensajes con id mayor, en orden ascendente (máx. 200). Sin `after`, los últimos 200 en orden ascendente. Marca como leídos los de la óptica que regresa. Un mensaje propio ya entregado no vuelve a salir con `after`: su `readAt` se refresca al leer sin `after`. Respuesta `ChatMessage[]`.
+Query `after?: number` (id): solo los mensajes con id mayor, en orden ascendente (máx. 200). Sin `after`, los últimos 200 en orden ascendente. Marca como leídos los de la óptica que regresa, publica `chat.read` a la óptica y marca como leída la notificación `reservation.message` de ese apartado. Un mensaje propio ya entregado no vuelve a salir con `after`: su `readAt` se refresca al leer sin `after`. Respuesta `ChatMessage[]`.
 
 ### POST /portal/reservations/:code/messages
 Body `{ body: string }`. Límite de 30 por minuto. `201` `ChatMessage`. Si el seguimiento `reservation` del apartado ya se había cerrado y el apartado sigue activo, se vuelve a abrir. Errores: `400` cuerpo vacío o de más de 1000 caracteres; `409 CHAT_CLOSED`.
@@ -237,7 +239,9 @@ Body `{ hours: number /* 1-720 */ }`. Suma horas a `expiresAt`. `200` `StaffRese
 Confirmar, rechazar y alargar responden `409 RESERVATION_CLOSED` si el apartado ya no está activo (o ya venció).
 
 ### Vencimiento
-Cada 5 minutos el API pasa a `expired` los apartados activos vencidos, libera la pieza, cancela su cita para recoger y deja el seguimiento abierto para que la óptica busque a la persona.
+Cada 5 minutos el API pasa a `expired` los apartados activos vencidos, libera la pieza, cancela su cita para recoger y deja el seguimiento abierto para que la óptica busque a la persona. Avisa a quien apartó (`reservation.expired`) y a la óptica, y publica `reservation.updated` / `appointment.updated`.
+
+En la misma tarea, cuando a un apartado activo le quedan menos de 12 h, avisa **una sola vez** a quien apartó (`reservation.expiring`; solo si el apartado dura más de 12 h). La tarea es segura con dos instancias del API a la vez.
 
 ## Contactos
 

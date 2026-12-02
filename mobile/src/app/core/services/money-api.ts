@@ -32,12 +32,14 @@ import {
   SalesGroupBy,
   SalesReport,
   StaffReservation,
+  StoredFileRef,
   Ticket,
   UpdateLabOrderPayload,
 } from '../models/money';
 import { Page } from '../models/models';
 import { ProductDetailView, ProductView } from '../models/catalog';
 import { apiClient } from './api-client';
+import { requestFile } from './http';
 
 /** Ventas, laboratorio, caja, facturación y reportes. */
 export const moneyApi = {
@@ -66,6 +68,15 @@ export const moneyApi = {
 
   updateSaleNotes: (id: number, notes: string) =>
     apiClient.patch<SaleDetail>(`/sales/${id}`, { notes }),
+
+  updateSalePrescriptionFile: (id: number, prescriptionFileId: string | null) =>
+    apiClient.patch<SaleDetail>(`/sales/${id}`, { prescriptionFileId }),
+
+  uploadFile: (name: string, data: string) =>
+    apiClient.post<StoredFileRef>('/files', { name, data }),
+
+  /** El archivo llega como binario; regresa el tipo y el contenido en base64 para un `data:` URI. */
+  fileContent: (id: string) => requestFile(`/files/${encodeURIComponent(id)}`),
 
   reservation: (id: number) => apiClient.get<StaffReservation>(`/reservations/${id}`),
 

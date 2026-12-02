@@ -13,6 +13,7 @@ import {
 } from '../../core/models/money';
 import { api } from '../../core/services/api';
 import { useAuth } from '../../core/services/auth';
+import { useLiveRefresh } from '../../core/services/live-refresh';
 import { moneyApi } from '../../core/services/money-api';
 import { RootStackParamList } from '../../core/services/navigation';
 import { useToasts } from '../../core/services/toast';
@@ -109,6 +110,8 @@ export function LabPage() {
   useEffect(() => {
     load();
   }, [load]);
+
+  useLiveRefresh(['lab.updated'], load);
 
   const advance = async (order: LabOrderSummary) => {
     const next = nextLabStatus(order.status);

@@ -6,6 +6,9 @@ import {
   cartTotals,
   cashChange,
   formatDiopter,
+  formatFileSize,
+  needsPrescriptionFile,
+  rxFileProblem,
   parseNumber,
   prescriptionHasData,
   prescriptionProblem,
@@ -98,5 +101,36 @@ describe('sales', () => {
     expect(prescriptionProblem(rx)).toBeNull();
     rx.od.sphere = 1.1;
     expect(prescriptionProblem(rx)).toBe('step');
+  });
+});
+
+describe('archivo de la receta firmada', () => {
+  const rx = {
+    ...emptyPrescription(),
+    od: { ...emptyPrescription().od, sphere: -1.5 },
+  };
+
+  it('valida tipo y tamaño', () => {
+    expect(rxFileProblem({ type: 'application/pdf', size: 1000 })).toBeNull();
+    expect(rxFileProblem({ type: 'image/webp', size: 10 * 1024 * 1024 })).toBeNull();
+    expect(rxFileProblem({ type: 'image/gif', size: 1000 })).toBe('type');
+    expect(rxFileProblem({ type: 'image/png', size: 10 * 1024 * 1024 + 1 })).toBe('size');
+    expect(rxFileProblem({ type: 'image/png', size: 0 })).toBe('empty');
+  });
+
+  it('exige archivo solo con receta a mano', () => {
+    expect(needsPrescriptionFile({ prescription: rx, examId: null, fileId: null })).toBe(true);
+    expect(needsPrescriptionFile({ prescription: rx, examId: 4, fileId: null })).toBe(false);
+    expect(needsPrescriptionFile({ prescription: rx, examId: null, fileId: 'abc' })).toBe(false);
+    expect(
+      needsPrescriptionFile({ prescription: emptyPrescription(), examId: null, fileId: null }),
+    ).toBe(false);
+    expect(needsPrescriptionFile({ prescription: null, examId: null, fileId: null })).toBe(false);
+  });
+
+  it('da formato legible al tamaño', () => {
+    expect(formatFileSize(512)).toBe('512 B');
+    expect(formatFileSize(2048)).toBe('2 KB');
+    expect(formatFileSize(3.5 * 1024 * 1024)).toBe('3.5 MB');
   });
 });

@@ -4,6 +4,11 @@
   [subtitle]="subtitle()"
   (closed)="closed.emit()"
 >
+  @if (status() !== 'online') {
+    <p class="note note-warning mb-3" role="status">
+      {{ t('realtime.reconnecting') }}
+    </p>
+  }
   @if (loadError() && messages().length === 0) {
     <app-error-note [message]="loadError()" />
     <button type="button" class="btn btn-secondary btn-sm mt-3" (click)="load()">

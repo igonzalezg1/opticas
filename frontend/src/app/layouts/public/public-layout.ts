@@ -10,22 +10,20 @@ import {
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { filter, map } from 'rxjs';
-import { t, tCount } from '../../core/i18n/i18n';
+import { t } from '../../core/i18n/i18n';
 import { Auth } from '../../core/services/auth';
 import { CustomerAuth } from '../../core/services/customer-auth';
 import { firstName } from '../../core/utils/format';
+import { InboxBell } from '../../shared/components/inbox-bell/inbox-bell';
 import { Icon } from '../../shared/components/icon/icon';
 import { ThemeToggle } from '../../shared/components/theme-toggle/theme-toggle';
 import { Logo } from '../../shared/components/logo/logo';
 import { ZelunkoSeal } from '../../shared/components/zelunko-seal/zelunko-seal';
-import { PortalUnread } from './portal-unread';
-
-const UNREAD_REFRESH_MS = 60_000;
 
 /** Portal público: buscar ópticas, ver lentes y apartar; con header y footer. */
 @Component({
   selector: 'app-public-layout',
-  imports: [RouterOutlet, RouterLink, Icon, Logo, ThemeToggle, ZelunkoSeal],
+  imports: [RouterOutlet, RouterLink, Icon, InboxBell, Logo, ThemeToggle, ZelunkoSeal],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './public-layout.html',
   host: {
@@ -37,7 +35,6 @@ const UNREAD_REFRESH_MS = 60_000;
 export class PublicLayout {
   protected readonly auth = inject(Auth);
   protected readonly customer = inject(CustomerAuth);
-  protected readonly unread = inject(PortalUnread);
   private readonly router = inject(Router);
 
   protected readonly links = [
@@ -46,7 +43,6 @@ export class PublicLayout {
   ];
   protected readonly year = new Date().getFullYear();
   protected readonly t = t;
-  protected readonly tCount = tCount;
 
   protected readonly scrolled = signal(this.isScrolled());
   protected readonly mobileOpen = signal(false);
@@ -72,18 +68,6 @@ export class PublicLayout {
   });
 
   constructor() {
-    effect((onCleanup) => {
-      if (!this.customer.isLoggedIn()) {
-        untracked(() => this.unread.set(0));
-        return;
-      }
-      untracked(() => void this.unread.refresh());
-      const timer = setInterval(() => {
-        const onList = this.url().startsWith('/mis-apartados');
-        if (!document.hidden && !onList) void this.unread.refresh();
-      }, UNREAD_REFRESH_MS);
-      onCleanup(() => clearInterval(timer));
-    });
     effect(() => {
       this.url();
       untracked(() => this.closeMenus());

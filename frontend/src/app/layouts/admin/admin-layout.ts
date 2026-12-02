@@ -3,6 +3,7 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { t } from '../../core/i18n/i18n';
 import { AdminAuth } from '../../core/services/admin-auth';
 import { Toasts } from '../../core/services/toast';
+import { InboxBell } from '../../shared/components/inbox-bell/inbox-bell';
 import { Icon } from '../../shared/components/icon/icon';
 import { Logo } from '../../shared/components/logo/logo';
 import { ThemeToggle } from '../../shared/components/theme-toggle/theme-toggle';
@@ -24,7 +25,7 @@ const SECTIONS: AdminSection[] = [
 /** Armazón de la consola de la plataforma: barra lateral oscura, distinta a la del sistema de una óptica. */
 @Component({
   selector: 'app-admin-layout',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, Icon, Logo, ThemeToggle],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, Icon, InboxBell, Logo, ThemeToggle],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './admin-layout.html',
 })

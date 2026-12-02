@@ -42,6 +42,11 @@
           <span class="block truncate text-sm font-semibold">{{ user.name }}</span>
           <span class="block truncate text-[12px] text-white/60">{{ t('admin.nav.role') }}</span>
         </span>
+        <app-inbox-bell
+          kind="admin"
+          [onDark]="true"
+          panelClass="sm:bottom-full sm:left-0 sm:mb-2"
+        />
         <button
           type="button"
           class="inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full text-white/80 transition-colors duration-150 hover:bg-white/10 hover:text-white"
@@ -64,6 +69,7 @@
         </span>
       </a>
       <div class="flex items-center gap-1">
+        <app-inbox-bell kind="admin" [onDark]="true" panelClass="sm:top-full sm:right-0 sm:mt-2" />
         <app-theme-toggle [onDark]="true" />
         <button
           type="button"

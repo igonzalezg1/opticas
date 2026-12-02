@@ -14,6 +14,7 @@ import { Branch, StaffOption } from '../../core/models/models';
 import { Api } from '../../core/services/api';
 import { Auth } from '../../core/services/auth';
 import { MoneyApi } from '../../core/services/money-api';
+import { liveRefresh } from '../../core/services/live-refresh';
 import { Paged } from '../../core/services/paged';
 import { formatPhone, pesos } from '../../core/utils/mexico';
 import { can, formatDateTime } from '../../core/utils/money';
@@ -72,6 +73,7 @@ export class SalesListPage {
 
   constructor() {
     void this.loadFilters();
+    liveRefresh('panel', ['sale.updated'], () => void this.list.refresh());
     effect(() => {
       const query = this.query();
       void this.list.load((page) => this.api.sales({ ...query, page, limit: 20 }));

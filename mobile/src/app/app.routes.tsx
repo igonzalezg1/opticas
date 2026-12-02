@@ -21,6 +21,7 @@ import { ForgotPasswordPage } from './pages/forgot-password/forgot-password';
 import { LoginPage } from './pages/login/login';
 import { moneyScreens } from './pages/money.routes';
 import { MorePage } from './pages/more/more';
+import { NotificationsPage } from './pages/notifications/notifications';
 import { OpticaProfilePage } from './pages/optica-profile/optica-profile';
 import { RegisterPage } from './pages/register/register';
 import { StaffPage } from './pages/staff/staff';
@@ -122,6 +123,7 @@ export function AppRoutes() {
           <Stack.Screen name="OpticaProfile" component={OpticaProfilePage} />
           <Stack.Screen name="Branches" component={BranchesPage} />
           <Stack.Screen name="Staff" component={StaffPage} />
+          <Stack.Screen name="Notifications" component={NotificationsPage} />
           {SCREENS.filter((screen) => !tabNames.has(screen.name)).map((screen) => (
             <Stack.Screen
               key={screen.name}

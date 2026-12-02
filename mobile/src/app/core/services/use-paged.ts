@@ -17,6 +17,8 @@ interface PagedState<T> {
   loadMore: () => void;
   /** Vuelve a la primera página (jalar para refrescar). */
   refresh: () => Promise<void>;
+  /** Vuelve a pedir las páginas ya cargadas sin mostrar carga ni perder el scroll infinito. */
+  refreshAll: () => Promise<void>;
 }
 
 /**
@@ -108,5 +110,43 @@ export function usePaged<T extends { id: number | string }>(
     return loadFirst().finally(() => setRefreshing(false));
   }, [loadFirst]);
 
-  return { items, total, loading, loadingMore, refreshing, done, error, loadMore, refresh };
+  const refreshAll = useCallback(async () => {
+    if (busy.current) return;
+    const current = ++generation.current;
+    const pages = currentPage.current;
+    busy.current = true;
+    try {
+      const results: Page<T>[] = [];
+      for (let number = 1; number <= pages; number++) {
+        const page = await fetchPage(number);
+        if (current !== generation.current) return;
+        results.push(page);
+        if (page.page * page.limit >= page.total) break;
+      }
+      const seen = new Set<T['id']>();
+      applyPage(results[results.length - 1]);
+      setItems(
+        results
+          .flatMap((page) => page.items)
+          .filter((item) => (seen.has(item.id) ? false : (seen.add(item.id), true)))
+      );
+    } catch {
+      // Se conserva lo que ya se ve; la próxima actualización lo reintenta.
+    } finally {
+      if (current === generation.current) busy.current = false;
+    }
+  }, [fetchPage, applyPage]);
+
+  return {
+    items,
+    total,
+    loading,
+    loadingMore,
+    refreshing,
+    done,
+    error,
+    loadMore,
+    refresh,
+    refreshAll,
+  };
 }
