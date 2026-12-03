@@ -13,6 +13,7 @@ import { Branch } from '../branches/branch.entity';
 import { localDate } from '../common/dates';
 import { InboxService } from '../inbox/inbox.service';
 import { StockService } from '../inventory/stock.service';
+import { NotificationsService } from '../notifications/notifications.service';
 import { announceAppointment, announceReservation } from '../realtime/announce';
 import { RealtimeService } from '../realtime/realtime.service';
 import { UserRole } from '../users/user.entity';
@@ -47,6 +48,7 @@ export class ReservationPickupsService {
     private readonly stock: StockService,
     private readonly realtime: RealtimeService,
     private readonly inbox: InboxService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   private whenText(startsAt: Date, timezone: string): string {
@@ -199,6 +201,7 @@ export class ReservationPickupsService {
         },
         {
           type: current ? 'appointment.rescheduled' : 'appointment.scheduled',
+          mail: true,
           title: current
             ? `Cita cambiada: ${reservation.code}`
             : `Cita para recoger: ${reservation.code}`,
@@ -216,6 +219,17 @@ export class ReservationPickupsService {
       );
       return appointment;
     });
+    if (found.customerEmail) {
+      await this.notifications.email({
+        opticaId: found.opticaId,
+        to: found.customerEmail,
+        name: found.customerName,
+        subject: `Tu cita para recoger el apartado ${found.code}`,
+        body: `Quedó agendada tu cita para recoger tu apartado ${found.code} en la sucursal ${branch.name}, el ${this.whenText(startsAt, branch.timezone)}.\n\nSi no puedes asistir, cambia o cancela la cita desde tu cuenta.`,
+        refType: 'appointment',
+        refId: saved.id,
+      });
+    }
     return toPickup(saved);
   }
 
@@ -249,6 +263,7 @@ export class ReservationPickupsService {
         },
         {
           type: 'appointment.cancelled',
+          mail: true,
           title: `Cita cancelada: ${reservation.code}`,
           body: `${reservation.customerName} canceló su cita para recoger ${reservation.code}.`,
           refType: 'appointment',

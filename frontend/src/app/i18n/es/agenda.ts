@@ -55,9 +55,9 @@ export const agenda = {
     startExam: 'Iniciar examen',
   },
   remind: {
-    button: 'Recordar por WhatsApp',
-    sent: 'Recordatorio enviado por WhatsApp.',
-    manual: 'No se pudo enviar solo. Mándalo tú desde WhatsApp.',
+    button: 'Enviar recordatorio',
+    sent: 'Recordatorio enviado por correo.',
+    manual: 'El paciente no tiene correo registrado. Mándalo tú desde WhatsApp.',
     open: 'Abrir WhatsApp',
   },
   reschedule: {

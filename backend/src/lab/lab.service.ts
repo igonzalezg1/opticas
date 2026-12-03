@@ -50,6 +50,14 @@ const FLOW: LabOrderStatus[] = [
 const CLOSED: LabOrderStatus[] = ['delivered', 'cancelled'];
 const PICKUP_REMINDER_DAYS = 3;
 
+interface ReadyNotice {
+  to: string;
+  name: string;
+  subject: string;
+  body: string;
+  refId: number;
+}
+
 export interface NewLabOrder {
   sale: Pick<Sale, 'id' | 'opticaId' | 'branchId' | 'patientId'>;
   userId: number;
@@ -389,7 +397,7 @@ export class LabService {
       const branch = await manager.findOneByOrFail(Branch, {
         id: order.branchId,
       });
-      let message: { to: string; body: string; orderId: number } | null = null;
+      let message: ReadyNotice | null = null;
       if (dto.status === 'ready') {
         message = await this.onReady(manager, order, branch, now);
       }
@@ -428,13 +436,10 @@ export class LabService {
       return message;
     });
     if (notice) {
-      await this.notifications.send({
+      await this.notifications.email({
         opticaId,
-        channel: 'whatsapp',
-        to: notice.to,
-        body: notice.body,
+        ...notice,
         refType: 'lab_order',
-        refId: notice.orderId,
       });
     }
     return this.get(user, id);
@@ -476,7 +481,7 @@ export class LabService {
     order: LabOrder,
     branch: Branch,
     now: Date,
-  ) {
+  ): Promise<ReadyNotice | null> {
     const optica = await manager.findOneByOrFail(Optica, {
       id: order.opticaId,
     });
@@ -497,12 +502,14 @@ export class LabService {
       refType: 'lab_order',
       refId: order.id,
     });
-    if (!patient.phone) return null;
+    if (!patient.email) return null;
     order.notifiedAt = now;
     return {
-      to: patient.phone,
-      body: this.readyMessage(optica.name, order.folio, patient.firstName),
-      orderId: order.id,
+      to: patient.email,
+      name: patientFullName(patient),
+      subject: `Tus lentes ya están listos en ${optica.name}`,
+      body: `Tus lentes del pedido ${order.folio} ya están listos en ${optica.name}, sucursal ${branch.name}. Puedes pasar por ellos en el horario de la sucursal.`,
+      refId: order.id,
     };
   }
 

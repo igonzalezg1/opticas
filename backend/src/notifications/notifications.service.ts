@@ -3,6 +3,9 @@ import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { servicesSimulated } from '../common/simulated';
+import { mailGreeting } from '../mail/mail-template';
+import { MailQueueService } from '../mail/mail-queue.service';
+import { MailService } from '../mail/mail.service';
 import { Message, MessageChannel } from './message.entity';
 
 export interface OutgoingMessage {
@@ -15,10 +18,16 @@ export interface OutgoingMessage {
   refId?: number;
 }
 
+export interface OutgoingEmail extends Omit<OutgoingMessage, 'channel'> {
+  subject: string;
+  /** A quién va dirigido el saludo. */
+  name: string;
+}
+
 /**
- * Avisos a pacientes y prospectos (WhatsApp, SMS). Todavía no hay proveedor contratado: cada
- * mensaje queda en la bitácora `messages` como `simulated` y se escribe en el log. Nunca lanza:
- * un aviso que no sale no debe tirar la venta o el apartado que lo originó.
+ * Avisos a pacientes y prospectos. Por ahora todo sale por correo (`email`); WhatsApp y SMS no
+ * tienen proveedor contratado y `send` solo los deja en la bitácora `messages` como `simulated`.
+ * Nunca lanza: un aviso que no sale no debe tirar la venta o el apartado que lo originó.
  */
 @Injectable()
 export class NotificationsService {
@@ -27,6 +36,8 @@ export class NotificationsService {
 
   constructor(
     @InjectRepository(Message) private readonly messages: Repository<Message>,
+    private readonly mailQueue: MailQueueService,
+    private readonly mail: MailService,
     config: ConfigService,
   ) {
     this.simulated = servicesSimulated(config);
@@ -51,6 +62,30 @@ export class NotificationsService {
       return saved;
     } catch (err) {
       this.logger.warn(`No se pudo registrar el aviso: ${String(err)}`);
+      return null;
+    }
+  }
+
+  async email(message: OutgoingEmail): Promise<Message | null> {
+    try {
+      await this.mailQueue.enqueue({
+        to: message.to,
+        subject: message.subject,
+        text: [mailGreeting(message.name), '', message.body].join('\n'),
+      });
+      return await this.messages.save(
+        this.messages.create({
+          opticaId: message.opticaId,
+          channel: 'email',
+          to: message.to,
+          body: message.body,
+          status: this.mail.configured ? 'sent' : 'simulated',
+          refType: message.refType ?? null,
+          refId: message.refId ?? null,
+        }),
+      );
+    } catch (err) {
+      this.logger.warn(`No se pudo encolar el correo: ${String(err)}`);
       return null;
     }
   }

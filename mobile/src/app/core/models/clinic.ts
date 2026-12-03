@@ -304,7 +304,7 @@ export interface ReminderResult {
   sent: boolean;
   reminderSentAt: string | null;
   body: string;
-  whatsappLink: string;
+  whatsappLink: string | null;
 }
 
 export type FollowUpType =

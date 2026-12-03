@@ -46,7 +46,7 @@ Un token de cliente no sirve en rutas del personal ni al revés: las rutas de ca
 ## Registro
 
 ### POST /auth/register
-Límite 5/min. Respuesta `201` `{ email: string; pendingApproval: boolean }`; manda por correo el código de verificación (con servicios simulados es `000000`). No inicia sesión. `409` si el correo ya tiene cuenta.
+Límite 5/min. Respuesta `201` `{ email: string; pendingApproval: boolean }`; manda por correo el código de verificación (sin `SMTP_HOST` es `000000`). No inicia sesión. `409` si el correo ya tiene cuenta.
 
 Body común: `mode`, `name` (2-80), `email`, `password` (8-72), `acceptTerms: true`.
 

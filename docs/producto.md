@@ -41,7 +41,7 @@ Lo que **no** hace el portal por ahora: cobrar, vender, enviar ni entregar. Todo
 | --- | --- |
 | Pacientes y expediente | Historia clínica visual, graduaciones y cada par que se ha llevado |
 | Examen de la vista | Refracción, agudeza visual, queratometría, lentes de contacto y receta |
-| Agenda | Citas por optometrista y sucursal, con recordatorio por WhatsApp |
+| Agenda | Citas por optometrista y sucursal, con recordatorio por correo (WhatsApp cuando haya proveedor) |
 | Punto de venta | Armazón + micas + tratamientos, cotizaciones, anticipos, apartados y abonos |
 | Órdenes de laboratorio | Estado de cada trabajo (pedido → laboratorio → biselado → listo → entregado) y aviso al paciente |
 | Inventario | Armazones por marca, modelo, color y calibre; micas, lentes de contacto y accesorios; código de barras y traspasos |

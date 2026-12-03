@@ -10,6 +10,8 @@ import type { AddressInfo } from 'node:net';
 import WebSocket from 'ws';
 import { AppModule } from '../src/app.module';
 import { SIMULATED_CODE } from '../src/common/simulated';
+import { MailQueueService } from '../src/mail/mail-queue.service';
+import type { MailMessage } from '../src/mail/mail.service';
 import { configureApp } from '../src/main';
 import { User, UserRole } from '../src/users/user.entity';
 
@@ -36,6 +38,35 @@ export async function createTestApp(): Promise<INestApplication<App>> {
   configureApp(app);
   await app.init();
   return app;
+}
+
+/** Guarda cada correo que el API encola a partir de este momento. */
+export function captureMail(app: INestApplication<App>): MailMessage[] {
+  const outbox: MailMessage[] = [];
+  const queue = app.get(MailQueueService);
+  const enqueue = queue.enqueue.bind(queue);
+  jest.spyOn(queue, 'enqueue').mockImplementation((message, expiresAt) => {
+    outbox.push(message);
+    return enqueue(message, expiresAt);
+  });
+  return outbox;
+}
+
+/** Los correos de la campanita salen al confirmar la transacción, sin que la petición los espere. */
+export async function mailsTo(
+  outbox: MailMessage[],
+  to: string,
+  subject: string,
+  atLeast = 1,
+  timeoutMs = 2000,
+): Promise<MailMessage[]> {
+  const matching = () =>
+    outbox.filter((mail) => mail.to === to && mail.subject.includes(subject));
+  const deadline = Date.now() + timeoutMs;
+  while (matching().length < atLeast && Date.now() < deadline) {
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  }
+  return matching();
 }
 
 export const bearer = (token: string) => ({ Authorization: `Bearer ${token}` });

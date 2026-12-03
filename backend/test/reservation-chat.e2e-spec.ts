@@ -2,13 +2,14 @@ import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import type { App } from 'supertest/types';
 import { FollowUp } from '../src/crm/follow-up.entity';
-import { Message } from '../src/notifications/message.entity';
 import { ReservationMessage } from '../src/portal/reservation-message.entity';
 import { Reservation } from '../src/portal/reservation.entity';
 import {
   addStaff,
   bearer,
+  captureMail,
   createTestApp,
+  mailsTo,
   registerCustomer,
   registerOptica,
   repo,
@@ -28,6 +29,7 @@ interface ChatItem {
 
 describe('Chat del apartado (e2e)', () => {
   let app: INestApplication<App>;
+  let outbox: { to: string; subject: string; text: string }[];
   let optica: TestOptica;
   let rival: TestOptica;
   let seller: { token: string };
@@ -84,6 +86,7 @@ describe('Chat del apartado (e2e)', () => {
 
   beforeAll(async () => {
     app = await createTestApp();
+    outbox = captureMail(app);
     optica = await registerOptica(app, 'Óptica Chat', 'dueno@chat.mx');
     rival = await registerOptica(app, 'Óptica Rival Chat', 'rival@chat.mx');
     seller = await addStaff(app, optica, 'vende@chat.mx', UserRole.Seller);
@@ -232,36 +235,30 @@ describe('Chat del apartado (e2e)', () => {
     expect(customerSide.every((item) => item.readAt)).toBe(true);
   });
 
-  it('avisa al cliente como máximo una vez cada 30 minutos', async () => {
-    const notices = () =>
-      repo(app, Message).findBy({
-        refType: 'reservation_chat',
-        refId: reservationId,
-      });
-    const first = await notices();
-    expect(first.map((item) => item.channel).sort()).toEqual([
-      'email',
-      'whatsapp',
-    ]);
-    expect(first.find((item) => item.channel === 'whatsapp')?.to).toBe(
-      '3310000001',
-    );
-    expect(first.find((item) => item.channel === 'email')?.to).toBe(
-      'ana@chat.mx',
-    );
-    expect(first[0].body).toContain(code);
+  it('manda un solo correo al cliente mientras tenga mensajes sin leer', async () => {
+    const mails = (atLeast: number) =>
+      mailsTo(outbox, 'ana@chat.mx', 'te escribió', atLeast);
+    await customerGet(ana, code, '').expect(200);
+    const before = (await mails(0)).length;
 
     await staffPost(seller.token, reservationId, 'Otro mensaje').expect(201);
-    expect(await notices()).toHaveLength(2);
+    const first = await mails(before + 1);
+    expect(first).toHaveLength(before + 1);
+    expect(first[before].text).toContain(code);
 
-    await repo(app, Message).update(
-      { refType: 'reservation_chat', refId: reservationId },
-      { createdAt: new Date(Date.now() - 31 * 60_000) },
-    );
-    await staffPost(seller.token, reservationId, 'Ya pasó media hora').expect(
-      201,
-    );
-    expect(await notices()).toHaveLength(4);
+    await staffPost(seller.token, reservationId, 'Uno más').expect(201);
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(await mails(0)).toHaveLength(before + 1);
+
+    await customerGet(ana, code, '').expect(200);
+    await staffPost(seller.token, reservationId, 'Ya lo leíste').expect(201);
+    expect(await mails(before + 2)).toHaveLength(before + 2);
+  });
+
+  it('el primer mensaje del cliente le llega por correo al personal', async () => {
+    const mails = await mailsTo(outbox, 'vende@chat.mx', 'Mensaje nuevo');
+    expect(mails.length).toBeGreaterThan(0);
+    expect(mails[0].text).toContain('Ana Chat');
   });
 
   it('un mensaje del cliente reabre el seguimiento del apartado', async () => {

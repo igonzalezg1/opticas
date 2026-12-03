@@ -1,7 +1,9 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, In, IsNull, LessThan, Repository } from 'typeorm';
 import { Page, pageOf, toPage } from '../common/pagination';
+import { mailGreeting } from '../mail/mail-template';
+import { MailQueueService } from '../mail/mail-queue.service';
 import type { NotificationData } from '../realtime/events';
 import { RealtimeService } from '../realtime/realtime.service';
 import { User, UserRole } from '../users/user.entity';
@@ -21,6 +23,8 @@ export interface NotifyInput {
   data?: Record<string, unknown> | null;
   /** Si el destinatario ya tiene una sin leer con esta clave, se actualiza en vez de crear otra. */
   dedupeKey?: string;
+  /** También por correo. Con `dedupeKey` solo sale al crearse, no al actualizar la que sigue sin leer. */
+  mail?: boolean;
 }
 
 export interface StaffRecipients {
@@ -52,10 +56,13 @@ export const preview = (text: string, max = 140): string => {
 /** La campanita: notificaciones dentro de la aplicación, una fila por destinatario. */
 @Injectable()
 export class InboxService {
+  private readonly logger = new Logger(InboxService.name);
+
   constructor(
     @InjectRepository(UserNotification)
     private readonly notifications: Repository<UserNotification>,
     private readonly realtime: RealtimeService,
+    private readonly mailQueue: MailQueueService,
   ) {}
 
   /** Personal que debe enterarse de un hecho de su óptica, sin el autor de la acción. */
@@ -130,14 +137,16 @@ export class InboxService {
       (_, index) =>
         `($${shared.length + index + 1}, $1, $2, $3, $4, $5, $6, $7::jsonb, $8, now())`,
     );
-    const saved = await manager.query<UserNotification[]>(
+    const saved = await manager.query<
+      (UserNotification & { inserted: boolean })[]
+    >(
       `INSERT INTO user_notifications
          ("userId", "opticaId", "type", "title", "body", "refType", "refId", "data", "dedupeKey", "createdAt")
        VALUES ${rows.join(', ')}
        ON CONFLICT ("userId", "dedupeKey") WHERE "readAt" IS NULL AND "dedupeKey" IS NOT NULL
        DO UPDATE SET "title" = EXCLUDED."title", "body" = EXCLUDED."body",
          "data" = EXCLUDED."data", "createdAt" = now()
-       RETURNING *`,
+       RETURNING *, (xmax = 0) AS "inserted"`,
       [...shared, ...userIds],
     );
 
@@ -157,7 +166,41 @@ export class InboxService {
           audience: { kind: 'user', userId },
         });
       }
+      if (input.mail) {
+        await this.mailTo(
+          saved.filter((row) => row.inserted).map((row) => row.userId),
+          input,
+        );
+      }
     });
+  }
+
+  private async mailTo(userIds: number[], input: NotifyInput): Promise<void> {
+    if (!userIds.length) return;
+    try {
+      const recipients = await this.notifications.manager.find(User, {
+        where: { id: In(userIds), active: true },
+        select: { id: true, name: true, email: true, emailVerifiedAt: true },
+      });
+      for (const recipient of recipients) {
+        if (!recipient.emailVerifiedAt) continue;
+        await this.mailQueue.enqueue({
+          to: recipient.email,
+          subject: input.title,
+          text: [
+            mailGreeting(recipient.name),
+            '',
+            input.body,
+            '',
+            'Para ver el detalle, entra a tu cuenta.',
+          ].join('\n'),
+        });
+      }
+    } catch (err) {
+      this.logger.warn(
+        `No se pudo encolar el correo del aviso: ${String(err)}`,
+      );
+    }
   }
 
   async list(

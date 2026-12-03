@@ -1,14 +1,12 @@
 import { ConflictException, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { EntityManager, In, MoreThan, Repository } from 'typeorm';
+import { EntityManager, In, Repository } from 'typeorm';
 import { Branch } from '../branches/branch.entity';
 import type { AuthUser } from '../common/auth';
 import { localDate } from '../common/dates';
 import { ProspectsService } from '../crm/prospects.service';
 import { FollowUp } from '../crm/follow-up.entity';
 import { InboxService, preview } from '../inbox/inbox.service';
-import { Message } from '../notifications/message.entity';
-import { NotificationsService } from '../notifications/notifications.service';
 import { Optica } from '../opticas/optica.entity';
 import type { Audience } from '../realtime/events';
 import { RealtimeService } from '../realtime/realtime.service';
@@ -22,8 +20,6 @@ import { ReservationsService } from './reservations.service';
 
 const PAGE_SIZE = 200;
 const CHAT_GRACE_MS = 7 * 24 * 3_600_000;
-const NOTICE_EVERY_MS = 30 * 60_000;
-const NOTICE_TYPE = 'reservation_chat';
 const CHAT_NOTIFICATION = 'reservation.message';
 
 export interface ChatMessage {
@@ -40,14 +36,12 @@ export class ReservationMessagesService {
   constructor(
     @InjectRepository(ReservationMessage)
     private readonly messages: Repository<ReservationMessage>,
-    @InjectRepository(Message) private readonly notices: Repository<Message>,
     @InjectRepository(User) private readonly users: Repository<User>,
     @InjectRepository(Optica) private readonly opticas: Repository<Optica>,
     @InjectRepository(Branch) private readonly branches: Repository<Branch>,
     @InjectRepository(FollowUp)
     private readonly followUps: Repository<FollowUp>,
     private readonly reservations: ReservationsService,
-    private readonly notifications: NotificationsService,
     private readonly prospects: ProspectsService,
     private readonly inbox: InboxService,
     private readonly realtime: RealtimeService,
@@ -95,6 +89,7 @@ export class ReservationMessagesService {
         },
         {
           type: CHAT_NOTIFICATION,
+          mail: true,
           title: `Mensaje nuevo en ${reservation.code}`,
           body: `${reservation.customerName}: ${preview(message.body)}`,
           refType: 'reservation',
@@ -133,6 +128,7 @@ export class ReservationMessagesService {
           userIds: [reservation.customerUserId],
           opticaId: reservation.opticaId,
           type: CHAT_NOTIFICATION,
+          mail: true,
           title: `${optica.name} te escribió`,
           body: `Sobre tu apartado ${reservation.code}: ${preview(message.body)}`,
           refType: 'reservation',
@@ -143,7 +139,6 @@ export class ReservationMessagesService {
       }
       return message;
     });
-    await this.warnCustomer(reservation);
     await this.publish(reservation, saved);
     return (await this.views(reservation, 'optica', [saved]))[0];
   }
@@ -340,37 +335,5 @@ export class ReservationMessagesService {
       refType: 'reservation',
       refId: reservation.id,
     });
-  }
-
-  /** Un aviso cada 30 minutos por apartado, para no saturar a quien apartó. */
-  private async warnCustomer(reservation: Reservation): Promise<void> {
-    const recent = await this.notices.existsBy({
-      refType: NOTICE_TYPE,
-      refId: reservation.id,
-      createdAt: MoreThan(new Date(Date.now() - NOTICE_EVERY_MS)),
-    });
-    if (recent) return;
-    const optica = await this.opticas.findOneByOrFail({
-      id: reservation.opticaId,
-    });
-    const body = `${optica.name}: tienes un mensaje nuevo sobre tu apartado ${reservation.code}. Entra a tu cuenta para leerlo y responder.`;
-    await this.notifications.send({
-      opticaId: reservation.opticaId,
-      channel: 'whatsapp',
-      to: reservation.customerPhone,
-      body,
-      refType: NOTICE_TYPE,
-      refId: reservation.id,
-    });
-    if (reservation.customerEmail) {
-      await this.notifications.send({
-        opticaId: reservation.opticaId,
-        channel: 'email',
-        to: reservation.customerEmail,
-        body,
-        refType: NOTICE_TYPE,
-        refId: reservation.id,
-      });
-    }
   }
 }

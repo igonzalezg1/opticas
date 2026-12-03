@@ -368,6 +368,7 @@ export class ReservationsService implements OnModuleInit, OnModuleDestroy {
           const branch = branches.find((item) => item.id === row.branchId);
           await this.notifyCustomer(manager, row, {
             type: 'reservation.expiring',
+            mail: true,
             title: 'Tu apartado vence pronto',
             body: `Tu apartado ${row.code} de ${productName} vence el ${this.deadline(row.expiresAt, branch?.timezone)}. Pasa por él o agenda tu cita.`,
             refType: REFERENCE_TYPE,
@@ -617,17 +618,6 @@ export class ReservationsService implements OnModuleInit, OnModuleDestroy {
     }).format(expiresAt);
   }
 
-  private notify(reservation: Reservation, body: string) {
-    return this.notifications.send({
-      opticaId: reservation.opticaId,
-      channel: 'whatsapp',
-      to: reservation.customerPhone,
-      body,
-      refType: REFERENCE_TYPE,
-      refId: reservation.id,
-    });
-  }
-
   async create(
     userId: number,
     dto: CreateReservationDto,
@@ -743,6 +733,7 @@ export class ReservationsService implements OnModuleInit, OnModuleDestroy {
         { opticaId: optica.id, branchId: branch.id, roles: FRONT_DESK },
         {
           type: 'reservation.new',
+          mail: true,
           title: `Apartado nuevo ${code}`,
           body: `${reservation.customerName} apartó ${product.name} en ${branch.name}.`,
           refType: REFERENCE_TYPE,
@@ -754,10 +745,17 @@ export class ReservationsService implements OnModuleInit, OnModuleDestroy {
     });
 
     const { reservation, product, optica, branch } = created;
-    await this.notify(
-      reservation,
-      `${optica.name}: apartaste ${product.name} en ${branch.name}. Tu folio es ${reservation.code}. Pasa por él antes del ${this.deadline(reservation.expiresAt, branch.timezone)}`,
-    );
+    if (reservation.customerEmail) {
+      await this.notifications.email({
+        opticaId: reservation.opticaId,
+        to: reservation.customerEmail,
+        name: reservation.customerName,
+        subject: `Tu apartado ${reservation.code} en ${optica.name}`,
+        body: `Apartaste ${product.name} en ${optica.name}, sucursal ${branch.name}. Tu folio es ${reservation.code}.\n\nLa óptica todavía debe confirmarlo; te avisaremos por correo. Pasa por él antes del ${this.deadline(reservation.expiresAt, branch.timezone)}.`,
+        refType: REFERENCE_TYPE,
+        refId: reservation.id,
+      });
+    }
     return (await this.publicViews([reservation]))[0];
   }
 
@@ -826,6 +824,7 @@ export class ReservationsService implements OnModuleInit, OnModuleDestroy {
         },
         {
           type: 'reservation.cancelled',
+          mail: true,
           title: `Apartado cancelado ${reservation.code}`,
           body: `${reservation.customerName} canceló su apartado ${reservation.code} (${product.name}).`,
           refType: REFERENCE_TYPE,
@@ -984,6 +983,7 @@ export class ReservationsService implements OnModuleInit, OnModuleDestroy {
       announceReservation(this.realtime, manager, reservation, 'confirmed');
       await this.notifyCustomer(manager, reservation, {
         type: 'reservation.confirmed',
+        mail: true,
         title: 'Apartado confirmado',
         body: `${optica.name} confirmó tu apartado ${reservation.code}. Te esperamos en ${branch.name} antes del ${this.deadline(reservation.expiresAt, branch.timezone)}.`,
         refType: REFERENCE_TYPE,
@@ -996,10 +996,6 @@ export class ReservationsService implements OnModuleInit, OnModuleDestroy {
       await this.expireDue();
       throw closedError();
     }
-    await this.notify(
-      reservation,
-      `${optica.name}: tu apartado ${reservation.code} fue confirmado. Te esperamos en ${branch.name} antes del ${this.deadline(reservation.expiresAt, branch.timezone)}`,
-    );
     return (await this.staffViews([await this.findOwned(user, id)]))[0];
   }
 
@@ -1045,6 +1041,7 @@ export class ReservationsService implements OnModuleInit, OnModuleDestroy {
       }
       await this.notifyCustomer(manager, reservation, {
         type: 'reservation.rejected',
+        mail: true,
         title: 'Apartado rechazado',
         body: `${optica.name} no pudo mantener tu apartado ${reservation.code}. Motivo: ${reason}.`,
         refType: REFERENCE_TYPE,
@@ -1057,10 +1054,6 @@ export class ReservationsService implements OnModuleInit, OnModuleDestroy {
       await this.expireDue();
       throw closedError();
     }
-    await this.notify(
-      reservation,
-      `${optica.name}: no pudimos mantener tu apartado ${reservation.code}. Motivo: ${reason}.`,
-    );
     return (await this.staffViews([await this.findOwned(user, id)]))[0];
   }
 
@@ -1098,6 +1091,7 @@ export class ReservationsService implements OnModuleInit, OnModuleDestroy {
       );
       await this.notifyCustomer(manager, reservation, {
         type: 'reservation.extended',
+        mail: true,
         title: 'Apartado alargado',
         body: `${optica.name} alargó tu apartado ${reservation.code}. Ahora vence el ${this.deadline(row.expiresAt, branch.timezone)}.`,
         refType: REFERENCE_TYPE,

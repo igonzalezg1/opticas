@@ -5,7 +5,7 @@ import * as bcrypt from 'bcryptjs';
 import { createHmac, randomInt, timingSafeEqual } from 'node:crypto';
 import { In, IsNull, MoreThan, Repository } from 'typeorm';
 import { BCRYPT_ROUNDS } from '../common/passwords';
-import { servicesSimulated, SIMULATED_CODE } from '../common/simulated';
+import { codesSimulated, SIMULATED_CODE } from '../common/simulated';
 import { MailQueueService } from '../mail/mail-queue.service';
 import { mailGreeting } from '../mail/mail-template';
 import { User } from '../users/user.entity';
@@ -44,7 +44,7 @@ export class AccountCodesService {
     config: ConfigService,
   ) {
     this.secret = config.getOrThrow<string>('JWT_SECRET');
-    this.simulated = servicesSimulated(config);
+    this.simulated = codesSimulated(config);
     this.appName = config.get<string>('APP_NAME', 'Nítido');
   }
 

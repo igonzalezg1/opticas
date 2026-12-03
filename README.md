@@ -57,7 +57,7 @@ Con `SIMULATED_SERVICES=true` (así viene) nada sale a un proveedor:
 
 | Qué | Hoy | Para hacerlo real |
 | --- | --- | --- |
-| Códigos de activación y de contraseña (personal y clientes) | Siempre `000000` | Brevo por SMTP (`SMTP_*`) y `SIMULATED_SERVICES=false` |
+| Códigos de activación y de contraseña (personal y clientes) | Siempre `000000` | Brevo por SMTP (`SMTP_*`): con `SMTP_HOST` el correo y los códigos ya son reales |
 | Correos | Se escriben en el log del API | Igual |
 | Suscripción de la óptica | Tarjeta de prueba que no cobra (`4242…` aprueba, `…0002` rechaza) | Llaves de Conekta (`CONEKTA_*`) |
 | Notificaciones con la app cerrada (push) | No hay: la campanita y el tiempo real funcionan con la web o la app abiertas | Requiere cuentas de Apple y Google y configuración nativa |

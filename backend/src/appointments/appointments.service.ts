@@ -190,6 +190,7 @@ export class AppointmentsService implements OnModuleInit, OnModuleDestroy {
       }),
     );
     await this.announce(saved);
+    await this.emailPatient(saved.id, 'scheduled');
     return this.viewOf(opticaId, saved.id);
   }
 
@@ -237,6 +238,7 @@ export class AppointmentsService implements OnModuleInit, OnModuleDestroy {
     if (dto.notes !== undefined) appointment.notes = dto.notes?.trim() || null;
     await this.appointments.save(appointment);
     await this.announce(appointment);
+    if (dto.startsAt !== undefined) await this.emailPatient(id, 'rescheduled');
     return this.viewOf(opticaId, id);
   }
 
@@ -252,9 +254,12 @@ export class AppointmentsService implements OnModuleInit, OnModuleDestroy {
         code: 'INVALID_STATUS',
       });
     }
+    const cancelling =
+      dto.status === 'cancelled' && appointment.status !== 'cancelled';
     appointment.status = dto.status;
     await this.appointments.save(appointment);
     await this.announce(appointment);
+    if (cancelling) await this.emailPatient(id, 'cancelled');
     return this.viewOf(opticaId, id);
   }
 
@@ -346,21 +351,17 @@ export class AppointmentsService implements OnModuleInit, OnModuleDestroy {
       this.opticas.findOneByOrFail({ id: opticaId }),
     ]);
     const phone = this.phoneOf(appointment);
-    if (!phone) {
+    const email = appointment.patient?.email ?? null;
+    if (!phone && !email) {
       throw new BadRequestException({
-        message: 'La cita no tiene un teléfono al que avisar',
-        code: 'NO_PHONE',
+        message: 'La cita no tiene un correo ni un teléfono al que avisar',
+        code: 'NO_CONTACT',
       });
     }
     const body = this.reminderText(appointment, branch, optica);
-    const message = await this.notifications.send({
-      opticaId,
-      channel: 'whatsapp',
-      to: phone,
-      body,
-      refType: 'appointment',
-      refId: appointment.id,
-    });
+    const message = email
+      ? await this.sendReminder(appointment, branch, optica)
+      : null;
     const reminderSentAt = message ? new Date() : null;
     if (reminderSentAt) {
       await this.appointments.update({ id }, { reminderSentAt });
@@ -370,7 +371,9 @@ export class AppointmentsService implements OnModuleInit, OnModuleDestroy {
       sent: !!message,
       reminderSentAt,
       body,
-      whatsappLink: NotificationsService.whatsappLink(phone, body),
+      whatsappLink: phone
+        ? NotificationsService.whatsappLink(phone, body)
+        : null,
     };
   }
 
@@ -384,8 +387,8 @@ export class AppointmentsService implements OnModuleInit, OnModuleDestroy {
          WHERE a.status IN ('scheduled', 'confirmed')
            AND a."reminderSentAt" IS NULL
            AND a."startsAt" > $1 AND a."startsAt" <= $2
-           AND (a."customerPhone" IS NOT NULL OR EXISTS (
-             SELECT 1 FROM patients p WHERE p.id = a."patientId" AND p.phone IS NOT NULL))
+           AND EXISTS (
+             SELECT 1 FROM patients p WHERE p.id = a."patientId" AND p.email IS NOT NULL)
          ORDER BY a."startsAt"
          LIMIT $3
          FOR UPDATE OF a SKIP LOCKED)
@@ -419,17 +422,9 @@ export class AppointmentsService implements OnModuleInit, OnModuleDestroy {
     for (const appointment of due) {
       const branch = branches.get(appointment.branchId);
       const optica = opticas.get(appointment.opticaId);
-      const phone = this.phoneOf(appointment);
       const message =
-        branch && optica && phone
-          ? await this.notifications.send({
-              opticaId: appointment.opticaId,
-              channel: 'whatsapp',
-              to: phone,
-              body: this.reminderText(appointment, branch, optica),
-              refType: 'appointment',
-              refId: appointment.id,
-            })
+        branch && optica
+          ? await this.sendReminder(appointment, branch, optica)
           : null;
       if (message) sent += 1;
       else {
@@ -443,7 +438,7 @@ export class AppointmentsService implements OnModuleInit, OnModuleDestroy {
     return sent;
   }
 
-  /** La campanita de quien apartó avisa de la cita para recoger, además del aviso por WhatsApp. */
+  /** La campanita de quien apartó avisa de la cita para recoger, además del correo. */
   private async remindCustomersInApp(
     appointments: Appointment[],
   ): Promise<void> {
@@ -653,5 +648,68 @@ export class AppointmentsService implements OnModuleInit, OnModuleDestroy {
     const day = formatLocalDay(appointment.startsAt, branch.timezone);
     const time = formatLocalTime(appointment.startsAt, branch.timezone);
     return `Hola${name ? ` ${name}` : ''}, te recordamos tu cita en ${optica.name} (sucursal ${branch.name}) el ${day} a las ${time}. Si no puedes asistir, avísanos por este medio.`;
+  }
+
+  private sendReminder(
+    appointment: AppointmentWithPatient,
+    branch: Branch,
+    optica: Optica,
+  ) {
+    const patient = appointment.patient;
+    if (!patient?.email) return null;
+    const day = formatLocalDay(appointment.startsAt, branch.timezone);
+    const time = formatLocalTime(appointment.startsAt, branch.timezone);
+    return this.notifications.email({
+      opticaId: appointment.opticaId,
+      to: patient.email,
+      name: patientFullName(patient),
+      subject: `Recordatorio de tu cita en ${optica.name}`,
+      body: `Te recordamos tu cita en ${optica.name}, sucursal ${branch.name}, el ${day} a las ${time}.\n\nSi no puedes asistir, avisa a la óptica con anticipación.`,
+      refType: 'appointment',
+      refId: appointment.id,
+    });
+  }
+
+  /** Solo llega a pacientes con correo; quien agenda sin expediente no tiene a dónde recibirlo. */
+  private async emailPatient(
+    id: number,
+    change: 'scheduled' | 'rescheduled' | 'cancelled',
+  ): Promise<void> {
+    const appointment = await this.appointments.findOne({
+      where: { id },
+      relations: { patient: true },
+    });
+    const patient = appointment?.patient;
+    if (!appointment || !patient?.email) return;
+    const [branch, optica] = await Promise.all([
+      this.branchRepo.findOneBy({ id: appointment.branchId }),
+      this.opticas.findOneBy({ id: appointment.opticaId }),
+    ]);
+    if (!branch || !optica) return;
+    const day = formatLocalDay(appointment.startsAt, branch.timezone);
+    const time = formatLocalTime(appointment.startsAt, branch.timezone);
+    const where = `${optica.name}, sucursal ${branch.name}`;
+    const texts = {
+      scheduled: {
+        subject: `Tu cita en ${optica.name}`,
+        body: `Quedó agendada tu cita en ${where}, el ${day} a las ${time}.\n\nSi no puedes asistir, avisa a la óptica con anticipación.`,
+      },
+      rescheduled: {
+        subject: `Tu cita en ${optica.name} cambió de horario`,
+        body: `Tu cita en ${where} cambió. El nuevo horario es el ${day} a las ${time}.\n\nSi no puedes asistir, avisa a la óptica con anticipación.`,
+      },
+      cancelled: {
+        subject: `Tu cita en ${optica.name} fue cancelada`,
+        body: `Se canceló tu cita en ${where}, del ${day} a las ${time}. Para agendar otra, comunícate con la óptica.`,
+      },
+    };
+    await this.notifications.email({
+      opticaId: appointment.opticaId,
+      to: patient.email,
+      name: patientFullName(patient),
+      ...texts[change],
+      refType: 'appointment',
+      refId: appointment.id,
+    });
   }
 }

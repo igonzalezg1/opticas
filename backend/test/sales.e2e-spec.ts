@@ -116,6 +116,7 @@ describe('Ventas y laboratorio (e2e)', () => {
         firstName: 'Ana',
         lastName: 'López',
         phone: '3312345678',
+        email: 'ana@ventas.mx',
         isProspect: true,
       }),
     );
@@ -578,8 +579,8 @@ describe('Ventas y laboratorio (e2e)', () => {
       });
       expect(messages).toHaveLength(1);
       expect(messages[0]).toMatchObject({
-        channel: 'whatsapp',
-        to: '3312345678',
+        channel: 'email',
+        to: 'ana@ventas.mx',
       });
       const pickup = await repo(app, FollowUp).findOneByOrFail({
         refType: 'lab_order',

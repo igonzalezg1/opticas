@@ -13,7 +13,9 @@ import { Branch } from '../src/branches/branch.entity';
 import {
   addStaff,
   bearer,
+  captureMail,
   createTestApp,
+  mailsTo,
   registerCustomer,
   registerOptica,
   repo,
@@ -27,6 +29,7 @@ const asList = (value: unknown): Record<string, any>[] =>
 
 describe('Portal público y apartados (e2e)', () => {
   let app: INestApplication<App>;
+  let outbox: { to: string; subject: string; text: string }[];
   let optica: TestOptica;
   let rival: TestOptica;
   let hidden: TestOptica;
@@ -101,6 +104,7 @@ describe('Portal público y apartados (e2e)', () => {
 
   beforeAll(async () => {
     app = await createTestApp();
+    outbox = captureMail(app);
     optica = await registerOptica(app, 'Óptica Visión', 'vision@portal.mx');
     rival = await registerOptica(app, 'Óptica Rival', 'rival@portal.mx');
     hidden = await registerOptica(app, 'Óptica Oculta', 'oculta@portal.mx');
@@ -529,8 +533,8 @@ describe('Portal público y apartados (e2e)', () => {
         patientId: entity.patientId,
       });
       const message = await repo(app, Message).findOneByOrFail({
-        to: customer.phone,
-        channel: 'whatsapp',
+        to: customer.email,
+        channel: 'email',
       });
       expect(message.body).toContain(res.body.code);
 
@@ -734,13 +738,12 @@ describe('Portal público y apartados (e2e)', () => {
       await cancel(customer, toReject.code).expect(409);
       expect(await releases(toReject.id)).toBe(1);
       expect((await followUpOf(toReject.id)).status).toBe('done');
-      const notices = await repo(app, Message).findBy({
-        refType: 'reservation',
-        refId: toReject.id,
-      });
-      expect(notices.map((item) => item.body).join('\n')).toContain(
-        'La pieza está dañada',
+      const [rejection] = await mailsTo(
+        outbox,
+        customer.email,
+        'Apartado rechazado',
       );
+      expect(rejection.text).toContain('La pieza está dañada');
 
       const toExpire = await made();
       await repo(app, Reservation).update(toExpire.id, {
@@ -896,14 +899,13 @@ describe('Portal público y apartados (e2e)', () => {
         .post(`/api/reservations/${reservationId}/confirm`)
         .set(bearer(seller.token))
         .expect(409);
-      const message = await repo(app, Message)
-        .findOneByOrFail({
-          refType: 'reservation',
-          refId: reservationId,
-          channel: 'whatsapp',
-        })
-        .catch(() => null);
-      expect(message).not.toBeNull();
+      const confirmations = await mailsTo(
+        outbox,
+        customer.email,
+        'Apartado confirmado',
+      );
+      expect(confirmations).toHaveLength(1);
+      expect(confirmations[0].text).toContain(code);
 
       const before = new Date(confirmed.body.expiresAt).getTime();
       const extended = await http()

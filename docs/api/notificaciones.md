@@ -1,6 +1,6 @@
 # API de notificaciones (la campanita)
 
-Notificaciones dentro de la aplicación para los tres tipos de usuario: cliente del portal, personal de la óptica y administrador. Una fila por destinatario. No confundir con los avisos por WhatsApp o correo (bitácora `messages`, simulada mientras `SIMULATED_SERVICES=true`): esos salen del sistema hacia afuera; estas viven en la cuenta y llegan también en vivo por [`tiempo-real.md`](tiempo-real.md).
+Notificaciones dentro de la aplicación para los tres tipos de usuario: cliente del portal, personal de la óptica y administrador. Una fila por destinatario. No confundir con los correos al paciente (bitácora `messages`): esos salen del sistema hacia afuera; estas viven en la cuenta y llegan también en vivo por [`tiempo-real.md`](tiempo-real.md).
 
 Prefijo `/api`. Piden sesión de cualquier tipo (mismo `X-Session` o `Authorization` que el resto). Cada usuario solo ve y marca las propias; el id de otra persona responde `404`.
 
@@ -83,6 +83,30 @@ Todas llevan `refType: 'reservation'` y `refId` = id del apartado; las pantallas
 | `type` | Cuándo | `refType` / `refId` | Pantalla |
 | --- | --- | --- | --- |
 | `optica.new` | Una óptica nueva se registró y su dueño confirmó el correo | `optica` / id de la óptica | Detalle de la óptica en la consola |
+
+## Correo
+
+Por ahora ningún aviso sale por WhatsApp ni SMS: todo lo que el sistema manda solo va por correo (cola `mail_jobs`; sin `SMTP_HOST` se escribe en el log). Los enlaces `wa.me` que regresa el API son para que el personal escriba desde su propio WhatsApp.
+
+**Notificaciones que también llegan por correo** (`mail: true` en `InboxService.notify`), al correo verificado del destinatario. Las que se agrupan (`reservation.message`) mandan correo solo al crearse: mientras siga sin leer, los mensajes siguientes no mandan otro.
+
+| Destinatario | Tipos |
+| --- | --- |
+| Personal | `reservation.new`, `reservation.message`, `reservation.cancelled`, `appointment.scheduled`, `appointment.rescheduled`, `appointment.cancelled`, `lead.new` |
+| Cliente del portal | `reservation.confirmed`, `reservation.rejected`, `reservation.extended`, `reservation.expiring`, `reservation.message` |
+| Administrador | `optica.new` |
+
+Solo en la campanita, sin correo: `reservation.expired`, `stock.low`, `lab.new`, `lab.ready` y `appointment.reminder` (el recordatorio ya sale como correo al paciente). `staff.join_request` tiene su propio correo al dueño.
+
+**Correos al paciente o cliente sin notificación** (`NotificationsService.email`; quedan en la bitácora `messages` con `channel: 'email'`). Solo salen si la persona tiene correo registrado.
+
+| Cuándo | A quién |
+| --- | --- |
+| Se crea un apartado | Quien apartó: folio y fecha límite |
+| El cliente agenda o cambia su cita para recoger | Quien apartó |
+| El personal agenda, cambia de horario o cancela una cita | Paciente de la cita |
+| Recordatorio de cita (automático en las 24 h previas, o manual) | Paciente de la cita |
+| La orden de laboratorio pasa a `ready` | Paciente de la venta |
 
 ## En vivo
 

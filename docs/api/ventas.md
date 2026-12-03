@@ -217,7 +217,7 @@ interface LabOrderDetail extends LabOrderSummary {
 - `POST /lab-orders` — `{ saleId: number; labName?; promisedOn?: 'YYYY-MM-DD'; frameDescription?; notes?; lensDetail?; prescription? }`. Venta existente, no cotización ni cancelada (`409 SALE_NOT_ORDERABLE`); sin receta en el body ni en la venta, `400 PRESCRIPTION_REQUIRED`; con receta a mano (la del body o la de la venta sin examen) y la venta sin archivo de receta firmada, `400 PRESCRIPTION_FILE_REQUIRED`. Responde `LabOrderDetail`.
 - `PATCH /lab-orders/:id` — `{ labName?, promisedOn?, notes?, lensDetail?, frameDescription? }` (`null` limpia). `409 LAB_ORDER_CLOSED` si está entregada o cancelada.
 - `POST /lab-orders/:id/status` — `{ status: LabOrderStatus; note?: string }`. Solo avanza (`ordered → in_lab → beveling → ready → delivered`, se puede saltar) o cancela; retroceder solo el dueño; una cancelada ya no cambia. `409 INVALID_TRANSITION` / `LAB_ORDER_CLOSED`.
-  - `ready`: aviso por WhatsApp al paciente si tiene teléfono (`notifiedAt`), seguimiento `pickup` a 3 días (`refType: 'lab_order'`).
+  - `ready`: aviso por correo al paciente si tiene correo (`notifiedAt`), seguimiento `pickup` a 3 días (`refType: 'lab_order'`).
   - `delivered`: cierra ese seguimiento; si todas las órdenes no canceladas de la venta están entregadas y la venta no tiene `deliveredAt`, la marca (y agenda las garantías).
   - `cancelled`: cierra el seguimiento.
 

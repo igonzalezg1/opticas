@@ -120,7 +120,7 @@ export const reservations = {
   },
   chat: {
     title: 'Chat con {{ name }}',
-    subtitle: 'Lo que escribas le llega por WhatsApp y por correo.',
+    subtitle: 'Lo que escribas le llega a su cuenta y le avisamos por correo.',
     log: 'Mensajes del apartado',
     loading: 'Cargando mensajes',
     loadError: 'No pudimos cargar el chat.',

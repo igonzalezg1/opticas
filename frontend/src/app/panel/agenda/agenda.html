@@ -274,9 +274,11 @@
           @if (reminder(); as result) {
             <div class="note note-info flex-col" role="status">
               <p>{{ result.sent ? t('agenda.remind.sent') : t('agenda.remind.manual') }}</p>
-              <a [href]="result.whatsappLink" target="_blank" rel="noopener" class="link">
-                {{ t('agenda.remind.open') }}
-              </a>
+              @if (result.whatsappLink; as link) {
+                <a [href]="link" target="_blank" rel="noopener" class="link">
+                  {{ t('agenda.remind.open') }}
+                </a>
+              }
             </div>
           }
           <app-error-note [message]="modalError()" />

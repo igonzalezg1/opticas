@@ -266,7 +266,7 @@ export const portal = {
     directions: 'Cómo llegar',
     nextTitle: 'Qué sigue',
     next: {
-      one: 'La óptica confirma tu apartado y te avisa por WhatsApp.',
+      one: 'La óptica confirma tu apartado y te avisa por correo.',
       two: 'Agenda cuándo pasas o escríbele a la óptica con tus dudas.',
       three: 'Pasa a la sucursal con tu folio, pruébatelos y paga ahí. En Nítido no se paga nada.',
     },
@@ -292,7 +292,7 @@ export const portal = {
     leftHours: 'faltan {{ hours }} h {{ minutes }} min',
     leftMinutes: 'faltan {{ minutes }} min',
     help: {
-      pending: 'La óptica todavía tiene que confirmarlo. Te avisa por WhatsApp.',
+      pending: 'La óptica todavía tiene que confirmarlo. Te avisa por correo.',
       confirmed: 'Confirmado. Pasa por él antes de que venza y paga en la óptica.',
     },
     directions: 'Cómo llegar',

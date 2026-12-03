@@ -205,11 +205,11 @@ Huecos entre 09:00 y 19:00 hora de la sucursal, cada 30 min, que terminan a más
 ```
 
 ### `POST /appointments/:id/remind`
-Todo el personal. Manda el recordatorio por WhatsApp al paciente (o al teléfono de la cita) con fecha y hora de la sucursal. 200:
+Todo el personal. Manda el recordatorio por correo al paciente con fecha y hora de la sucursal. Si el paciente no tiene correo (o la cita es de alguien sin expediente), no se envía nada (`sent: false`) y solo regresa `whatsappLink` para que el personal lo mande desde su WhatsApp. `whatsappLink` es `null` si no hay teléfono. 200:
 ```ts
-{ sent: boolean; reminderSentAt: string | null; body: string; whatsappLink: string }
+{ sent: boolean; reminderSentAt: string | null; body: string; whatsappLink: string | null }
 ```
-Errores: 400 `NO_PHONE`; 409 `NOT_REMINDABLE` (la cita no está `scheduled` ni `confirmed`).
+Errores: 400 `NO_CONTACT` (sin correo ni teléfono); 409 `NOT_REMINDABLE` (la cita no está `scheduled` ni `confirmed`).
 Además el API avisa solo, cada 30 minutos, de las citas `scheduled`/`confirmed` que empiezan en las próximas 24 h y no tienen recordatorio.
 
 ## Seguimiento de clientes

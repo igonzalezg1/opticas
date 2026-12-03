@@ -17,6 +17,7 @@ import { BCRYPT_ROUNDS } from '../common/passwords';
 import { FollowUp } from '../crm/follow-up.entity';
 import { ProspectsService } from '../crm/prospects.service';
 import { Exam } from '../exams/exam.entity';
+import type { MailQueueService } from '../mail/mail-queue.service';
 import { InboxService } from '../inbox/inbox.service';
 import { UserNotification } from '../inbox/user-notification.entity';
 import { Product } from '../inventory/product.entity';
@@ -82,7 +83,9 @@ async function seedDemoCustomer(
   const stock = new StockService(
     connection,
     realtime,
-    new InboxService(connection.getRepository(UserNotification), realtime),
+    new InboxService(connection.getRepository(UserNotification), realtime, {
+      enqueue: () => Promise.resolve(),
+    } as unknown as MailQueueService),
   );
   const now = new Date();
   await stock.transaction(async (manager) => {

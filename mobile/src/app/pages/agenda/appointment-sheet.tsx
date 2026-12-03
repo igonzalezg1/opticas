@@ -169,12 +169,16 @@ export function AppointmentSheet({
                   <AppText>
                     {reminder.sent ? t('agenda.remind.sent') : t('agenda.remind.manual')}
                   </AppText>
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    label={t('agenda.remind.open')}
-                    onPress={() => Linking.openURL(reminder.whatsappLink).catch(() => undefined)}
-                  />
+                  {reminder.whatsappLink ? (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      label={t('agenda.remind.open')}
+                      onPress={() =>
+                        Linking.openURL(reminder.whatsappLink ?? '').catch(() => undefined)
+                      }
+                    />
+                  ) : null}
                 </View>
               ) : null}
               <ErrorNote message={error} />

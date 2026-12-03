@@ -117,7 +117,7 @@ Body:
   acceptPrivacy: true;       // obligatorio
 }
 ```
-Respuesta `201` `PublicReservation` en `pending`, con `expiresAt` = ahora + `reservationHours` de la óptica. Crea o reutiliza al prospecto de la óptica (con el teléfono y el correo de la cuenta), abre su seguimiento y avisa por WhatsApp con el folio y la fecha límite. Errores: `400 PHONE_REQUIRED` (la cuenta no tiene teléfono: `PATCH /users/me`); `404` producto no publicado, óptica no publicada o sucursal que no es de esa óptica o está inactiva; `400 NOT_RESERVABLE`; `409 OUT_OF_STOCK`; `409 RESERVATION_LIMIT` (la cuenta ya tiene `maxActiveReservations` apartados activos en esa óptica; el límite es por cuenta, no por teléfono).
+Respuesta `201` `PublicReservation` en `pending`, con `expiresAt` = ahora + `reservationHours` de la óptica. Crea o reutiliza al prospecto de la óptica (con el teléfono y el correo de la cuenta), abre su seguimiento y le manda un correo con el folio y la fecha límite. Errores: `400 PHONE_REQUIRED` (la cuenta no tiene teléfono: `PATCH /users/me`); `404` producto no publicado, óptica no publicada o sucursal que no es de esa óptica o está inactiva; `400 NOT_RESERVABLE`; `409 OUT_OF_STOCK`; `409 RESERVATION_LIMIT` (la cuenta ya tiene `maxActiveReservations` apartados activos en esa óptica; el límite es por cuenta, no por teléfono).
 
 ### GET /portal/reservations
 Apartados de la cuenta en todas las ópticas, más recientes primero (hasta 100). Respuesta `PublicReservation[]`.
@@ -225,10 +225,10 @@ Query: `status`, `branchId`, `q` (folio, nombre o teléfono), `page`, `limit`. M
 Todo el personal (respeta su sucursal). Query `after?: number`, igual que en el portal. Marca como leídos los mensajes del cliente que regresa. `ChatMessage[]` (`senderName` es el nombre de quien escribió).
 
 ### POST /reservations/:id/messages
-Dueño y vendedor. Body `{ body: string }` (1-1000). Límite de 30 por minuto. `201` `ChatMessage`. Avisa al cliente por WhatsApp y por correo (simulados), como máximo un aviso cada 30 minutos por apartado. `409 CHAT_CLOSED`. El apartado de otra óptica o sucursal responde `404`.
+Dueño y vendedor. Body `{ body: string }` (1-1000). Límite de 30 por minuto. `201` `ChatMessage`. El cliente recibe la notificación en su cuenta y un correo; mientras no la lea, los mensajes siguientes no mandan otro correo. `409 CHAT_CLOSED`. El apartado de otra óptica o sucursal responde `404`.
 
 ### POST /reservations/:id/confirm
-`pending` → `confirmed` y avisa al cliente por WhatsApp. Respuesta `200` `StaffReservation`.
+`pending` → `confirmed` y avisa al cliente en su cuenta y por correo. Respuesta `200` `StaffReservation`.
 
 ### POST /reservations/:id/reject
 Body `{ reason: string /* 3-200 */ }`. Libera la pieza, cierra el seguimiento y avisa al cliente. `200` `StaffReservation`.

@@ -131,6 +131,7 @@ export class LeadsService {
         },
         {
           type: 'lead.new',
+          mail: true,
           title: 'Contacto nuevo del portal',
           body: `${lead.name} dejó sus datos${lead.message ? `: ${preview(lead.message)}` : ' para que lo contacten'}.`,
           refType: 'lead',

@@ -349,6 +349,7 @@ export class AuthService {
     return this.dataSource.transaction((manager) =>
       this.inbox.notifyAdmins(manager, {
         type: 'optica.new',
+        mail: true,
         title: 'Óptica nueva registrada',
         body: `${user.name} (${user.email}) registró ${opticaName}.`,
         refType: 'optica',

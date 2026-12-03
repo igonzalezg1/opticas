@@ -48,6 +48,7 @@ describe('Agenda (e2e)', () => {
       firstName: 'Mariana',
       lastName: 'Ríos',
       phone: '3311112222',
+      email: 'mariana@agenda.mx',
     });
     patientId = patient.id;
   });
@@ -280,28 +281,43 @@ describe('Agenda (e2e)', () => {
         .expect(400);
     });
 
-    it('manda el recordatorio manual por WhatsApp', async () => {
+    it('el recordatorio manual sale por correo; sin correo solo da el enlace de WhatsApp', async () => {
       const res = await http()
         .post(`/api/appointments/${walkIn}/remind`)
         .set(bearer(seller.token))
         .expect(200);
-      expect(res.body.sent).toBe(true);
+      expect(res.body.sent).toBe(false);
+      expect(res.body.reminderSentAt).toBeNull();
       expect(res.body.whatsappLink).toMatch(
         /^https:\/\/wa\.me\/523344556677\?text=/,
       );
       expect(res.body.body).toContain('Óptica Agenda');
       expect(res.body.body).toContain('a las 14:00');
-      const message = await repo(app, Message).findOneByOrFail({
-        refType: 'appointment',
-        refId: walkIn,
+
+      const withEmail = await book(seller.token, {
+        patientId,
+        startsAt: new Date(Date.now() + 30 * HOUR).toISOString(),
+        force: true,
+      }).expect(201);
+      const reminded = await http()
+        .post(`/api/appointments/${withEmail.body.id}/remind`)
+        .set(bearer(seller.token))
+        .expect(200);
+      expect(reminded.body.sent).toBe(true);
+      const messages = await repo(app, Message).find({
+        where: { refType: 'appointment', refId: withEmail.body.id },
+        order: { id: 'ASC' },
       });
-      expect(message).toMatchObject({
-        channel: 'whatsapp',
-        to: '3344556677',
+      expect(messages).toHaveLength(2);
+      expect(messages[0].body).toContain('Quedó agendada tu cita');
+      expect(messages[1]).toMatchObject({
+        channel: 'email',
+        to: 'mariana@agenda.mx',
         opticaId: optica.opticaId,
       });
+      expect(messages[1].body).toContain('Te recordamos tu cita');
       const stored = await repo(app, Appointment).findOneByOrFail({
-        id: walkIn,
+        id: withEmail.body.id,
       });
       expect(stored.reminderSentAt).not.toBeNull();
       await http()
@@ -326,11 +342,13 @@ describe('Agenda (e2e)', () => {
       ]);
       expect(results[0] + results[1]).toBe(1);
       expect(await service.sendDueReminders()).toBe(0);
-      const messages = await repo(app, Message).countBy({
+      const messages = await repo(app, Message).findBy({
         refType: 'appointment',
         refId: soon.body.id,
       });
-      expect(messages).toBe(1);
+      expect(
+        messages.filter((item) => item.body.includes('Te recordamos')),
+      ).toHaveLength(1);
     });
   });
 

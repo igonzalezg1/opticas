@@ -80,7 +80,7 @@ export const lab = {
       keep: 'Conservar',
       closed: 'La orden ya está cerrada.',
       toast: 'Orden en estado «{{ status }}».',
-      readyHint: 'Al marcarla lista se avisa al paciente por WhatsApp si tiene teléfono.',
+      readyHint: 'Al marcarla lista se avisa al paciente por correo si lo tiene registrado.',
     },
     editModal: {
       title: 'Editar la orden',

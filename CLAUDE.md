@@ -76,8 +76,9 @@ Voz directa, sin emojis, sin cifras inventadas.
   `core/services/{api,catalog-api,portal-api,clinic-api,money-api}.ts` (solo web: `admin-api.ts`) y `core/models/*.ts`.
 - Textos en `i18n/es/*.ts`, idénticos en los dos lados. Solo español de México.
 - La referencia del API está en `docs/api/`. Al cambiar una ruta, actualízala.
-- Mientras `SIMULATED_SERVICES=true`, los códigos son `000000` y correo, cobros, avisos y
-  timbrado son simulados (`backend/src/common/simulated.ts`).
+- Mientras `SIMULATED_SERVICES=true`, cobros y timbrado son simulados
+  (`backend/src/common/simulated.ts`). El correo depende de `SMTP_HOST`: con él sale de verdad
+  (Brevo); sin él se escribe en el log y los códigos son `000000`.
 
 ## Comandos
 
