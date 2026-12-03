@@ -103,7 +103,7 @@ const termsSections: LegalSection[] = [
       'Podemos cambiar los precios y el contenido de los planes. Te avisaremos por correo con al menos 30 días naturales de anticipación, y el cambio aplicará a partir de tu siguiente renovación. Si no estás de acuerdo, puedes cancelar antes de esa fecha.',
       'Los cobros los procesa un proveedor de pagos externo. Nítido no ve ni guarda los datos completos de tu tarjeta, y no responde por rechazos, retenciones o comisiones de tu banco o del proveedor de pagos.',
       'Si no reconoces un cargo, escríbenos a {{ email }} antes de disputarlo con tu banco, para aclararlo. Mientras una disputa o contracargo esté abierto, podemos suspender la cuenta.',
-      'Si necesitas factura por tu suscripción, pídela con tus datos fiscales completos dentro del mismo mes en que pagaste. Pasado ese plazo, el pago puede haberse incluido en la factura global al público en general.',
+      'Si necesitas factura por tu suscripción, pídela a {{ email }} con tus datos fiscales completos dentro del mismo mes en que pagaste. Pasado ese plazo, el pago puede haberse incluido en la factura global al público en general.',
     ],
   },
   {
@@ -234,9 +234,128 @@ const termsSections: LegalSection[] = [
   },
 ];
 
+const privacySections: LegalSection[] = [
+  {
+    title: '1. Quién es el responsable',
+    paragraphs: [
+      '{{ name }}, con domicilio en {{ address }}, opera Nítido, una plataforma de Zelunko, y es responsable del tratamiento de los datos personales que se describen en este Aviso (en adelante, "Nítido" o "nosotros"). Para cualquier asunto de privacidad escribe a {{ email }}.',
+      'Este Aviso aplica a las personas que tienen una cuenta en Nítido o que visitan el sitio. Las "Ópticas" son los negocios que contratan el sistema de Nítido; "Sistema", "Portal" y "Servicio" tienen el significado que les dan los Términos y Condiciones.',
+    ],
+  },
+  {
+    title: '2. Qué datos tratamos como responsables',
+    paragraphs: [
+      'De quienes tienen una cuenta o nos contactan, tratamos:',
+    ],
+    items: [
+      'Datos de identificación y contacto: nombre, correo electrónico y teléfono.',
+      'Datos de la cuenta: contraseña (guardada de forma cifrada, no legible), la óptica a la que perteneces y tu rol, si eres parte del personal de una, y la fecha y versión de los Términos y del Aviso que aceptaste.',
+      'De quienes usan el Portal: los productos que apartas, la sucursal elegida, tus citas para recoger y los mensajes que intercambias con la óptica en el chat del apartado.',
+      'El estado y la ciudad que eliges al buscar ópticas. No pedimos la ubicación exacta de tu dispositivo.',
+      'Datos de facturación de quien contrata un plan: nombre o razón social, RFC, régimen fiscal, código postal y uso del comprobante, cuando pides factura.',
+      'Datos de pago: los captura y procesa directamente el proveedor de pagos. Nosotros solo recibimos una referencia del cobro, el tipo de tarjeta y sus últimos cuatro dígitos; no vemos ni guardamos el número completo ni el código de seguridad.',
+      'Datos técnicos y de uso: dirección IP, tipo de dispositivo y navegador, fechas y horas de acceso, y registros de las acciones hechas en la cuenta, para seguridad y soporte.',
+      'Lo que nos escribes cuando pides soporte o haces una aclaración.',
+    ],
+    closing:
+      'Como responsables no pedimos datos personales sensibles a quienes tienen una cuenta. No uses los campos libres ni el soporte para mandarnos datos sensibles tuyos.',
+  },
+  {
+    title: '3. Datos que las Ópticas registran en el Sistema',
+    paragraphs: [
+      'Las Ópticas capturan en el Sistema datos de sus pacientes y clientes, entre ellos graduaciones, exámenes de la vista y recetas, que la ley considera sensibles. Respecto de esos datos, la Óptica es la responsable y Nítido actúa como encargado: los guarda y los procesa únicamente para prestarle el Servicio, conforme a sus instrucciones y a los Términos y Condiciones.',
+      'Nítido no usa esos datos para fines propios, no los vende y no los comparte con otras Ópticas. El aviso de privacidad que les aplica es el de la Óptica, y es ella quien debe obtener el consentimiento y atender las solicitudes de sus titulares.',
+      'Si eres paciente o cliente de una Óptica y quieres acceder a tus datos, corregirlos o pedir que se eliminen, dirígete a la Óptica que te atiende. Si nos escribes a nosotros, remitiremos tu solicitud a esa Óptica.',
+    ],
+  },
+  {
+    title: '4. Para qué usamos tus datos',
+    paragraphs: [
+      'Finalidades primarias, necesarias para darte el Servicio:',
+    ],
+    items: [
+      'Crear tu cuenta, verificar tu correo, identificarte y mantener tu sesión.',
+      'Si usas el Portal: registrar tus apartados, avisarte de su estado y ponerte en contacto con la óptica a la que le apartaste.',
+      'Si eres parte de una óptica: darte acceso al Sistema según los permisos que te asignó su administrador.',
+      'Cobrar la suscripción, emitir comprobantes fiscales y atender aclaraciones de pago.',
+      'Enviarte los avisos del Servicio: códigos de verificación, cambios en tu cuenta, tu plan o los textos legales, y avisos de seguridad.',
+      'Dar soporte, y prevenir y detectar fraudes, abusos y fallas de seguridad.',
+      'Cumplir obligaciones legales y fiscales, y atender requerimientos de autoridades.',
+    ],
+    closing:
+      'Finalidades secundarias, que no son necesarias para darte el Servicio: enviarte novedades y mejoras de Nítido, y elaborar estadísticas de uso que no te identifican. Si no quieres que usemos tus datos para las finalidades secundarias, escríbenos a {{ email }} en cualquier momento; negarte no afecta tu cuenta ni el Servicio.',
+  },
+  {
+    title: '5. Con quién compartimos tus datos',
+    paragraphs: [
+      'Nos apoyamos en proveedores que tratan datos por nuestra cuenta y siguiendo nuestras instrucciones (encargados): alojamiento y respaldo, envío de correo, procesamiento de pagos y certificación de comprobantes fiscales. Algunos pueden estar fuera de México; en todos los casos les exigimos confidencialidad y medidas de seguridad.',
+      'Cuando apartas un producto, compartimos con la óptica a la que le apartaste tu nombre, tu correo, tu teléfono, lo que apartaste y los mensajes del chat, porque es necesario para atender tu apartado. Esa óptica los trata bajo su propia responsabilidad y su propio aviso de privacidad; solo la óptica a la que le apartas recibe tus datos, no las demás.',
+      'Si eres parte del personal de una óptica, el administrador de esa óptica puede ver los datos de tu cuenta y tu actividad dentro del Sistema.',
+      'Fuera de lo anterior, solo transferimos datos sin pedir tu consentimiento en los casos que la ley permite: a autoridades competentes cuando lo ordenan o la ley lo exige, y para ejercer o defender un derecho en un procedimiento.',
+      'Si en el futuro Nítido cambia de dueño o se integra a una sociedad, los datos pasarán al nuevo responsable para seguir prestando el Servicio con las mismas finalidades, y te avisaremos. Si no estás de acuerdo con esa transferencia, puedes oponerte escribiendo a {{ email }}.',
+      'No vendemos ni rentamos datos personales, y no los usamos para publicidad de terceros.',
+    ],
+  },
+  {
+    title: '6. Tus derechos ARCO y cómo ejercerlos',
+    paragraphs: [
+      'Puedes acceder a tus datos, rectificarlos si son inexactos, pedir su cancelación u oponerte a su tratamiento (derechos ARCO). También puedes revocar el consentimiento que nos diste y limitar el uso o la divulgación de tus datos.',
+      'Para hacerlo, manda un correo a {{ email }} con:',
+    ],
+    items: [
+      'Tu nombre completo y el correo de tu cuenta, para poder responderte.',
+      'Una copia de tu identificación oficial o, si actúas por otra persona, el documento que acredite tu representación.',
+      'Qué derecho quieres ejercer y sobre qué datos, de forma clara.',
+      'Si pides una rectificación, el dato correcto y el documento que lo respalde.',
+    ],
+    closing:
+      'Te responderemos en un máximo de 20 días hábiles desde que recibamos tu solicitud completa y, si procede, la haremos efectiva en los 15 días hábiles siguientes. Si falta información, te la pediremos dentro de los primeros 5 días hábiles. El trámite es gratuito. Hay datos que no podemos eliminar de inmediato porque la ley nos obliga a conservarlos, por ejemplo los fiscales; en ese caso se bloquean y se eliminan al vencer el plazo. Revocar tu consentimiento o cancelar datos necesarios para el Servicio puede implicar el cierre de tu cuenta.',
+  },
+  {
+    title: '7. Cuánto tiempo conservamos los datos',
+    paragraphs: [
+      'Conservamos los datos de tu cuenta mientras esté activa. Al cerrarla, los eliminamos o los volvemos anónimos, salvo los que debamos conservar para cumplir obligaciones legales o fiscales o para atender reclamaciones, por el plazo que señale la ley.',
+      'Los datos que una Óptica registró en el Sistema se conservan conforme a los Términos y Condiciones y a las instrucciones de esa Óptica.',
+    ],
+  },
+  {
+    title: '8. Cómo protegemos los datos',
+    paragraphs: [
+      'Aplicamos medidas administrativas, técnicas y físicas razonables para proteger los datos: conexiones cifradas, contraseñas guardadas de forma no legible, acceso por cuenta y por rol, y respaldos. Ningún sistema es infalible; si ocurre una vulneración de seguridad que afecte de forma significativa tus derechos, te avisaremos sin demora para que puedas tomar medidas.',
+      'Tú también ayudas: usa una contraseña que no uses en otro sitio, no compartas tu cuenta y cierra sesión en equipos compartidos.',
+    ],
+  },
+  {
+    title: '9. Cookies y tecnologías similares',
+    paragraphs: [
+      'Nítido guarda en tu navegador o en tu dispositivo solo lo necesario para funcionar: tu sesión y tus preferencias, como el tema o el idioma. No usamos cookies de publicidad ni herramientas de terceros para rastrearte entre sitios.',
+      'Puedes borrar esos datos desde la configuración de tu navegador o desinstalando la aplicación; al hacerlo se cerrará tu sesión.',
+    ],
+  },
+  {
+    title: '10. Menores de edad',
+    paragraphs: [
+      'Las cuentas de Nítido son para mayores de 18 años. No recabamos a sabiendas datos de menores como responsables. Si crees que un menor abrió una cuenta, escríbenos a {{ email }} para eliminarla.',
+      'Los datos de menores que una Óptica registra como parte de su atención los trata esa Óptica, con el consentimiento de su padre, madre o tutor.',
+    ],
+  },
+  {
+    title: '11. Cambios a este Aviso',
+    paragraphs: [
+      'Podemos actualizar este Aviso. La versión vigente siempre estará publicada en esta página con su fecha de última actualización. Si el cambio es importante, por ejemplo una nueva finalidad o una nueva transferencia, te avisaremos por correo o dentro del Servicio antes de que entre en vigor.',
+    ],
+  },
+  {
+    title: '12. Dudas y quejas',
+    paragraphs: [
+      'Si tienes dudas sobre este Aviso o sobre cómo tratamos tus datos, escribe a {{ email }}.',
+      'Si consideras que tu derecho a la protección de datos personales fue vulnerado, puedes acudir ante la autoridad competente en la materia, que actualmente es la Secretaría Anticorrupción y Buen Gobierno.',
+    ],
+  },
+];
+
 export const legal = {
   eyebrow: 'Legal',
-  draft: 'Versión en preparación.',
   terms: {
     title: 'Términos y Condiciones',
     updated: 'Última actualización: 3 de diciembre de 2026.',
@@ -246,6 +365,9 @@ export const legal = {
   },
   privacy: {
     title: 'Aviso de Privacidad',
-    body: '{{ name }}, con domicilio en {{ address }}, es responsable del tratamiento de los datos de las cuentas de la plataforma. Los datos de contacto de quien aparta y los datos de salud visual de los pacientes los registra cada óptica, que responde por ellos ante sus pacientes; Nítido los trata solo para prestarle el servicio. Para ejercer tus derechos ARCO escribe a {{ email }}.',
+    updated: 'Última actualización: 3 de diciembre de 2026.',
+    summary:
+      'En corto: usamos los datos de tu cuenta para darte el servicio y no los vendemos. Los datos de pacientes y clientes los registra cada óptica, que responde por ellos; Nítido solo los guarda y procesa por cuenta de ella.',
+    sections: privacySections,
   },
 };
