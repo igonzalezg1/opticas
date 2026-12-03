@@ -8,6 +8,11 @@ import {
 } from '../inventory/product.entity';
 import { Stock } from '../inventory/stock.entity';
 import { Image } from '../media/image.entity';
+import {
+  prepareTryOnPhoto,
+  TryOnPhotoError,
+  type TryOnView,
+} from '../media/try-on-photo';
 
 type Shape =
   | 'round'
@@ -582,6 +587,105 @@ function boxSvg(product: DemoProduct, variant: number): string {
 </svg>`;
 }
 
+/** Hasta dónde llega el aro hacia afuera a la altura de la varilla, para pegarle la bisagra. */
+const OUTER_EDGE: Record<Shape, number> = {
+  round: 182,
+  oval: 175,
+  square: 155,
+  rectangle: 145,
+  browline: 145,
+  aviator: 150,
+  hexagon: 186,
+  cateye: 132,
+};
+
+// Como las pide el probador: de frente y de perfil, derechas, sin sombra ni brillos y con las
+// micas graduadas sin relleno para que queden transparentes.
+function tryOnSvg(
+  product: DemoProduct,
+  view: TryOnView,
+  backdrop: string,
+): string {
+  const shape = product.shape ?? 'round';
+  const stroke = product.metal ? 11 : shape === 'browline' ? 9 : 24;
+  const top = shape === 'aviator' ? 262 : shape === 'cateye' ? 250 : 300;
+  const temple = Math.max(stroke - 4, 9);
+  if (view === 'side') {
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 560">
+  <rect width="1000" height="560" fill="${backdrop}"/>
+  <rect x="70" y="170" width="${stroke + 14}" height="220" rx="10" fill="${product.hex}"/>
+  <path d="M84 232 L760 244 Q862 250 922 372" fill="none" stroke="${product.hex}" stroke-width="${temple + 8}" stroke-linecap="round"/>
+</svg>`;
+  }
+  const edge = OUTER_EDGE[shape];
+  const lensFill = product.tint ? `fill="${product.tint}"` : 'fill="none"';
+  const brow =
+    shape === 'browline'
+      ? `<path d="M132 300 q170 -64 330 -8 M538 292 q160 -56 330 8" fill="none" stroke="${product.hex}" stroke-width="40" stroke-linecap="round"/>`
+      : '';
+  const doubleBridge =
+    shape === 'aviator'
+      ? `<path d="M452 268 q48 -22 96 0" fill="none" stroke="${product.hex}" stroke-width="${stroke}" stroke-linecap="round"/>`
+      : '';
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 720">
+  <rect width="1000" height="720" fill="${backdrop}"/>
+  <path d="M${edge} ${top} H62 M${1000 - edge} ${top} H938" fill="none" stroke="${product.hex}" stroke-width="${temple + 6}"/>
+  <g ${lensFill} stroke="${product.hex}" stroke-width="${stroke}" stroke-linejoin="round">
+    ${lens(shape, 300, false)}${lens(shape, 700, true)}
+  </g>
+  <path d="M446 340 q54 -46 108 0" fill="none" stroke="${product.hex}" stroke-width="${stroke}" stroke-linecap="round"/>
+  ${doubleBridge}${brow}
+</svg>`;
+}
+
+const TRY_ON_BACKDROPS = ['#ffffff', '#2c313c'];
+
+/** El recorte del probador de esa vista, o `null` si el dibujo no pasa la revisión. */
+async function tryOnPicture(
+  manager: EntityManager,
+  opticaId: number,
+  product: DemoProduct,
+  view: TryOnView,
+): Promise<string | null> {
+  for (const backdrop of TRY_ON_BACKDROPS) {
+    const photo = await sharp(Buffer.from(tryOnSvg(product, view, backdrop)))
+      .resize({ width: 1600 })
+      .png()
+      .toBuffer();
+    try {
+      const cutout = await prepareTryOnPhoto(photo, view);
+      const image = await manager.save(
+        manager.create(Image, {
+          opticaId,
+          data: cutout.data,
+          width: cutout.width,
+          height: cutout.height,
+          kind: view === 'front' ? 'tryon_front' : 'tryon_side',
+          meta: cutout.meta,
+        }),
+      );
+      return image.id;
+    } catch (error) {
+      if (!(error instanceof TryOnPhotoError)) throw error;
+    }
+  }
+  return null;
+}
+
+async function tryOnPictures(
+  manager: EntityManager,
+  opticaId: number,
+  product: DemoProduct,
+): Promise<Pick<Product, 'tryOnFrontImageId' | 'tryOnSideImageId'>> {
+  if (product.kind !== 'frame' && product.kind !== 'sunglasses') {
+    return { tryOnFrontImageId: null, tryOnSideImageId: null };
+  }
+  return {
+    tryOnFrontImageId: await tryOnPicture(manager, opticaId, product, 'front'),
+    tryOnSideImageId: await tryOnPicture(manager, opticaId, product, 'side'),
+  };
+}
+
 async function picture(
   manager: EntityManager,
   opticaId: number,
@@ -607,8 +711,9 @@ async function picture(
 }
 
 /**
- * Da de alta los productos de demostración que falten (por sku), publicados, con dos fotos y
- * existencia en cada sucursal. Regresa cuántos creó.
+ * Da de alta los productos de demostración que falten (por sku), publicados, con dos fotos,
+ * las del probador virtual y existencia en cada sucursal; a los que ya estaban les pone el
+ * probador si no lo tienen. Regresa cuántos creó.
  */
 export async function seedDemoCatalog(
   manager: EntityManager,
@@ -618,7 +723,20 @@ export async function seedDemoCatalog(
   let created = 0;
   // El portal muestra primero lo más reciente: se siembra al revés para que abran los armazones.
   for (const [index, item] of [...DEMO_PRODUCTS].reverse().entries()) {
-    if (await manager.existsBy(Product, { opticaId, sku: item.sku })) continue;
+    const existing = await manager.findOneBy(Product, {
+      opticaId,
+      sku: item.sku,
+    });
+    if (existing) {
+      if (!existing.tryOnFrontImageId) {
+        await manager.update(
+          Product,
+          existing.id,
+          await tryOnPictures(manager, opticaId, item),
+        );
+      }
+      continue;
+    }
     const product = await manager.save(
       manager.create(Product, {
         opticaId,
@@ -640,6 +758,7 @@ export async function seedDemoCatalog(
           await picture(manager, opticaId, item, 0),
           await picture(manager, opticaId, item, 1 + (index % 3)),
         ],
+        ...(await tryOnPictures(manager, opticaId, item)),
       }),
     );
     await manager.save(
