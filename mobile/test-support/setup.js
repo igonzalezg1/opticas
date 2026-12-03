@@ -13,3 +13,11 @@ jest.mock('react-native-keychain', () => ({
   setGenericPassword: () => Promise.resolve(),
   resetGenericPassword: () => Promise.resolve(),
 }));
+jest.mock('react-native-blob-util', () => ({
+  fs: {
+    dirs: { CacheDir: '/tmp' },
+    readFile: () => Promise.resolve(''),
+    writeFile: () => Promise.resolve(0),
+  },
+  open: { pick: () => Promise.resolve(null), file: () => Promise.resolve() },
+}));

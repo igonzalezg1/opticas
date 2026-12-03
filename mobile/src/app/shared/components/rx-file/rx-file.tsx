@@ -5,6 +5,7 @@ import { useT } from '../../../core/i18n/use-t';
 import { StoredFileRef } from '../../../core/models/money';
 import { moneyApi } from '../../../core/services/money-api';
 import { base64ByteLength } from '../../../core/utils/base64';
+import { openPdf, pickPdf } from '../../../core/utils/documents';
 import { pickImage } from '../../../core/utils/images';
 import { formatFileSize, rxFileProblem } from '../../../core/utils/sales';
 import { moneyErrorMessage } from '../../../core/utils/money-errors';
@@ -21,9 +22,9 @@ interface Props {
   required?: boolean;
 }
 
-type Source = 'camera' | 'library';
+type Source = 'camera' | 'library' | 'pdf';
 
-/** Receta firmada: sube la foto al API, la muestra a pantalla completa y permite cambiarla o quitarla. */
+/** Receta firmada: sube la foto o el PDF al API, lo muestra y permite cambiarlo o quitarlo. */
 export function RxFile({ file, onChange, readOnly = false, required = false }: Props) {
   const t = useT();
   const [uploading, setUploading] = useState(false);
@@ -47,16 +48,17 @@ export function RxFile({ file, onChange, readOnly = false, required = false }: P
     setError('');
     setChoosing(false);
     try {
-      const base64 = await pickImage(source, 2000);
+      const pdf = source === 'pdf';
+      const base64 = pdf ? await pickPdf() : await pickImage(source, 2000);
       if (!base64) return;
       const size = base64ByteLength(base64);
-      const problem = rxFileProblem({ type: 'image/jpeg', size });
+      const problem = rxFileProblem({ type: pdf ? 'application/pdf' : 'image/jpeg', size });
       if (problem) {
         setError(t(`sales.rxFile.errors.${problem}`));
         return;
       }
       setUploading(true);
-      onChange(await moneyApi.uploadFile(`receta-${Date.now()}.jpg`, base64));
+      onChange(await moneyApi.uploadFile(`receta-${Date.now()}.${pdf ? 'pdf' : 'jpg'}`, base64));
     } catch (reason) {
       setError(
         reason instanceof Error && !('status' in reason)
@@ -70,19 +72,22 @@ export function RxFile({ file, onChange, readOnly = false, required = false }: P
 
   const openViewer = async () => {
     if (!file) return;
-    setViewerOpen(true);
+    setError('');
     setViewerError('');
     setViewerUri(null);
-    if (!isImage) return;
+    // El PDF lo muestra el visor del sistema, que no se puede abrir encima de un modal.
+    if (isImage) setViewerOpen(true);
     const generation = ++viewerGeneration.current;
     setViewerLoading(true);
     try {
       const content = await moneyApi.fileContent(file.id);
-      if (generation === viewerGeneration.current) {
-        setViewerUri(`data:${content.mime || file.mime};base64,${content.base64}`);
-      }
+      if (generation !== viewerGeneration.current) return;
+      if (isImage) setViewerUri(`data:${content.mime || file.mime};base64,${content.base64}`);
+      else await openPdf(file.name, content.base64);
     } catch {
-      if (generation === viewerGeneration.current) setViewerError(t('sales.rxFile.viewError'));
+      if (generation !== viewerGeneration.current) return;
+      if (isImage) setViewerError(t('sales.rxFile.viewError'));
+      else setError(t('sales.rxFile.viewError'));
     } finally {
       if (generation === viewerGeneration.current) setViewerLoading(false);
     }
@@ -110,6 +115,13 @@ export function RxFile({ file, onChange, readOnly = false, required = false }: P
         label={t('sales.rxFile.photo')}
         onPress={() => upload('camera')}
       />
+      <Button
+        size="sm"
+        variant="secondary"
+        icon="document-text"
+        label={t('sales.rxFile.pdf')}
+        onPress={() => upload('pdf')}
+      />
     </View>
   );
 
@@ -133,7 +145,8 @@ export function RxFile({ file, onChange, readOnly = false, required = false }: P
           size="sm"
           variant="secondary"
           icon="eye"
-          label={t('sales.rxFile.view')}
+          label={viewerLoading && !isImage ? t('sales.rxFile.loading') : t('sales.rxFile.view')}
+          disabled={viewerLoading}
           onPress={openViewer}
         />
         {!readOnly ? (
@@ -173,7 +186,7 @@ export function RxFile({ file, onChange, readOnly = false, required = false }: P
       ) : (
         <>
           <AppText variant="small" style={styles.muted}>
-            {t('sales.rxFile.acceptedPhoto')}
+            {t('sales.rxFile.accepted')}
           </AppText>
           {sources}
         </>
@@ -184,7 +197,7 @@ export function RxFile({ file, onChange, readOnly = false, required = false }: P
   return (
     <View style={styles.root}>
       {body}
-      {!readOnly ? <ErrorNote message={error} /> : null}
+      <ErrorNote message={error} />
       <Modal visible={viewerOpen} animationType="fade" onRequestClose={closeViewer}>
         <SafeAreaView style={styles.viewer}>
           <View style={styles.viewerHeader}>
@@ -207,18 +220,7 @@ export function RxFile({ file, onChange, readOnly = false, required = false }: P
             </Pressable>
           </View>
           <View style={styles.viewerBody}>
-            {!isImage ? (
-              <View style={styles.pdf}>
-                <Icon name="document-text" size={40} color={colors.subtle} />
-                <AppText weight="semibold" numberOfLines={2}>
-                  {file?.name}
-                </AppText>
-                <AppText variant="small" style={styles.muted}>
-                  {file ? formatFileSize(file.size) : ''}
-                </AppText>
-                <AppText style={styles.centered}>{t('sales.rxFile.pdfOnWeb')}</AppText>
-              </View>
-            ) : viewerLoading ? (
+            {viewerLoading ? (
               <View style={styles.uploading} accessibilityRole="progressbar">
                 <ActivityIndicator color={colors.brandText} />
                 <AppText>{t('sales.rxFile.loading')}</AppText>
@@ -263,7 +265,6 @@ const styles = themed(() =>
     },
     text: { flex: 1, gap: 2 },
     muted: { color: colors.muted },
-    centered: { textAlign: 'center' },
     actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
     uploading: {
       flexDirection: 'row',
@@ -290,6 +291,5 @@ const styles = themed(() =>
     },
     viewerBody: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: gutter },
     image: { width: '100%', height: '100%' },
-    pdf: { alignItems: 'center', gap: 8 },
   })
 );

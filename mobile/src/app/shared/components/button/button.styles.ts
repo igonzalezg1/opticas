@@ -1,5 +1,5 @@
 import { StyleSheet, ViewStyle } from 'react-native';
-import { colors, control, radius, themed } from '../../theme';
+import { colors, control, paletteMode, radius, themed } from '../../theme';
 
 export const styles = themed(() =>
   StyleSheet.create({
@@ -51,11 +51,19 @@ export const variants: Record<
     pressed: { backgroundColor: colors.surface },
     color: colors.text,
   },
-  dark: {
-    container: { backgroundColor: colors.brand },
-    pressed: { backgroundColor: colors.brandStrong },
-    color: colors.onBrand,
-  },
+  // Sobre tarjetas oscuras el botón principal del sistema necesita el acento para destacar.
+  dark:
+    paletteMode() === 'dark'
+      ? {
+          container: { backgroundColor: colors.accent },
+          pressed: { backgroundColor: colors.accentPressed },
+          color: colors.onAccent,
+        }
+      : {
+          container: { backgroundColor: colors.brand },
+          pressed: { backgroundColor: colors.brandStrong },
+          color: colors.onBrand,
+        },
   outline: {
     container: { backgroundColor: colors.card, borderColor: colors.borderStrong },
     pressed: { backgroundColor: colors.surface },

@@ -64,8 +64,12 @@ export function NotificationsPage() {
   const open = (item: UserNotification) => {
     markRead(item);
     const destination = notificationDestination(item);
-    if (destination.name === 'Today') {
-      navigation.navigate('Tabs', { screen: 'Today' });
+    if (
+      destination.name === 'Today' ||
+      destination.name === 'Reservations' ||
+      destination.name === 'Sales'
+    ) {
+      navigation.navigate('Tabs', { screen: destination.name });
       return;
     }
     navigation.navigate(destination.name, destination.params as never);
