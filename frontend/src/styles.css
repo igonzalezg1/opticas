@@ -265,6 +265,22 @@ h4 {
   textarea.field {
     @apply min-h-24;
   }
+  /* La flecha nativa cambia con cada navegador y queda pegada al borde: se dibuja la propia. */
+  select.field,
+  select.select-plain {
+    @apply cursor-pointer appearance-none truncate pr-10 disabled:cursor-not-allowed;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%235e5878' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5.5 7.75 4.5 4.5 4.5-4.5'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.875rem center;
+    background-size: 1.125rem;
+  }
+  select.field:hover:not(:disabled):not(:focus) {
+    @apply border-muted/60;
+  }
+  :root[data-theme='dark'] select.field,
+  :root[data-theme='dark'] select.select-plain {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23b3abcf' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5.5 7.75 4.5 4.5 4.5-4.5'/%3E%3C/svg%3E");
+  }
   .field-label {
     @apply mb-1.5 block text-sm font-semibold text-fg;
   }
