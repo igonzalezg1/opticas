@@ -120,7 +120,8 @@ export class ProductFormPage {
   });
   protected readonly isNew = computed(() => this.productId() === null);
 
-  protected readonly canWrite = computed(() =>
+  protected readonly canEdit = computed(() => this.auth.user()?.role === 'owner');
+  protected readonly canMoveStock = computed(() =>
     ['owner', 'seller'].includes(this.auth.user()?.role ?? ''),
   );
   protected readonly canEditCost = computed(() => this.auth.user()?.role === 'owner');
@@ -284,7 +285,7 @@ export class ProductFormPage {
   }
 
   protected async save(): Promise<void> {
-    if (this.saving() || !this.canWrite()) return;
+    if (this.saving() || !this.canEdit()) return;
     this.submitted.set(true);
     this.formError.set('');
     this.skuTaken.set(false);

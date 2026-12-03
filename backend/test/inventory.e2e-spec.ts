@@ -95,7 +95,7 @@ describe('Inventario (e2e)', () => {
     });
   });
 
-  it('crea productos: el costo solo lo manda y lo ve el dueño', async () => {
+  it('solo el dueño crea y edita productos, y solo él ve el costo', async () => {
     const created = await newProduct({
       name: 'Armazón Ray',
       sku: 'RAY-1',
@@ -118,15 +118,12 @@ describe('Inventario (e2e)', () => {
     await http()
       .post('/api/products')
       .set(bearer(seller.token))
-      .send({ kind: 'frame', name: 'Con costo', price: 10, cost: 5 })
+      .send({ kind: 'frame', name: 'Del vendedor', price: 10 })
       .expect(403);
-    const bySeller = await newProduct({ name: 'Del vendedor' }, seller.token);
-    expect('cost' in bySeller).toBe(false);
-
     await http()
       .patch(`/api/products/${created.id}`)
       .set(bearer(seller.token))
-      .send({ cost: 1 })
+      .send({ published: true })
       .expect(403);
     const asSeller = await http()
       .get(`/api/products/${created.id}`)
@@ -173,7 +170,7 @@ describe('Inventario (e2e)', () => {
     expect(taken.body.code).toBe('SKU_TAKEN');
     const edited = await http()
       .patch(`/api/products/${target.id}`)
-      .set(bearer(seller.token))
+      .set(bearer(owner.token))
       .send({ published: true, price: 1500, brand: '  ' })
       .expect(200);
     expect(edited.body).toMatchObject({

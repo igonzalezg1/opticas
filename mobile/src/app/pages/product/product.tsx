@@ -135,7 +135,8 @@ export function ProductPage() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const productId = useRoute<RouteProp<CatalogParamList, 'Product'>>().params?.id ?? null;
   const isNew = productId === null;
-  const canWrite = ['owner', 'seller'].includes(user?.role ?? '');
+  const canEdit = user?.role === 'owner';
+  const canMoveStock = ['owner', 'seller'].includes(user?.role ?? '');
   const canEditCost = user?.role === 'owner';
 
   const [form, setForm] = useState<FormModel>(emptyForm);
@@ -257,7 +258,7 @@ export function ProductPage() {
   };
 
   const save = async () => {
-    if (saving || !canWrite) return;
+    if (saving || !canEdit) return;
     setSubmitted(true);
     setFormError('');
     setSkuTaken(false);
@@ -372,7 +373,7 @@ export function ProductPage() {
               </Card>
             ) : loadError ? null : (
               <>
-                {!canWrite ? (
+                {!canEdit ? (
                   <Card style={styles.note}>
                     <AppText style={styles.noteText}>{t('inventory.form.readOnly')}</AppText>
                   </Card>
@@ -588,7 +589,7 @@ export function ProductPage() {
                             <Figure label={t('inventory.stock.available')} value={item.available} />
                             <Figure label={t('inventory.stock.minimum')} value={item.minQuantity} />
                           </View>
-                          {canWrite ? (
+                          {canMoveStock ? (
                             <View style={styles.actions}>
                               <Button
                                 size="sm"
@@ -612,7 +613,7 @@ export function ProductPage() {
                           ) : null}
                         </View>
                       ))}
-                      {canWrite && activeBranches.length > 1 && user?.branchId == null ? (
+                      {canMoveStock && activeBranches.length > 1 && user?.branchId == null ? (
                         <Button
                           size="sm"
                           variant="ghost"
@@ -662,13 +663,13 @@ export function ProductPage() {
                   <ProductPhotos
                     images={images}
                     productName={form.name}
-                    editable={canWrite}
+                    editable={canEdit}
                     onChange={setImages}
                   />
                 </Card>
 
                 <ErrorNote message={formError} />
-                {canWrite ? (
+                {canEdit ? (
                   <View style={styles.footer}>
                     <Button
                       variant="dark"

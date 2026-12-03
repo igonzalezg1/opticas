@@ -2,7 +2,7 @@
 
 Prefijo `/api`. Todas las rutas piden sesión del personal (`Authorization: Bearer` o la cookie de sesión) y filtran por la óptica del usuario: un id de otra óptica responde `404`. Fechas en ISO 8601 (UTC). Dinero en pesos con IVA incluido.
 
-Quién puede: **todo el personal** (lectura), **dueño y vendedor** (escritura). El `cost` lo manda y lo ve solo el dueño.
+Quién puede: **todo el personal** (lectura), **solo el dueño** (alta y edición de productos: datos, precios, fotos y publicación), **dueño y vendedor** (entradas, salidas y conteos). El `cost` lo ve solo el dueño.
 
 Errores comunes: `400` validación o sucursal no válida para el usuario, `401` sin sesión, `403` rol sin permiso, `404` no existe o es de otra óptica.
 
@@ -81,14 +81,14 @@ Query `branchId` opcional. Respuesta `ProductDetailView`.
 
 ## POST /products
 
-Dueño y vendedor. Body:
+Solo el dueño (`403` al resto). Body:
 
 ```ts
 interface CreateProduct {
   kind: ProductKind;            // obligatorio
   name: string;                 // obligatorio, 2-160
   price: number;                // obligatorio, >= 0, 2 decimales
-  cost?: number;                // solo el dueño (403 si lo manda otro rol)
+  cost?: number;
   sku?: string;                 // único por óptica
   barcode?: string;
   brand?: string; model?: string; color?: string; size?: string; material?: string; shape?: string;
@@ -106,7 +106,7 @@ Respuesta `201` `ProductDetailView`. Errores: `409 SKU_TAKEN`; `400` si algún `
 
 ## PATCH /products/:id
 
-Dueño y vendedor. Mismos campos que el alta sin `initialStock`, todos opcionales. Para publicar o retirar del portal: `{ "published": true }`. Un texto vacío en `sku`, `barcode`, `brand`, `model`, `color`, `size`, `material`, `shape` o `description` lo deja en `null`. `cost` solo lo cambia el dueño (`403`). Mismos errores que el alta. Respuesta `ProductDetailView`.
+Solo el dueño (`403` al resto). Mismos campos que el alta sin `initialStock`, todos opcionales. Para publicar o retirar del portal: `{ "published": true }`. Un texto vacío en `sku`, `barcode`, `brand`, `model`, `color`, `size`, `material`, `shape` o `description` lo deja en `null`. Mismos errores que el alta. Respuesta `ProductDetailView`.
 
 ## Movimientos de existencias
 

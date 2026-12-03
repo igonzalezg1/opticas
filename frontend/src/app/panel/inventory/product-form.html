@@ -16,12 +16,12 @@
     <h1 class="page-title mt-4">
       {{ isNew() ? t('inventory.form.newTitle') : form.name || t('inventory.form.editTitle') }}
     </h1>
-    @if (!canWrite()) {
+    @if (!canEdit()) {
       <p class="note note-info mt-4">{{ t('inventory.form.readOnly') }}</p>
     }
 
     <form class="mt-6 space-y-5" (ngSubmit)="save()" novalidate>
-      <fieldset [disabled]="!canWrite()" class="contents">
+      <fieldset [disabled]="!canEdit()" class="contents">
         <section class="card p-5 sm:p-6" aria-labelledby="sec-basics">
           <h2 id="sec-basics" class="h-app-3">{{ t('inventory.form.sections.basics') }}</h2>
           <div class="mt-4 grid gap-4 sm:grid-cols-2">
@@ -199,6 +199,7 @@
             </div>
           </div>
         </section>
+      </fieldset>
 
         <section class="card p-5 sm:p-6" aria-labelledby="sec-stock">
           <h2 id="sec-stock" class="h-app-3">{{ t('inventory.form.sections.stock') }}</h2>
@@ -304,7 +305,7 @@
                       <dd class="font-semibold">{{ item.minQuantity }}</dd>
                     </div>
                   </dl>
-                  @if (canWrite()) {
+                  @if (canMoveStock()) {
                     <div class="mt-3 flex flex-wrap gap-2">
                       <button
                         type="button"
@@ -332,7 +333,7 @@
                 </li>
               }
             </ul>
-            @if (canWrite() && activeBranches().length > 1 && auth.user()?.branchId == null) {
+            @if (canMoveStock() && activeBranches().length > 1 && auth.user()?.branchId == null) {
               <button
                 type="button"
                 class="btn btn-ghost btn-sm mt-1"
@@ -345,6 +346,7 @@
           }
         </section>
 
+      <fieldset [disabled]="!canEdit()" class="contents">
         <section class="card p-5 sm:p-6" aria-labelledby="sec-portal">
           <h2 id="sec-portal" class="h-app-3">{{ t('inventory.form.sections.portal') }}</h2>
           <div class="mt-2">
@@ -393,7 +395,7 @@
                       }}</span>
                     }
                   </div>
-                  @if (canWrite()) {
+                  @if (canEdit()) {
                     <div class="flex items-center justify-between px-1 py-1">
                       <button
                         type="button"
@@ -427,7 +429,7 @@
               }
             </ul>
           }
-          @if (canWrite() && images().length < maxPhotos) {
+          @if (canEdit() && images().length < maxPhotos) {
             <label
               class="btn btn-secondary mt-4 cursor-pointer"
               [class.pointer-events-none]="uploading()"
@@ -454,7 +456,7 @@
 
       <app-error-note [message]="formError()" />
 
-      @if (canWrite()) {
+      @if (canEdit()) {
         <div class="flex justify-end gap-2">
           <a routerLink="/panel/inventory" class="btn btn-secondary">{{ t('common.cancel') }}</a>
           <button type="submit" class="btn btn-dark" [disabled]="saving() || uploading()">

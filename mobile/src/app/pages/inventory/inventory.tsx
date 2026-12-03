@@ -42,7 +42,8 @@ export function InventoryPage() {
   const toasts = useToasts();
   const { user } = useAuth();
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
-  const canWrite = ['owner', 'seller'].includes(user?.role ?? '');
+  const canEdit = user?.role === 'owner';
+  const canMoveStock = ['owner', 'seller'].includes(user?.role ?? '');
   const lockedBranch = user?.branchId != null;
 
   const [branches, setBranches] = useState<Branch[]>([]);
@@ -188,7 +189,7 @@ export function InventoryPage() {
           label={t('inventory.movements')}
           onPress={() => navigation.navigate('InventoryMovements', {})}
         />
-        {canWrite ? (
+        {canEdit ? (
           <Button
             size="sm"
             variant="dark"
@@ -274,7 +275,7 @@ export function InventoryPage() {
       </AppText>
       {hasFilters ? (
         <Button variant="secondary" label={t('inventory.clearFilters')} onPress={clearFilters} />
-      ) : canWrite ? (
+      ) : canEdit ? (
         <Button
           variant="dark"
           label={t('inventory.newProduct')}
@@ -299,7 +300,8 @@ export function InventoryPage() {
           renderItem={({ item }) => (
             <ProductRow
               product={item}
-              canWrite={canWrite}
+              canEdit={canEdit}
+              canMoveStock={canMoveStock}
               busy={busyId === item.id}
               onOpen={() => navigation.navigate('Product', { id: item.id })}
               onTogglePublished={() => togglePublished(item)}

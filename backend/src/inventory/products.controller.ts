@@ -49,13 +49,13 @@ export class ProductsController {
     return this.products.detail(user, id, query.branchId);
   }
 
-  @OpticaStaff(UserRole.Seller)
+  @OpticaStaff(UserRole.Owner)
   @Post()
   create(@CurrentUser() user: AuthUser, @Body() dto: CreateProductDto) {
     return this.products.create(user, dto);
   }
 
-  @OpticaStaff(UserRole.Seller)
+  @OpticaStaff(UserRole.Owner)
   @Patch(':id')
   update(
     @CurrentUser() user: AuthUser,

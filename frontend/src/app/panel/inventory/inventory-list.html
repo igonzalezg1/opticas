@@ -9,7 +9,7 @@
         <app-icon name="arrows-right-left" class="size-5" />
         {{ t('inventory.movements') }}
       </a>
-      @if (canWrite()) {
+      @if (canEdit()) {
         <a routerLink="/panel/inventory/new" class="btn btn-dark">
           <app-icon name="plus" class="size-5" />
           {{ t('inventory.newProduct') }}
@@ -117,7 +117,7 @@
       } @else {
         <h2 class="h-app-3">{{ t('inventory.empty') }}</h2>
         <p class="mt-2 max-w-[520px] text-muted">{{ t('inventory.emptyText') }}</p>
-        @if (canWrite()) {
+        @if (canEdit()) {
           <a routerLink="/panel/inventory/new" class="btn btn-dark mt-5">{{
             t('inventory.newProduct')
           }}</a>
@@ -207,23 +207,25 @@
               <p class="text-small text-muted">{{ t('inventory.noStockTracking') }}</p>
             }
 
-            @if (canWrite()) {
+            @if (canEdit() || (canMoveStock() && product.tracksStock)) {
               <div class="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  class="btn btn-ghost btn-sm"
-                  [disabled]="busyId() === product.id"
-                  (click)="togglePublished(product)"
-                >
-                  {{
-                    t(
-                      product.published
-                        ? 'inventory.actions.unpublish'
-                        : 'inventory.actions.publish'
-                    )
-                  }}
-                </button>
-                @if (product.tracksStock) {
+                @if (canEdit()) {
+                  <button
+                    type="button"
+                    class="btn btn-ghost btn-sm"
+                    [disabled]="busyId() === product.id"
+                    (click)="togglePublished(product)"
+                  >
+                    {{
+                      t(
+                        product.published
+                          ? 'inventory.actions.unpublish'
+                          : 'inventory.actions.publish'
+                      )
+                    }}
+                  </button>
+                }
+                @if (canMoveStock() && product.tracksStock) {
                   <button
                     type="button"
                     class="btn btn-secondary btn-sm"

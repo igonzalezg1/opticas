@@ -41,7 +41,8 @@ export class InventoryListPage {
   protected readonly stockLevel = stockLevel;
   protected readonly kinds = PRODUCT_KINDS;
 
-  protected readonly canWrite = computed(() =>
+  protected readonly canEdit = computed(() => this.auth.user()?.role === 'owner');
+  protected readonly canMoveStock = computed(() =>
     ['owner', 'seller'].includes(this.auth.user()?.role ?? ''),
   );
   protected readonly search = signal('');

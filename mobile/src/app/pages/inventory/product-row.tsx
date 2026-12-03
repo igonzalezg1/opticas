@@ -14,7 +14,8 @@ import { colors, radius, themed } from '../../shared/theme';
 
 interface Props {
   product: ProductView;
-  canWrite: boolean;
+  canEdit: boolean;
+  canMoveStock: boolean;
   busy: boolean;
   onOpen: () => void;
   onTogglePublished: () => void;
@@ -22,7 +23,15 @@ interface Props {
 }
 
 /** Un producto en la lista: foto, precio, existencia de la sucursal y acciones rápidas. */
-export function ProductRow({ product, canWrite, busy, onOpen, onTogglePublished, onStock }: Props) {
+export function ProductRow({
+  product,
+  canEdit,
+  canMoveStock,
+  busy,
+  onOpen,
+  onTogglePublished,
+  onStock,
+}: Props) {
   const t = useT();
   const cover = mediaUrl(product.images[0]?.url);
   const level = stockLevel(product);
@@ -88,18 +97,20 @@ export function ProductRow({ product, canWrite, busy, onOpen, onTogglePublished,
         </AppText>
       )}
 
-      {canWrite ? (
+      {canEdit || (canMoveStock && product.tracksStock) ? (
         <View style={styles.actions}>
-          <Button
-            size="sm"
-            variant="ghost"
-            label={t(
-              product.published ? 'inventory.actions.unpublish' : 'inventory.actions.publish'
-            )}
-            disabled={busy}
-            onPress={onTogglePublished}
-          />
-          {product.tracksStock ? (
+          {canEdit ? (
+            <Button
+              size="sm"
+              variant="ghost"
+              label={t(
+                product.published ? 'inventory.actions.unpublish' : 'inventory.actions.publish'
+              )}
+              disabled={busy}
+              onPress={onTogglePublished}
+            />
+          ) : null}
+          {canMoveStock && product.tracksStock ? (
             <>
               <Button
                 size="sm"
