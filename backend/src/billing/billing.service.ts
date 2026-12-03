@@ -117,7 +117,7 @@ export function accessOf(
 }
 
 /**
- * Suscripción de cada óptica: prueba de 14 días, alta con tarjeta en Conekta, cambio de plan
+ * Suscripción de cada óptica: prueba de 7 días, alta con tarjeta en Conekta, cambio de plan
  * (al subir se cobra la diferencia de los días que faltan), cancelación, cambio de tarjeta y
  * sincronización con los avisos de Conekta. También cuida el límite de cuentas del plan.
  */

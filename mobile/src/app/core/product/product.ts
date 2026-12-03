@@ -88,7 +88,7 @@ export const product = {
     'La web y la app de iOS y Android tienen las mismas pantallas y la misma información. Empieza una venta en la computadora y revisa el trabajo desde el celular.',
   closingTitle: 'Lleva tu óptica a Nítido',
   closingLead:
-    'Crea la cuenta de tu óptica y pruébalo 14 días sin tarjeta. Publica tu catálogo y atiende desde el mostrador o el teléfono.',
+    'Crea la cuenta de tu óptica y pruébalo 7 días sin tarjeta. Publica tu catálogo y atiende desde el mostrador o el teléfono.',
   seal: 'Un producto de',
   rights: 'Todos los derechos reservados.',
 };

@@ -3,12 +3,12 @@ import { registerSimulatedPrice } from './conekta-simulated.client';
 /**
  * Planes de Nítido. Se cobran por óptica con Conekta (MXN, IVA incluido). El límite es de
  * cuentas ligadas a la óptica: las que entran con su código o da de alta su dueño.
- * Toda óptica nueva empieza con una prueba de 14 días del plan Básico, sin tarjeta.
+ * Toda óptica nueva empieza con una prueba de 7 días del plan Básico, sin tarjeta.
  */
 export type PlanKey = 'basico' | 'optica' | 'red';
 export type BillingInterval = 'month' | 'year';
 
-export const TRIAL_DAYS = 14;
+export const TRIAL_DAYS = 7;
 /** Días de gracia tras un cobro fallido antes de pasar a solo lectura. */
 export const GRACE_DAYS = 3;
 
