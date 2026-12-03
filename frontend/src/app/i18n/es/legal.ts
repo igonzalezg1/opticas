@@ -12,6 +12,7 @@ const termsSections: LegalSection[] = [
       'Nítido es una plataforma de Zelunko operada por {{ name }}, con domicilio en {{ address }} (en adelante, "Nítido" o "nosotros"). Para cualquier duda sobre estos Términos y Condiciones escribe a {{ email }}.',
       'Estos Términos regulan el uso del sitio, del portal público, del sistema para ópticas y de las aplicaciones móviles de Nítido (en conjunto, el "Servicio"). Al crear una cuenta, marcar la casilla de aceptación o usar el Servicio, aceptas estos Términos y el Aviso de Privacidad. Si no estás de acuerdo, no uses el Servicio.',
       'Si aceptas en nombre de una óptica o de cualquier otra empresa, declaras que tienes facultades para obligarla, y en ese caso "tú" se refiere también a esa empresa.',
+      'Aceptar por medios electrónicos, por ejemplo al marcar la casilla del registro, tiene la misma validez que tu firma autógrafa. Guardamos la fecha y la versión de los Términos que aceptaste, y ese registro sirve como prueba de tu aceptación.',
     ],
   },
   {
@@ -31,7 +32,8 @@ const termsSections: LegalSection[] = [
     paragraphs: [
       'Nítido es una herramienta tecnológica. Ofrece a las Ópticas un sistema para administrar su operación y a las personas un Portal para encontrar ópticas y apartar productos.',
       'Nítido no es una óptica, no vende, no cobra, no envía ni entrega productos, y no presta servicios de optometría, oftalmología ni de salud de ningún tipo. Tampoco es parte de la relación entre la Óptica y sus Clientes o pacientes: cualquier compraventa, apartado, examen, receta, garantía, devolución, factura o servicio se celebra únicamente entre la Óptica y la persona que la contrata.',
-      'Nítido no es agente, representante, socio, franquiciante ni empleador de ninguna Óptica, y ninguna Óptica puede presentarse como tal.',
+      'Nítido no es agente, representante, socio, franquiciante ni empleador de ninguna Óptica, y ninguna Óptica puede presentarse como tal. Tampoco fabrica, importa ni distribuye los productos que se publican en el Portal.',
+      'El orden en que aparecen las Ópticas y sus productos en el Portal depende de tu búsqueda y de datos como la ubicación y la existencia; no es una recomendación ni una calificación.',
     ],
   },
   {
@@ -57,7 +59,8 @@ const termsSections: LegalSection[] = [
     paragraphs: [
       'El Sistema permite a las Ópticas registrar exámenes de la vista, graduaciones y recetas, pero no diagnostica, no receta y no sustituye el criterio de un profesional. Los exámenes, las graduaciones, las recetas y cualquier indicación de salud son responsabilidad exclusiva de la Óptica y de los profesionales que los realizan, quienes deben contar con el título, la cédula y los permisos que exige la ley.',
       'Los cálculos, formatos, recordatorios y sugerencias del Sistema son apoyos de captura. La Óptica debe revisar cada dato antes de usarlo, entregarlo al paciente o mandarlo al laboratorio. Nítido no responde por errores de graduación, de captura, de fabricación o de adaptación de lentes.',
-      'Nada de lo que aparece en el Servicio es consejo médico. Si tienes un problema de la vista, acude con un profesional de la salud visual.',
+      'El Sistema no es un dispositivo médico ni un sistema de expediente clínico electrónico certificado conforme a las normas oficiales mexicanas. Si la Óptica está obligada a llevar expedientes, registros o bitácoras conforme a la regulación sanitaria, cumplir esas normas, y conservar la información por los plazos que señalan, es su responsabilidad.',
+      'Nada de lo que aparece en el Servicio es consejo médico, y el Servicio no sirve para atender urgencias. Si tienes un problema de la vista, acude con un profesional de la salud visual.',
     ],
   },
   {
@@ -70,6 +73,9 @@ const termsSections: LegalSection[] = [
       'Tener derecho a usar las fotos, marcas, logotipos y textos que sube al Servicio.',
       'Capturar correctamente su información. Los reportes, cortes de caja, comisiones, saldos y existencias se calculan con lo que la Óptica registra, y le corresponde revisarlos.',
       'Conservar por su cuenta la documentación que la ley le exige, incluidos expedientes, recetas firmadas y comprobantes fiscales.',
+      'Cumplir la regulación sanitaria y de publicidad de los productos que ofrece, como lentes graduados y lentes de contacto, y contar con los avisos o permisos que esa publicidad requiera.',
+      'Enviar recordatorios, avisos de seguimiento, felicitaciones o promociones solo a quienes aceptaron recibirlos. Esos mensajes los manda la Óptica, no Nítido, y le corresponde respetar a quien pide dejar de recibirlos y a quien está inscrito en el Registro Público para Evitar Publicidad.',
+      'Responder como único patrón de su personal. Entre Nítido y el personal de la Óptica no existe relación laboral alguna.',
     ],
   },
   {
@@ -77,6 +83,11 @@ const termsSections: LegalSection[] = [
     paragraphs: [
       'Respecto de los datos de sus pacientes y clientes, incluidos los datos de graduación y salud visual, que la ley considera sensibles, la Óptica es la responsable del tratamiento y Nítido actúa como encargado: los trata únicamente para prestarle el Servicio y siguiendo sus instrucciones.',
       'Corresponde a la Óptica poner a disposición de sus pacientes y clientes su propio aviso de privacidad, obtener el consentimiento que exige la Ley Federal de Protección de Datos Personales en Posesión de los Particulares (expreso y por escrito cuando se trate de datos sensibles), atender las solicitudes de acceso, rectificación, cancelación y oposición, y limitar el acceso de su personal a lo que cada quien necesita.',
+      'Si la Óptica registra datos de menores de edad o de personas que no pueden decidir por sí mismas, le corresponde obtener el consentimiento de su padre, madre o tutor.',
+      'La Óptica declara que tiene derecho a tratar todos los datos que captura o importa al Sistema, incluidas las listas de pacientes y clientes que traiga de otros sistemas.',
+      'La Óptica autoriza a Nítido a apoyarse en proveedores, por ejemplo de alojamiento, respaldo, correo y mensajería, que tratan los datos por cuenta de Nítido y con obligaciones de confidencialidad.',
+      'Si Nítido detecta una vulneración de seguridad que afecte de forma significativa los datos de una Óptica, le avisará sin demora injustificada con la información que tenga. Avisar a los pacientes y clientes afectados corresponde a la Óptica, como responsable.',
+      'Nítido puede generar y usar información estadística y agregada sobre el uso del Servicio, que no identifica a ninguna persona ni a ninguna Óptica, para operar y mejorar el Servicio.',
       'Los datos de contacto que deja un Cliente al apartar se comparten con la Óptica a la que le apartó, que los usa bajo su propia responsabilidad.',
       'El tratamiento de los datos de las cuentas de la plataforma se explica en el Aviso de Privacidad de Nítido.',
     ],
@@ -91,6 +102,8 @@ const termsSections: LegalSection[] = [
       'Si un cobro no se puede realizar o la suscripción vence, la cuenta de la Óptica puede quedar en modo de solo lectura hasta que se regularice el pago.',
       'Podemos cambiar los precios y el contenido de los planes. Te avisaremos por correo con al menos 30 días naturales de anticipación, y el cambio aplicará a partir de tu siguiente renovación. Si no estás de acuerdo, puedes cancelar antes de esa fecha.',
       'Los cobros los procesa un proveedor de pagos externo. Nítido no ve ni guarda los datos completos de tu tarjeta, y no responde por rechazos, retenciones o comisiones de tu banco o del proveedor de pagos.',
+      'Si no reconoces un cargo, escríbenos a {{ email }} antes de disputarlo con tu banco, para aclararlo. Mientras una disputa o contracargo esté abierto, podemos suspender la cuenta.',
+      'Si necesitas factura por tu suscripción, pídela con tus datos fiscales completos dentro del mismo mes en que pagaste. Pasado ese plazo, el pago puede haberse incluido en la factura global al público en general.',
     ],
   },
   {
@@ -134,6 +147,7 @@ const termsSections: LegalSection[] = [
     title: '14. Servicios de terceros',
     paragraphs: [
       'El Servicio depende de proveedores externos, por ejemplo de alojamiento, procesamiento de pagos, correo electrónico, mensajería, certificación de comprobantes fiscales, mapas y tiendas de aplicaciones. Esos servicios se rigen por sus propios términos, y Nítido no responde por sus fallas, interrupciones, cambios o decisiones.',
+      'Si descargas la aplicación desde una tienda de aplicaciones, como App Store o Google Play, estos Términos son un acuerdo entre tú y Nítido, no con la tienda. La tienda no está obligada a dar soporte ni mantenimiento a la aplicación y no responde por ella, y también debes cumplir las condiciones de uso de esa tienda.',
       'Los enlaces a sitios de terceros se dan solo como referencia; no controlamos ni respondemos por su contenido.',
     ],
   },
@@ -143,6 +157,8 @@ const termsSections: LegalSection[] = [
       'Trabajamos para que el Servicio esté disponible y funcione bien, pero se presta "tal cual" y "según disponibilidad". En la medida que la ley lo permita, no garantizamos que funcione sin interrupciones ni errores, que sea compatible con todos los equipos, ni que cubra todas las necesidades de tu negocio.',
       'Podemos hacer mantenimiento, y modificar, agregar o retirar funciones. Algunas funciones pueden ofrecerse en fase de prueba, con operación limitada, y pueden cambiar o desaparecer.',
       'Aplicamos medidas razonables de seguridad y respaldo, pero ningún sistema es infalible. Te recomendamos conservar por tu cuenta una copia de la información que sea crítica para tu operación.',
+      'Damos soporte por correo en días y horas hábiles, sin tiempos de respuesta ni de solución garantizados, salvo que tu plan diga otra cosa.',
+      'Si importas información de otro sistema o la capturas de forma masiva, te corresponde revisar que haya quedado completa y correcta.',
       'El Servicio requiere conexión a internet y equipos compatibles, que corren por tu cuenta.',
     ],
   },
@@ -151,6 +167,7 @@ const termsSections: LegalSection[] = [
     paragraphs: ['En la máxima medida que permita la ley aplicable, Nítido no responde por:'],
     items: [
       'Los productos, servicios, precios, existencias, exámenes, recetas, garantías, cobros, facturas, actos u omisiones de las Ópticas y de su personal.',
+      'El incumplimiento de las obligaciones sanitarias, fiscales, laborales, de protección al consumidor o de protección de datos personales que corresponden a las Ópticas.',
       'La conducta de los Clientes, incluidos los Apartados que no se recogen y la información que proporcionan.',
       'Lo que los usuarios acuerden o se digan entre sí, dentro o fuera del Servicio.',
       'Errores en la información capturada por los usuarios y decisiones tomadas con base en reportes, cálculos o avisos del Sistema.',
@@ -159,7 +176,7 @@ const termsSections: LegalSection[] = [
       'Daños indirectos, perjuicios, lucro cesante, pérdida de ventas, de clientes, de datos o de reputación.',
     ],
     closing:
-      'Si a pesar de lo anterior Nítido resultara responsable frente a ti, su responsabilidad total y acumulada se limita al monto que hayas pagado a Nítido por el Servicio en los 12 meses anteriores al hecho que originó la reclamación. Si no pagaste nada en ese periodo, Nítido solo responde por los daños directos causados por su dolo o mala fe. Nada en estos Términos limita la responsabilidad que por ley no se puede limitar, ni los derechos irrenunciables que la Ley Federal de Protección al Consumidor reconoce a los consumidores.',
+      'Si a pesar de lo anterior Nítido resultara responsable frente a ti, su responsabilidad total y acumulada se limita al monto que hayas pagado a Nítido por el Servicio en los 12 meses anteriores al hecho que originó la reclamación. Si no pagaste nada en ese periodo, Nítido solo responde por los daños directos causados por su dolo o mala fe. Nada en estos Términos limita la responsabilidad que por ley no se puede limitar, ni los derechos irrenunciables que la Ley Federal de Protección al Consumidor reconoce a los consumidores. Los precios del Servicio toman en cuenta este reparto de riesgos.',
   },
   {
     title: '17. Indemnización',
@@ -173,7 +190,7 @@ const termsSections: LegalSection[] = [
     paragraphs: [
       'Puedes dejar de usar el Servicio en cualquier momento. La Óptica puede cancelar la renovación de su suscripción desde el Sistema, y cualquier usuario puede pedir el cierre de su cuenta escribiendo a {{ email }}.',
       'Podemos suspender o cancelar tu cuenta, o limitar el Servicio, si incumples estos Términos, si hay adeudos, si detectamos fraude o un riesgo para otros usuarios o para el Servicio, o si una autoridad lo ordena. Cuando sea razonable, te avisaremos antes y te daremos oportunidad de corregir.',
-      'Al terminar la suscripción, la cuenta de la Óptica queda en modo de solo lectura. La información se conserva por el tiempo necesario para cumplir obligaciones legales y atender reclamaciones, y después puede eliminarse; la Óptica puede pedir antes su eliminación, salvo aquello que debamos conservar por ley.',
+      'Antes de cancelar, a la Óptica le corresponde descargar o copiar la información que necesite conservar. Al terminar la suscripción, la cuenta de la Óptica queda en modo de solo lectura. La información se conserva por el tiempo necesario para cumplir obligaciones legales y atender reclamaciones, y después puede eliminarse; la Óptica puede pedir antes su eliminación, salvo aquello que debamos conservar por ley.',
       'Las secciones que por su naturaleza deben seguir vigentes, como propiedad intelectual, límites de responsabilidad, indemnización y ley aplicable, sobreviven a la terminación.',
     ],
   },
@@ -198,6 +215,7 @@ const termsSections: LegalSection[] = [
       'Si alguna cláusula resulta inválida, las demás siguen vigentes. Que Nítido no exija el cumplimiento de una cláusula en algún momento no significa que renuncie a hacerlo después.',
       'No puedes ceder tus derechos u obligaciones sin autorización escrita de Nítido. Nítido puede cederlos a una empresa de su grupo o a quien adquiera el Servicio, avisándote.',
       'Ninguna de las partes responde por incumplimientos causados por caso fortuito o fuerza mayor.',
+      'Estos Términos no crean entre tú y Nítido una sociedad, asociación, mandato, comisión ni relación laboral. Los títulos de las secciones solo sirven para ubicar el texto y no cambian su sentido.',
     ],
   },
   {
