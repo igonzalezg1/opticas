@@ -22,6 +22,18 @@ export const core = {
       dec: 'Dic',
     },
   },
+  location: {
+    postalHint: 'Con el código postal se llenan el estado, el municipio y las colonias.',
+    searching: 'Buscando el código postal…',
+    notFound: 'No encontramos ese código postal. Llena el domicilio a mano.',
+    neighborhoodChoose: 'Elige la colonia',
+    mapTitle: 'Ubicación en el mapa',
+    mapHint: 'Mueve el marcador hasta la entrada del local. Así te encuentran sin perderse.',
+    mapEmpty: 'Escribe el código postal para ubicar el mapa.',
+    mapLabel: 'Mapa de la ubicación',
+    zoomIn: 'Acercar',
+    zoomOut: 'Alejar',
+  },
   calendar: {
     months: {
       jan: 'Enero',

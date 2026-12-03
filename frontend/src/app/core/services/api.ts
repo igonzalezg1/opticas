@@ -6,6 +6,7 @@ import {
   Branch,
   BranchPayload,
   MexicoState,
+  PostalCodeInfo,
   Optica,
   OpticaProfileChanges,
   PlanCatalog,
@@ -58,6 +59,8 @@ export class Api {
   }) => this.client.patch<User>('/users/me', changes);
 
   readonly states = () => this.client.get<MexicoState[]>('/catalogs/states');
+  readonly postalCode = (postalCode: string) =>
+    this.client.get<PostalCodeInfo>(`/catalogs/postal-codes/${postalCode}`);
 
   readonly optica = () => this.client.get<Optica>('/optica');
 

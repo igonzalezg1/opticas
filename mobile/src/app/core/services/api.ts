@@ -5,6 +5,7 @@ import {
   Branch,
   BranchPayload,
   MexicoState,
+  PostalCodeInfo,
   Optica,
   OpticaProfileChanges,
   PlanCatalog,
@@ -60,6 +61,8 @@ export const api = {
   }) => apiClient.patch<User>('/users/me', changes),
 
   states: () => apiClient.get<MexicoState[]>('/catalogs/states'),
+  postalCode: (postalCode: string) =>
+    apiClient.get<PostalCodeInfo>(`/catalogs/postal-codes/${postalCode}`),
 
   optica: () => apiClient.get<Optica>('/optica'),
 

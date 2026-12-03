@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Get,
+  NotFoundException,
   Param,
   ParseIntPipe,
   Patch,
@@ -12,6 +13,7 @@ import type { AuthUser } from '../common/auth';
 import { CurrentUser } from '../common/auth';
 import { MEXICO_STATES } from '../common/mexico';
 import { opticaOf, OpticaStaff } from '../common/optica-staff';
+import { findPostalCode } from '../common/postal-codes';
 import { UserRole } from '../users/user.entity';
 import { BranchesService } from './branches.service';
 import { CreateBranchDto, UpdateBranchDto } from './dto/branch.dto';
@@ -51,5 +53,12 @@ export class CatalogsController {
   @Get('states')
   states() {
     return MEXICO_STATES;
+  }
+
+  @Get('postal-codes/:postalCode')
+  postalCode(@Param('postalCode') postalCode: string) {
+    const found = findPostalCode(postalCode);
+    if (!found) throw new NotFoundException('No encontramos ese código postal');
+    return found;
   }
 }

@@ -1,4 +1,5 @@
 @import 'tailwindcss';
+@import 'leaflet/dist/leaflet.css';
 @import '@fontsource-variable/plus-jakarta-sans/wght.css';
 
 /*
@@ -566,4 +567,16 @@ h4 {
   ::view-transition-new(*) {
     animation: none !important;
   }
+}
+
+/* Marcador del mapa (Leaflet). El mapa queda bajo los diálogos y las barras fijas. */
+.map-pin {
+  border: 3px solid #fff;
+  border-radius: 9999px;
+  background: var(--color-brand);
+  box-shadow: 0 0 0 4px rgb(51 32 122 / 0.25);
+}
+.leaflet-container {
+  z-index: 0;
+  font-family: inherit;
 }

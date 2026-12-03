@@ -28,6 +28,7 @@ import { calendarDate } from '../../../core/utils/dates';
 import { INVOICING_ENABLED } from '../../../core/utils/features';
 import { apiErrorBody, apiErrorCode, apiErrorMessage } from '../../../core/utils/format';
 import { normalizePhone } from '../../../core/utils/mexico';
+import { addressFromPostalCode, cleanPostalCode, isPostalCode } from '../../../core/utils/postal';
 import { Checkbox } from '../checkbox/checkbox';
 import { ErrorNote } from '../error-note/error-note';
 
@@ -170,6 +171,9 @@ export class PatientForm {
   readonly cancelled = output<void>();
 
   protected readonly states = signal<MexicoState[]>([]);
+  /** Colonias del código postal escrito; vacío mientras no se conoce. */
+  protected readonly neighborhoods = signal<string[]>([]);
+  protected readonly postalNote = signal('');
   protected readonly saving = signal(false);
   protected readonly error = signal('');
   protected readonly errors = signal<Record<string, string>>({});
@@ -187,12 +191,39 @@ export class PatientForm {
       const patient = this.patient();
       untracked(() => {
         this.form = patient ? formFrom(patient) : emptyForm();
+        this.neighborhoods.set([]);
+        this.postalNote.set('');
+        if (isPostalCode(this.form.postalCode)) void this.lookUp(this.form.postalCode, false);
         this.withFiscal.set(!!patient?.fiscal);
         this.errors.set({});
         this.error.set('');
         this.phoneTakenId.set(null);
       });
     });
+  }
+
+  protected onPostalCode(raw: string): void {
+    const code = cleanPostalCode(raw);
+    this.form.postalCode = code;
+    this.postalNote.set('');
+    if (isPostalCode(code)) void this.lookUp(code, true);
+    else this.neighborhoods.set([]);
+  }
+
+  /** Con `fill` el código llena estado, municipio y colonia; sin él solo trae las colonias. */
+  private async lookUp(code: string, fill: boolean): Promise<void> {
+    if (fill) this.postalNote.set(t('location.searching'));
+    try {
+      const info = await this.catalog.postalCode(code);
+      if (this.form.postalCode !== code) return;
+      if (fill) Object.assign(this.form, addressFromPostalCode(this.form, info));
+      this.neighborhoods.set(info.neighborhoods);
+      this.postalNote.set('');
+    } catch {
+      if (this.form.postalCode !== code) return;
+      this.neighborhoods.set([]);
+      if (fill) this.postalNote.set(t('location.notFound'));
+    }
   }
 
   private async loadStates(): Promise<void> {

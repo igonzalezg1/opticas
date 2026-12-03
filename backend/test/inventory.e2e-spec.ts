@@ -70,6 +70,31 @@ describe('Inventario (e2e)', () => {
 
   afterAll(() => app.close());
 
+  it('el código postal llena el domicilio y la sucursal guarda su punto en el mapa', async () => {
+    const { body: zone } = await http()
+      .get('/api/catalogs/postal-codes/45100')
+      .expect(200);
+    expect(zone).toMatchObject({ state: 'JAL', city: 'Zapopan' });
+    expect(zone.neighborhoods.length).toBeGreaterThan(0);
+    await http().get('/api/catalogs/postal-codes/00000').expect(404);
+
+    const { body: branch } = await http()
+      .patch(`/api/branches/${secondBranchId}`)
+      .set(bearer(owner.token))
+      .send({
+        postalCode: zone.postalCode,
+        neighborhood: zone.neighborhoods[0],
+        latitude: zone.latitude,
+        longitude: zone.longitude,
+      })
+      .expect(200);
+    expect(branch).toMatchObject({
+      postalCode: '45100',
+      latitude: zone.latitude,
+      longitude: zone.longitude,
+    });
+  });
+
   it('crea productos: el costo solo lo manda y lo ve el dueño', async () => {
     const created = await newProduct({
       name: 'Armazón Ray',

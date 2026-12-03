@@ -91,3 +91,21 @@ Cualquier rol con sesión. Body (todo opcional):
 }
 ```
 Respuesta `200` `PublicUser`. `400 WRONG_PASSWORD` si `currentPassword` no coincide. Cambiar la contraseña cierra todas las sesiones, la actual incluida: hay que iniciar sesión de nuevo. Un cliente sin teléfono no puede apartar (`PHONE_REQUIRED`).
+
+## Catálogos
+
+### GET /catalogs/postal-codes/:postalCode
+Público. Datos de un código postal de México para llenar un domicilio y ubicar el mapa. Sale del
+catálogo de GeoNames que viaja dentro del API (`backend/assets/postal-codes-mx.tsv.gz`).
+```ts
+{
+  postalCode: string;       // 5 dígitos
+  state: string;            // código del estado, p. ej. 'JAL'
+  city: string;             // municipio o alcaldía
+  neighborhoods: string[];  // colonias de ese código, en orden alfabético
+  latitude: number;         // centro aproximado de la zona
+  longitude: number;
+}
+```
+`404` si el código no existe. Las sucursales guardan su punto en `latitude` y `longitude`
+(`POST /branches`, `PATCH /branches/:id`).

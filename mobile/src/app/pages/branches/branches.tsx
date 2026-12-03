@@ -6,7 +6,11 @@ import { Branch, MexicoState } from '../../core/models/models';
 import { api } from '../../core/services/api';
 import { useToasts } from '../../core/services/toast';
 import { apiErrorMessage } from '../../core/utils/format';
+import { MapPoint, pointOf } from '../../core/utils/map';
 import { addressLine } from '../../core/utils/mexico';
+import { addressFromPostalCode, cleanPostalCode, isPostalCode } from '../../core/utils/postal';
+import { NeighborhoodField } from '../../shared/components/address-fields/neighborhood-field';
+import { usePostalCode } from '../../shared/components/address-fields/use-postal-code';
 import { AppText } from '../../shared/components/app-text/app-text';
 import { Badge } from '../../shared/components/badge/badge';
 import { Button } from '../../shared/components/button/button';
@@ -19,6 +23,7 @@ import { Screen } from '../../shared/components/screen/screen';
 import { Select } from '../../shared/components/select/select';
 import { Skeleton } from '../../shared/components/skeleton/skeleton';
 import { TextField } from '../../shared/components/text-field/text-field';
+import { TileMap } from '../../shared/components/tile-map/tile-map';
 import { colors, gutter, radius, themed } from '../../shared/theme';
 
 const emptyForm = () => ({
@@ -50,6 +55,8 @@ export function BranchesPage() {
   /** `null` = cerrado; `0` = sucursal nueva; otro = la que se edita. */
   const [editingId, setEditingId] = useState<number | null>(null);
   const [form, setForm] = useState<BranchForm>(emptyForm());
+  const [point, setPoint] = useState<MapPoint | null>(null);
+  const postal = usePostalCode();
 
   useEffect(() => {
     Promise.all([api.branches(), api.states()])
@@ -90,7 +97,34 @@ export function BranchesPage() {
           }
         : emptyForm()
     );
+    const saved = branch ? pointOf(branch) : null;
+    setPoint(saved);
+    postal.reset();
+    if (branch?.postalCode && isPostalCode(branch.postalCode)) {
+      postal.lookUp(branch.postalCode, true).then((info) => {
+        if (info && !saved) setPoint({ latitude: info.latitude, longitude: info.longitude });
+      });
+    }
     setEditingId(branch?.id ?? 0);
+  };
+
+  /** El código postal llena estado, municipio, colonia y zona horaria, y ubica el mapa. */
+  const onPostalCode = async (raw: string) => {
+    const code = cleanPostalCode(raw);
+    setForm((current) => ({ ...current, postalCode: code }));
+    if (!isPostalCode(code)) {
+      postal.reset();
+      return;
+    }
+    const info = await postal.lookUp(code);
+    if (!info) return;
+    const state = states.find((item) => item.code === info.state);
+    setForm((current) => ({
+      ...current,
+      ...addressFromPostalCode(current, info),
+      timezone: state && info.state !== current.state ? state.timezone : current.timezone,
+    }));
+    setPoint({ latitude: info.latitude, longitude: info.longitude });
   };
 
   /** Al elegir estado se propone su zona horaria. */
@@ -121,6 +155,7 @@ export function BranchesPage() {
       whatsapp: form.whatsapp.trim(),
       hours: form.hours.trim(),
       timezone: form.timezone || undefined,
+      ...(point ?? {}),
     };
     try {
       if (editingId === 0) {
@@ -230,17 +265,24 @@ export function BranchesPage() {
               autoComplete="street-address"
               {...field('street')}
             />
-            <TextField
+            <View>
+              <TextField
+                label={t('settings.branches.postalCode')}
+                keyboardType="number-pad"
+                maxLength={5}
+                autoComplete="postal-code"
+                value={form.postalCode}
+                onChangeText={onPostalCode}
+              />
+              <AppText variant="small" style={styles.hint}>
+                {postal.note || t('location.postalHint')}
+              </AppText>
+            </View>
+            <NeighborhoodField
               label={t('settings.branches.neighborhood')}
-              maxLength={120}
-              {...field('neighborhood')}
-            />
-            <TextField
-              label={t('settings.branches.postalCode')}
-              keyboardType="number-pad"
-              maxLength={5}
-              autoComplete="postal-code"
-              {...field('postalCode')}
+              value={form.neighborhood}
+              options={postal.neighborhoods}
+              onChange={(value) => setForm((current) => ({ ...current, neighborhood: value }))}
             />
             <Select
               label={t('settings.branches.state')}
@@ -250,6 +292,13 @@ export function BranchesPage() {
               onChange={onState}
             />
             <TextField label={t('settings.branches.city')} maxLength={120} {...field('city')} />
+            <View>
+              <AppText style={styles.mapLabel}>{t('location.mapTitle')}</AppText>
+              {point ? <TileMap point={point} onChange={setPoint} /> : null}
+              <AppText variant="small" style={styles.hint}>
+                {t(point ? 'location.mapHint' : 'location.mapEmpty')}
+              </AppText>
+            </View>
             <TextField
               label={t('settings.branches.phone')}
               keyboardType="phone-pad"
@@ -323,6 +372,7 @@ const styles = themed(() =>
     actions: { flexDirection: 'row', gap: 8 },
     form: { gap: 16 },
     hint: { marginTop: 6, color: colors.muted },
+    mapLabel: { marginBottom: 8, fontSize: 14, lineHeight: 18, color: colors.text },
     footer: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8 },
   })
 );

@@ -71,6 +71,13 @@
                 </a>
               </p>
             }
+            @if (pointOf(branch); as point) {
+              <app-location-map
+                class="mt-4"
+                [point]="point"
+                [label]="t('location.mapLabel') + ': ' + branch.name"
+              />
+            }
             <div class="mt-4 flex flex-wrap gap-2">
               @if (branch.whatsapp) {
                 <a

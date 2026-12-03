@@ -9,7 +9,10 @@ import { deviceToday } from '../../../core/utils/calendar';
 import { INVOICING_ENABLED } from '../../../core/utils/features';
 import { calendarDate } from '../../../core/utils/dates';
 import { apiErrorBody, apiErrorCode, apiErrorMessage } from '../../../core/utils/format';
+import { addressFromPostalCode, cleanPostalCode, isPostalCode } from '../../../core/utils/postal';
 import { colors, radius, themed } from '../../theme';
+import { NeighborhoodField } from '../address-fields/neighborhood-field';
+import { usePostalCode } from '../address-fields/use-postal-code';
 import { AppText } from '../app-text/app-text';
 import { Button } from '../button/button';
 import { Checkbox } from '../checkbox/checkbox';
@@ -53,6 +56,7 @@ export function PatientForm({
     patient ? patientFormFrom(patient) : emptyPatientForm()
   );
   const [states, setStates] = useState<MexicoState[]>([]);
+  const postal = usePostalCode();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -66,6 +70,23 @@ export function PatientForm({
       .then(setStates)
       .catch(() => setStates([]));
   }, []);
+
+  const savedPostalCode = patient?.postalCode ?? '';
+  const loadNeighborhoods = postal.lookUp;
+  useEffect(() => {
+    if (isPostalCode(savedPostalCode)) loadNeighborhoods(savedPostalCode, true);
+  }, [savedPostalCode, loadNeighborhoods]);
+
+  const onPostalCode = async (raw: string) => {
+    const code = cleanPostalCode(raw);
+    setForm((current) => ({ ...current, postalCode: code }));
+    if (!isPostalCode(code)) {
+      postal.reset();
+      return;
+    }
+    const info = await postal.lookUp(code);
+    if (info) setForm((current) => ({ ...current, ...addressFromPostalCode(current, info) }));
+  };
 
   const set = <K extends keyof PatientFormState>(key: K, value: PatientFormState[K]) =>
     setForm((current) => ({ ...current, [key]: value }));
@@ -211,19 +232,27 @@ export function PatientForm({
               value={form.street}
               onChangeText={(value) => set('street', value)}
             />
-            <TextField
+            <View>
+              <TextField
+                label={t('patients.form.postalCode')}
+                keyboardType="number-pad"
+                maxLength={5}
+                autoComplete="postal-code"
+                value={form.postalCode}
+                error={errors.postalCode}
+                onChangeText={onPostalCode}
+              />
+              {errors.postalCode ? null : (
+                <AppText variant="small" style={styles.postalHint}>
+                  {postal.note || t('location.postalHint')}
+                </AppText>
+              )}
+            </View>
+            <NeighborhoodField
               label={t('patients.form.neighborhood')}
-              maxLength={120}
               value={form.neighborhood}
-              onChangeText={(value) => set('neighborhood', value)}
-            />
-            <TextField
-              label={t('patients.form.postalCode')}
-              keyboardType="number-pad"
-              maxLength={5}
-              value={form.postalCode}
-              error={errors.postalCode}
-              onChangeText={(value) => set('postalCode', value)}
+              options={postal.neighborhoods}
+              onChange={(value) => set('neighborhood', value)}
             />
             <Select
               label={t('patients.form.state')}
@@ -423,6 +452,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 
 const styles = themed(() =>
   StyleSheet.create({
+    postalHint: { marginTop: 6, color: colors.muted },
     form: { gap: 28 },
     section: { gap: 14 },
     muted: { color: colors.muted, marginTop: -6 },

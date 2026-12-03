@@ -76,6 +76,20 @@
       />
     </div>
     <div>
+      <label class="field-label" for="branch-postal">{{ t('settings.branches.postalCode') }}</label>
+      <input
+        id="branch-postal"
+        class="field"
+        name="postalCode"
+        inputmode="numeric"
+        autocomplete="postal-code"
+        maxlength="5"
+        [ngModel]="form.postalCode"
+        (ngModelChange)="onPostalCode($event)"
+      />
+      <p class="field-hint" aria-live="polite">{{ postalNote() || t('location.postalHint') }}</p>
+    </div>
+    <div>
       <label class="field-label" for="branch-neighborhood">{{
         t('settings.branches.neighborhood')
       }}</label>
@@ -84,19 +98,15 @@
         class="field"
         name="neighborhood"
         maxlength="120"
+        list="branch-neighborhoods"
+        [placeholder]="neighborhoods().length ? t('location.neighborhoodChoose') : ''"
         [(ngModel)]="form.neighborhood"
       />
-    </div>
-    <div>
-      <label class="field-label" for="branch-postal">{{ t('settings.branches.postalCode') }}</label>
-      <input
-        id="branch-postal"
-        class="field"
-        name="postalCode"
-        inputmode="numeric"
-        maxlength="5"
-        [(ngModel)]="form.postalCode"
-      />
+      <datalist id="branch-neighborhoods">
+        @for (option of neighborhoods(); track option) {
+          <option [value]="option"></option>
+        }
+      </datalist>
     </div>
     <div>
       <label class="field-label" for="branch-state">{{ t('settings.branches.state') }}</label>
@@ -116,6 +126,16 @@
     <div>
       <label class="field-label" for="branch-city">{{ t('settings.branches.city') }}</label>
       <input id="branch-city" class="field" name="city" maxlength="120" [(ngModel)]="form.city" />
+    </div>
+    <div class="sm:col-span-2">
+      <p class="field-label">{{ t('location.mapTitle') }}</p>
+      <app-location-map
+        editable
+        [point]="point()"
+        [label]="t('location.mapLabel')"
+        (moved)="point.set($event)"
+      />
+      <p class="field-hint">{{ t(point() ? 'location.mapHint' : 'location.mapEmpty') }}</p>
     </div>
     <div>
       <label class="field-label" for="branch-phone">{{ t('settings.branches.phone') }}</label>

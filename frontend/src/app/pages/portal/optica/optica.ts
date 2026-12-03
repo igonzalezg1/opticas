@@ -14,17 +14,19 @@ import { PublicBranch, PublicOpticaProfile } from '../../../core/models/portal';
 import { mediaUrl } from '../../../core/services/api-client';
 import { PortalApi } from '../../../core/services/portal-api';
 import { apiErrorMessage, apiErrorStatus } from '../../../core/utils/format';
+import { pointOf } from '../../../core/utils/map';
 import { formatPhone, whatsappLink } from '../../../core/utils/mexico';
 import { branchAddress, mapsLink } from '../../../core/utils/portal';
 import { Avatar } from '../../../shared/components/avatar/avatar';
 import { ErrorNote } from '../../../shared/components/error-note/error-note';
 import { Icon } from '../../../shared/components/icon/icon';
+import { LocationMap } from '../../../shared/components/location-map/location-map';
 import { PortalCatalog } from '../../../shared/components/portal-catalog/portal-catalog';
 import { PortalContactForm } from '../../../shared/components/portal-contact-form/portal-contact-form';
 
 @Component({
   selector: 'app-portal-optica',
-  imports: [RouterLink, Avatar, ErrorNote, Icon, PortalCatalog, PortalContactForm],
+  imports: [RouterLink, Avatar, ErrorNote, Icon, LocationMap, PortalCatalog, PortalContactForm],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './optica.html',
 })
@@ -34,6 +36,7 @@ export class PortalOpticaPage {
   protected readonly addressLine = branchAddress;
   protected readonly formatPhone = formatPhone;
   protected readonly mapsLink = mapsLink;
+  protected readonly pointOf = pointOf;
 
   private readonly slug = toSignal(
     inject(ActivatedRoute).paramMap.pipe(map((params) => params.get('slug') ?? '')),

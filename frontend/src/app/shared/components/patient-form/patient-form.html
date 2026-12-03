@@ -141,6 +141,27 @@
           />
         </div>
         <div>
+          <label class="field-label" for="pf-postal">{{ t('patients.form.postalCode') }}</label>
+          <input
+            id="pf-postal"
+            class="field"
+            name="postalCode"
+            inputmode="numeric"
+            autocomplete="postal-code"
+            maxlength="5"
+            [attr.aria-invalid]="!!errors()['postalCode']"
+            [ngModel]="form.postalCode"
+            (ngModelChange)="onPostalCode($event)"
+          />
+          @if (errors()['postalCode']) {
+            <p class="field-error">{{ errors()['postalCode'] }}</p>
+          } @else {
+            <p class="field-hint" aria-live="polite">
+              {{ postalNote() || t('location.postalHint') }}
+            </p>
+          }
+        </div>
+        <div>
           <label class="field-label" for="pf-neighborhood">{{
             t('patients.form.neighborhood')
           }}</label>
@@ -149,23 +170,15 @@
             class="field"
             name="neighborhood"
             maxlength="120"
+            list="pf-neighborhoods"
+            [placeholder]="neighborhoods().length ? t('location.neighborhoodChoose') : ''"
             [(ngModel)]="form.neighborhood"
           />
-        </div>
-        <div>
-          <label class="field-label" for="pf-postal">{{ t('patients.form.postalCode') }}</label>
-          <input
-            id="pf-postal"
-            class="field"
-            name="postalCode"
-            inputmode="numeric"
-            maxlength="5"
-            [attr.aria-invalid]="!!errors()['postalCode']"
-            [(ngModel)]="form.postalCode"
-          />
-          @if (errors()['postalCode']) {
-            <p class="field-error">{{ errors()['postalCode'] }}</p>
-          }
+          <datalist id="pf-neighborhoods">
+            @for (option of neighborhoods(); track option) {
+              <option [value]="option"></option>
+            }
+          </datalist>
         </div>
         <div>
           <label class="field-label" for="pf-state">{{ t('patients.form.state') }}</label>

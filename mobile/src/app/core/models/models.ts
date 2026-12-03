@@ -143,6 +143,18 @@ export type BranchPayload = Partial<
   >
 > & { name?: string };
 
+/** Lo que se sabe de un código postal: llena el domicilio y ubica el mapa. */
+export interface PostalCodeInfo {
+  postalCode: string;
+  /** Código del estado, p. ej. `JAL`. */
+  state: string;
+  /** Municipio o alcaldía. */
+  city: string;
+  neighborhoods: string[];
+  latitude: number;
+  longitude: number;
+}
+
 export interface StaffMember {
   id: number;
   name: string;

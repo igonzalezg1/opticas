@@ -5,9 +5,12 @@ import { Branch, MexicoState } from '../../core/models/models';
 import { Api } from '../../core/services/api';
 import { Toasts } from '../../core/services/toast';
 import { apiErrorMessage } from '../../core/utils/format';
+import { MapPoint, pointOf } from '../../core/utils/map';
 import { addressLine } from '../../core/utils/mexico';
+import { addressFromPostalCode, cleanPostalCode, isPostalCode } from '../../core/utils/postal';
 import { ErrorNote } from '../../shared/components/error-note/error-note';
 import { Icon } from '../../shared/components/icon/icon';
+import { LocationMap } from '../../shared/components/location-map/location-map';
 import { Modal } from '../../shared/components/modal/modal';
 
 const emptyForm = () => ({
@@ -26,7 +29,7 @@ const emptyForm = () => ({
 /** Las sucursales de la óptica: domicilio, contacto y zona horaria de cada una. */
 @Component({
   selector: 'app-branches',
-  imports: [FormsModule, ErrorNote, Icon, Modal],
+  imports: [FormsModule, ErrorNote, Icon, LocationMap, Modal],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './branches.html',
 })
@@ -45,6 +48,10 @@ export class BranchesPage {
   /** `null` = cerrado; `0` = sucursal nueva; otro = la que se edita. */
   protected readonly editingId = signal<number | null>(null);
   protected form = emptyForm();
+  /** Colonias del código postal escrito; vacío mientras no se conoce. */
+  protected readonly neighborhoods = signal<string[]>([]);
+  protected readonly postalNote = signal('');
+  protected readonly point = signal<MapPoint | null>(null);
 
   constructor() {
     void this.load();
@@ -89,7 +96,43 @@ export class BranchesPage {
           timezone: branch.timezone,
         }
       : emptyForm();
+    this.neighborhoods.set([]);
+    this.postalNote.set('');
+    this.point.set(branch ? pointOf(branch) : null);
+    if (isPostalCode(this.form.postalCode)) void this.lookUp(this.form.postalCode, false);
     this.editingId.set(branch?.id ?? 0);
+  }
+
+  protected onPostalCode(raw: string): void {
+    const code = cleanPostalCode(raw);
+    this.form.postalCode = code;
+    this.postalNote.set('');
+    if (isPostalCode(code)) void this.lookUp(code, true);
+    else this.neighborhoods.set([]);
+  }
+
+  /** Con `fill` el código llena el domicilio y mueve el mapa; sin él solo trae las colonias. */
+  private async lookUp(code: string, fill: boolean): Promise<void> {
+    if (fill) this.postalNote.set(t('location.searching'));
+    try {
+      const info = await this.api.postalCode(code);
+      if (this.form.postalCode !== code) return;
+      this.neighborhoods.set(info.neighborhoods);
+      if (fill) {
+        const { state, city, neighborhood } = addressFromPostalCode(this.form, info);
+        this.form.city = city;
+        this.form.neighborhood = neighborhood;
+        if (state !== this.form.state) this.onState(state);
+        this.point.set({ latitude: info.latitude, longitude: info.longitude });
+        this.postalNote.set('');
+      } else if (!this.point()) {
+        this.point.set({ latitude: info.latitude, longitude: info.longitude });
+      }
+    } catch {
+      if (this.form.postalCode !== code) return;
+      this.neighborhoods.set([]);
+      if (fill) this.postalNote.set(t('location.notFound'));
+    }
   }
 
   /** Al elegir estado se propone su zona horaria. */
@@ -119,6 +162,7 @@ export class BranchesPage {
       whatsapp: this.form.whatsapp.trim(),
       hours: this.form.hours.trim(),
       timezone: this.form.timezone || undefined,
+      ...(this.point() ?? {}),
     };
     try {
       if (id === 0) {
