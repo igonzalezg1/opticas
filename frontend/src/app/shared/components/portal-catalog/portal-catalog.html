@@ -147,6 +147,18 @@
       </div>
     </fieldset>
 
+    <button
+      type="button"
+      role="switch"
+      class="btn btn-sm w-full"
+      [class]="filters().tryOn ? 'btn-dark' : 'btn-secondary'"
+      [attr.aria-checked]="filters().tryOn"
+      (click)="set({ tryOn: !filters().tryOn })"
+    >
+      <app-icon name="face-smile" class="size-5" />
+      {{ t('portal.filters.tryOn') }}
+    </button>
+
     @if (activeCount() > 0) {
       <button type="button" class="btn btn-secondary btn-sm w-full" (click)="clear()">
         {{ t('portal.filters.clear') }}

@@ -46,6 +46,7 @@ Lo que **no** hace el portal por ahora: cobrar, vender, enviar ni entregar. Todo
 | Órdenes de laboratorio | Estado de cada trabajo (pedido → laboratorio → biselado → listo → entregado) y aviso al paciente |
 | Inventario | Armazones por marca, modelo, color y calibre; micas, lentes de contacto y accesorios; código de barras y traspasos |
 | Publicación en el portal | Qué piezas del inventario se muestran al público, con sus fotos y precio |
+| Probador virtual | La gente se prueba el armazón con la cámara desde el portal, a tamaño real; la óptica sube una foto de frente y una de perfil y el sistema las valida |
 | Apartados del portal | Bandeja de apartados: confirmar, rechazar, convertir en cita o en venta |
 | Seguimiento de clientes | Prospectos del portal, revisión anual, reposición de lentes de contacto, garantías y cumpleaños |
 | Caja y facturación | Cortes, comisiones y CFDI 4.0 |

@@ -1,6 +1,7 @@
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
   Equals,
+  IsBoolean,
   IsEmail,
   IsIn,
   IsInt,
@@ -60,6 +61,18 @@ export class CatalogQueryDto extends PageQueryDto {
   @IsNumber()
   @Min(0)
   maxPrice?: number;
+
+  /** `true`: solo lo que se puede probar con la cámara. */
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) =>
+    value === 'true' || value === true
+      ? true
+      : value === 'false' || value === false
+        ? false
+        : value,
+  )
+  @IsBoolean()
+  tryOn?: boolean;
 
   @IsOptional()
   @IsIn(PRODUCT_SORTS)

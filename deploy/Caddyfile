@@ -44,9 +44,15 @@
 		root * /srv/web
 
 		# Los .js y .css de Angular llevan un hash en el nombre: nunca cambian.
-		@hashed path *.js *.css
+		@hashed {
+			path *.js *.css
+			not path /mediapipe/*
+		}
 		header @hashed Cache-Control "public, max-age=31536000, immutable"
-		@page not path *.js *.css /favicon.ico
+		# El detector de caras del probador (WebAssembly y modelo) no lleva hash en el nombre.
+		@mediapipe path /mediapipe/*
+		header @mediapipe Cache-Control "public, max-age=86400"
+		@page not path *.js *.css /favicon.ico /mediapipe/*
 		header @page Cache-Control no-cache
 
 		try_files {path} /index.html

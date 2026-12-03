@@ -135,6 +135,22 @@ export class ProductFieldsDto {
   @ArrayMaxSize(10)
   @IsUUID('all', { each: true })
   imageIds?: string[];
+
+  /** Recorte de frente del probador (`POST /media/try-on`); `null` lo quita. */
+  @IsOptional()
+  @IsUUID()
+  tryOnFrontImageId?: string | null;
+
+  @IsOptional()
+  @IsUUID()
+  tryOnSideImageId?: string | null;
+
+  /** Ancho total del frente en milímetros; `null` para estimarlo con el calibre. */
+  @IsOptional()
+  @IsInt()
+  @Min(90)
+  @Max(180)
+  frameWidthMm?: number | null;
 }
 
 export class CreateProductDto extends ProductFieldsDto {

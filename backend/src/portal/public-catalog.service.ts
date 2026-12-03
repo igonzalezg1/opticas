@@ -8,7 +8,9 @@ import { Page, pageOf, toPage } from '../common/pagination';
 import { likePattern } from '../inventory/like';
 import { Product } from '../inventory/product.entity';
 import { Stock } from '../inventory/stock.entity';
-import { imageUrl } from '../media/media.service';
+import { productTryOn, TRY_ON_KINDS, tryOnImageIds } from '../inventory/try-on';
+import type { ProductTryOn } from '../inventory/try-on';
+import { imageUrl, MediaService } from '../media/media.service';
 import { Optica } from '../opticas/optica.entity';
 import { SettingsService } from '../settings/settings.service';
 import {
@@ -66,6 +68,7 @@ export interface PublicProduct {
   description: string | null;
   price: number;
   images: { id: string; url: string }[];
+  tryOn: ProductTryOn;
   reservable: boolean;
   optica: { slug: string; name: string };
   availability: {
@@ -120,6 +123,7 @@ export class PublicCatalogService {
     @InjectRepository(Product) private readonly products: Repository<Product>,
     @InjectRepository(Stock) private readonly stocks: Repository<Stock>,
     private readonly settings: SettingsService,
+    private readonly media: MediaService,
   ) {}
 
   /** Con el cobro prendido, la óptica sin prueba ni plan vigente sale del portal. */
@@ -317,6 +321,12 @@ export class PublicCatalogService {
         brand: query.brand.trim(),
       });
     }
+    if (query.tryOn) {
+      builder.andWhere(
+        'p."tryOnFrontImageId" IS NOT NULL AND p.kind IN (:...tryOnKinds)',
+        { tryOnKinds: TRY_ON_KINDS },
+      );
+    }
     if (query.minPrice !== undefined) {
       builder.andWhere('p.price >= :minPrice', { minPrice: query.minPrice });
     }
@@ -346,6 +356,7 @@ export class PublicCatalogService {
       this.activeBranches(opticaIds),
       this.stocks.findBy({ productId: In(products.map((p) => p.id)) }),
     ]);
+    const tryOn = await this.media.tryOnImages(tryOnImageIds(products));
     return products.map((product) => {
       const optica = opticas.find((item) => item.id === product.opticaId)!;
       const availability = branches
@@ -377,6 +388,7 @@ export class PublicCatalogService {
         description: product.description,
         price: product.price,
         images: product.imageIds.map((id) => ({ id, url: imageUrl(id) })),
+        tryOn: productTryOn(product, tryOn),
         reservable: product.tracksStock,
         optica: { slug: optica.slug, name: optica.name },
         availability,

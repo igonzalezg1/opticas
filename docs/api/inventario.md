@@ -98,15 +98,68 @@ interface CreateProduct {
   published?: boolean;          // por omisión false
   active?: boolean;             // por omisión true
   imageIds?: string[];          // ids de /media de la misma óptica, máx. 10
+  tryOnFrontImageId?: string | null;  // recorte de frente de /media/try-on; null lo quita
+  tryOnSideImageId?: string | null;   // recorte de perfil de /media/try-on
+  frameWidthMm?: number | null;       // ancho total del frente, 90-180; null = se estima con `size`
   initialStock?: { branchId?: number; quantity: number; minQuantity?: number };
 }
 ```
 
-Respuesta `201` `ProductDetailView`. Errores: `409 SKU_TAKEN`; `400` si algún `imageIds` es de otra óptica o si manda `initialStock` con `tracksStock: false`; `403` si un no dueño manda `cost`.
+Respuesta `201` `ProductDetailView`. Errores: `409 SKU_TAKEN`; `400` si algún `imageIds` es de otra óptica, si un recorte del probador no es de la óptica o no es de esa vista, o si manda `initialStock` con `tracksStock: false`; `403` si un no dueño manda `cost`.
 
 ## PATCH /products/:id
 
 Solo el dueño (`403` al resto). Mismos campos que el alta sin `initialStock`, todos opcionales. Para publicar o retirar del portal: `{ "published": true }`. Un texto vacío en `sku`, `barcode`, `brand`, `model`, `color`, `size`, `material`, `shape` o `description` lo deja en `null`. Mismos errores que el alta. Respuesta `ProductDetailView`.
+
+## Probador virtual
+
+Un armazón o lente de sol (`kind` `frame` o `sunglasses`) se puede probar con la cámara desde el
+portal cuando tiene foto de frente. Las fotos no se suben a `/media`: van a `/media/try-on`, que las
+revisa y regresa el recorte sin fondo. El detalle de un producto las trae en `tryOn`:
+
+```ts
+interface ProductTryOn {
+  ready: boolean;                // tiene foto de frente y es armazón o lente de sol
+  front: TryOnImage | null;
+  side: TryOnImage | null;       // dibuja las varillas; sin ella solo se ve el frente
+  frameWidthMm: number | null;
+}
+
+interface TryOnImage {
+  id: string; url: string;       // WebP con transparencia, recortado al armazón
+  width: number; height: number;
+  view: 'front' | 'side';
+  hingeY: number | null;         // solo de perfil: altura (0-1) donde la varilla se une al frente
+}
+```
+
+### POST /media/try-on
+
+Personal de la óptica. Body `{ data: string; view: 'front' | 'side' }`, con `data` en base64 (máx.
+10 MB). Respuesta `201` `TryOnImage`. Al recorte se le quita el fondo (los lentes transparentes
+quedan transparentes), se endereza si la inclinación es ligera y, de perfil, se voltea para que el
+frente quede a la izquierda.
+
+Si la foto no sirve responde `400` con todos los motivos:
+
+```ts
+{ code: 'TRY_ON_PHOTO_REJECTED'; message: string; issues: { code: TryOnIssue; message: string }[] }
+```
+
+| `TryOnIssue` | Cuándo |
+| --- | --- |
+| `UNREADABLE` | no es una imagen |
+| `TOO_SMALL` | menos de 1000 px por el lado largo o 500 por el corto |
+| `BACKGROUND` | el fondo tiene textura, objetos o no es de un solo color |
+| `LOW_CONTRAST` | el armazón no se distingue del fondo |
+| `CUT_OFF` | el armazón toca alguna orilla |
+| `TOO_FAR` | el armazón ocupa menos del 40 % del ancho |
+| `TILTED` | de frente, inclinado más de 7° |
+| `NOT_FRONTAL` | la foto de frente no es simétrica o no tiene la proporción de un frente |
+| `NOT_SIDE` | la foto de perfil es simétrica (es un frente) o no es alargada |
+| `BLURRY` | desenfocada |
+
+Los umbrales están en `backend/src/media/try-on-photo.ts`.
 
 ## Movimientos de existencias
 

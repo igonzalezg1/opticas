@@ -1,5 +1,5 @@
 import { AppointmentStatus } from './clinic';
-import { ProductGender, ProductImage, ProductKind } from './catalog';
+import { ProductGender, ProductImage, ProductKind, ProductTryOn } from './catalog';
 import { Page } from './models';
 
 export interface PublicBranch {
@@ -58,6 +58,7 @@ export interface PublicProduct {
   description: string | null;
   price: number;
   images: ProductImage[];
+  tryOn: ProductTryOn;
   reservable: boolean;
   optica: { slug: string; name: string };
   availability: ProductBranchAvailability[];
@@ -84,6 +85,8 @@ export interface CatalogFilters {
   branchId: number | null;
   minPrice: number | null;
   maxPrice: number | null;
+  /** Solo lo que se puede probar con la cámara. */
+  tryOn: boolean;
   sort: ProductSort;
 }
 
@@ -97,6 +100,7 @@ export interface CatalogQuery {
   branchId?: number;
   minPrice?: number;
   maxPrice?: number;
+  tryOn?: boolean;
   sort?: ProductSort;
   page?: number;
   limit?: number;

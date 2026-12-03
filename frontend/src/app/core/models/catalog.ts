@@ -31,6 +31,34 @@ export interface ProductImage {
   url: string;
 }
 
+export const TRY_ON_VIEWS = ['front', 'side'] as const;
+/** De frente (lo que se ve puesto) o de perfil (la varilla). */
+export type TryOnView = (typeof TRY_ON_VIEWS)[number];
+
+/** Recorte sin fondo que el API prepara para el probador virtual. */
+export interface TryOnImage extends ProductImage {
+  width: number;
+  height: number;
+  view: TryOnView;
+  /** Solo de perfil: altura (0 a 1) donde la varilla se une al frente. */
+  hingeY: number | null;
+}
+
+export interface ProductTryOn {
+  /** Tiene foto de frente válida: se puede probar con la cámara. */
+  ready: boolean;
+  front: TryOnImage | null;
+  side: TryOnImage | null;
+  /** Ancho total del frente en milímetros; `null` si se estima con el calibre. */
+  frameWidthMm: number | null;
+}
+
+/** Motivo por el que el API rechazó una foto del probador (`TRY_ON_PHOTO_REJECTED`). */
+export interface TryOnPhotoIssue {
+  code: string;
+  message: string;
+}
+
 export interface StockView {
   branchId: number;
   quantity: number;
@@ -60,6 +88,7 @@ export interface ProductView {
   published: boolean;
   active: boolean;
   images: ProductImage[];
+  tryOn: ProductTryOn;
   stock: StockView;
   totalQuantity: number;
   totalAvailable: number;
@@ -106,6 +135,9 @@ export interface ProductPayload {
   published?: boolean;
   active?: boolean;
   imageIds?: string[];
+  tryOnFrontImageId?: string | null;
+  tryOnSideImageId?: string | null;
+  frameWidthMm?: number | null;
 }
 
 export interface CreateProductPayload extends ProductPayload {

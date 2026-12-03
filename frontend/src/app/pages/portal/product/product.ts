@@ -20,6 +20,7 @@ import {
   productAvailability,
   productTitle,
 } from '../../../core/utils/portal';
+import { tryOnSetup } from '../../../core/utils/try-on';
 import { ErrorNote } from '../../../shared/components/error-note/error-note';
 import { Icon } from '../../../shared/components/icon/icon';
 import { Modal } from '../../../shared/components/modal/modal';
@@ -27,6 +28,7 @@ import { PortalContactForm } from '../../../shared/components/portal-contact-for
 import { PortalStock } from '../../../shared/components/portal-stock/portal-stock';
 import { PortalReserve } from '../../../shared/components/portal-reserve/portal-reserve';
 import { ProductGallery } from '../../../shared/components/product-gallery/product-gallery';
+import { TryOn } from '../../../shared/components/try-on/try-on';
 
 @Component({
   selector: 'app-portal-product',
@@ -39,6 +41,7 @@ import { ProductGallery } from '../../../shared/components/product-gallery/produ
     PortalReserve,
     PortalStock,
     ProductGallery,
+    TryOn,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './product.html',
@@ -66,6 +69,7 @@ export class PortalProductPage {
   protected readonly notFound = signal(false);
   protected readonly reserving = signal(false);
   protected readonly asking = signal(false);
+  protected readonly trying = signal(false);
 
   protected readonly availability = computed(() => {
     const product = this.product();
@@ -78,6 +82,11 @@ export class PortalProductPage {
   protected readonly canReserve = computed(
     () => !!this.product()?.reservable && this.availability() !== 'out',
   );
+
+  protected readonly tryOn = computed(() => {
+    const product = this.product();
+    return product ? tryOnSetup(product) : null;
+  });
 
   protected readonly specs = computed(() => {
     const product = this.product();

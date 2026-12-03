@@ -18,7 +18,15 @@ import { PortalStock } from '../portal-stock/portal-stock';
       [routerLink]="['/lentes', product().id]"
       class="card card-hover block h-full overflow-hidden"
     >
-      <div class="aspect-[4/3] bg-surface">
+      <div class="relative aspect-[4/3] bg-surface">
+        @if (product().tryOn.ready) {
+          <span
+            class="absolute top-3 left-3 flex items-center gap-1 rounded-full bg-brand px-2.5 py-1 text-[12px] font-bold text-white shadow-sm"
+          >
+            <app-icon name="face-smile" class="size-4" />
+            {{ t('portal.card.tryOn') }}
+          </span>
+        }
         @if (cover(); as src) {
           <img
             [src]="src"

@@ -46,6 +46,7 @@ export const emptyFilters = (): CatalogFilters => ({
   branchId: null,
   minPrice: null,
   maxPrice: null,
+  tryOn: false,
   sort: 'recent',
 });
 
@@ -71,6 +72,7 @@ export function filtersFromParams(get: (key: string) => string | null): CatalogF
     branchId: Number.isInteger(branchId) && branchId > 0 ? branchId : null,
     minPrice: amount(get('minPrice')),
     maxPrice: amount(get('maxPrice')),
+    tryOn: get('tryOn') === '1',
     sort: SORTS.find((item) => item === sort) ?? 'recent',
   };
 }
@@ -87,6 +89,7 @@ export function filtersToParams(filters: CatalogFilters): Record<string, string 
     branchId: filters.branchId ? String(filters.branchId) : null,
     minPrice: filters.minPrice === null ? null : String(filters.minPrice),
     maxPrice: filters.maxPrice === null ? null : String(filters.maxPrice),
+    tryOn: filters.tryOn ? '1' : null,
     sort: filters.sort === 'recent' ? null : filters.sort,
   };
 }
@@ -102,6 +105,7 @@ export function filtersToQuery(filters: CatalogFilters): CatalogQuery {
     branchId: filters.branchId ?? undefined,
     minPrice: filters.minPrice ?? undefined,
     maxPrice: filters.maxPrice ?? undefined,
+    tryOn: filters.tryOn || undefined,
     sort: filters.sort,
   };
 }
@@ -116,6 +120,7 @@ export function activeFilterCount(filters: CatalogFilters): number {
     filters.branchId,
     filters.minPrice,
     filters.maxPrice,
+    filters.tryOn || null,
   ].filter((value) => value !== '' && value !== null).length;
 }
 

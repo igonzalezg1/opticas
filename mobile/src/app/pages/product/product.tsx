@@ -14,6 +14,7 @@ import {
   ProductImage,
   ProductKind,
   ProductPayload,
+  TryOnImage,
 } from '../../core/models/catalog';
 import { Branch } from '../../core/models/models';
 import { api } from '../../core/services/api';
@@ -24,6 +25,7 @@ import { RootStackParamList } from '../../core/services/navigation';
 import { useToasts } from '../../core/services/toast';
 import { parseAmount, ProductFormError, validateProductForm } from '../../core/utils/catalog';
 import { apiErrorCode, apiErrorMessage, apiErrorStatus } from '../../core/utils/format';
+import { parseFrameWidth, TRY_ON_KINDS } from '../../core/utils/try-on';
 import { AppText } from '../../shared/components/app-text/app-text';
 import { Badge } from '../../shared/components/badge/badge';
 import { Button } from '../../shared/components/button/button';
@@ -34,6 +36,7 @@ import { Icon } from '../../shared/components/icon/icon';
 import { PageHeader } from '../../shared/components/page-header/page-header';
 import { ProductMovementRow } from '../../shared/components/product-movement-row/product-movement-row';
 import { ProductPhotos } from '../../shared/components/product-photos/product-photos';
+import { TryOnPhotos } from '../../shared/components/try-on-photos/try-on-photos';
 import {
   ProductStockDialog,
   StockChange,
@@ -142,6 +145,9 @@ export function ProductPage() {
   const [form, setForm] = useState<FormModel>(emptyForm);
   const [product, setProduct] = useState<ProductDetailView | null>(null);
   const [images, setImages] = useState<ProductImage[]>([]);
+  const [tryOnFront, setTryOnFront] = useState<TryOnImage | null>(null);
+  const [tryOnSide, setTryOnSide] = useState<TryOnImage | null>(null);
+  const [frameWidth, setFrameWidth] = useState('');
   const [branches, setBranches] = useState<Branch[]>([]);
   const [movements, setMovements] = useState<MovementView[]>([]);
   const [opticaPublished, setOpticaPublished] = useState(true);
@@ -181,6 +187,9 @@ export function ProductPage() {
   const apply = (detail: ProductDetailView) => {
     setProduct(detail);
     setImages(detail.images);
+    setTryOnFront(detail.tryOn.front);
+    setTryOnSide(detail.tryOn.side);
+    setFrameWidth(detail.tryOn.frameWidthMm === null ? '' : String(detail.tryOn.frameWidthMm));
     setForm(formOf(detail));
   };
 
@@ -242,6 +251,9 @@ export function ProductPage() {
       published: form.published,
       active: form.active,
       imageIds: images.map((image) => image.id),
+      tryOnFrontImageId: tryOnFront?.id ?? null,
+      tryOnSideImageId: tryOnSide?.id ?? null,
+      frameWidthMm: parseFrameWidth(frameWidth) ?? null,
     };
     if (form.gender) result.gender = form.gender;
     if (isNew) result.tracksStock = form.tracksStock;
@@ -275,7 +287,7 @@ export function ProductPage() {
       canEditCost
     );
     setErrors(found);
-    if (found.length > 0) {
+    if (found.length > 0 || parseFrameWidth(frameWidth) === undefined) {
       setFormError(t('inventory.form.errors.required'));
       return;
     }
@@ -660,6 +672,9 @@ export function ProductPage() {
 
                 <Card style={styles.section}>
                   <AppText variant="h3">{t('inventory.form.sections.photos')}</AppText>
+                  <AppText variant="small" style={styles.hint}>
+                    {t('inventory.form.photosTip')}
+                  </AppText>
                   <ProductPhotos
                     images={images}
                     productName={form.name}
@@ -667,6 +682,22 @@ export function ProductPage() {
                     onChange={setImages}
                   />
                 </Card>
+
+                {TRY_ON_KINDS.includes(form.kind) ? (
+                  <Card style={styles.section}>
+                    <TryOnPhotos
+                      productName={form.name}
+                      size={form.size}
+                      editable={canEdit}
+                      front={tryOnFront}
+                      side={tryOnSide}
+                      frameWidth={frameWidth}
+                      onFront={setTryOnFront}
+                      onSide={setTryOnSide}
+                      onFrameWidth={setFrameWidth}
+                    />
+                  </Card>
+                ) : null}
 
                 <ErrorNote message={formError} />
                 {canEdit ? (

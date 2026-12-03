@@ -19,6 +19,11 @@ export const portalRoutes: Routes = [
     loadComponent: () => import('./portal/product/product').then((m) => m.PortalProductPage),
   },
   {
+    path: 'probador',
+    title: 'tryOn',
+    loadComponent: () => import('./portal/try-on/try-on').then((m) => m.PortalTryOnPage),
+  },
+  {
     path: 'opticas',
     title: 'opticas',
     loadComponent: () => import('./portal/opticas/opticas').then((m) => m.PortalOpticasPage),

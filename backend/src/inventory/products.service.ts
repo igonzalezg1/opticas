@@ -12,6 +12,7 @@ import type { AuthUser } from '../common/auth';
 import { opticaOf } from '../common/optica-staff';
 import { Page, pageOf, toPage } from '../common/pagination';
 import { imageUrl, MediaService } from '../media/media.service';
+import type { TryOnImage } from '../media/media.service';
 import { UserRole } from '../users/user.entity';
 import {
   CreateProductDto,
@@ -22,6 +23,8 @@ import { likePattern } from './like';
 import { Product } from './product.entity';
 import { Stock } from './stock.entity';
 import { StockService } from './stock.service';
+import { productTryOn, tryOnImageIds } from './try-on';
+import type { ProductTryOn } from './try-on';
 
 export interface StockView {
   branchId: number;
@@ -51,6 +54,7 @@ export interface ProductView {
   published: boolean;
   active: boolean;
   images: { id: string; url: string }[];
+  tryOn: ProductTryOn;
   stock: StockView;
   totalQuantity: number;
   totalAvailable: number;
@@ -110,9 +114,10 @@ export class ProductsService {
           ...(user.branchId ? { branchId: user.branchId } : {}),
         })
       : [];
+    const tryOn = await this.media.tryOnImages(tryOnImageIds(products));
     return products.map((product) => {
       const own = rows.filter((row) => row.productId === product.id);
-      return this.toView(user, product, own, branchId);
+      return this.toView(user, product, own, branchId, tryOn);
     });
   }
 
@@ -121,6 +126,7 @@ export class ProductsService {
     product: Product,
     rows: Stock[],
     branchId: number,
+    tryOn: Map<string, TryOnImage>,
   ): ProductView {
     const view: ProductView = {
       id: product.id,
@@ -141,6 +147,7 @@ export class ProductsService {
       published: product.published,
       active: product.active,
       images: product.imageIds.map((id) => ({ id, url: imageUrl(id) })),
+      tryOn: productTryOn(product, tryOn),
       stock: stockView(
         branchId,
         rows.find((row) => row.branchId === branchId),
@@ -221,7 +228,13 @@ export class ProductsService {
       productId: id,
       ...(user.branchId ? { branchId: user.branchId } : {}),
     });
-    const view = this.toView(user, product, rows, branch.id);
+    const view = this.toView(
+      user,
+      product,
+      rows,
+      branch.id,
+      await this.media.tryOnImages(tryOnImageIds([product])),
+    );
     const branches = await this.branches.list(user);
     return {
       ...view,
@@ -243,6 +256,7 @@ export class ProductsService {
     const opticaId = opticaOf(user);
     this.assertCostAllowed(user, dto.cost);
     await this.media.assertOwned(opticaId, dto.imageIds ?? []);
+    await this.assertTryOn(opticaId, dto);
     const tracksStock = dto.tracksStock ?? true;
     if (dto.initialStock && !tracksStock) {
       throw new BadRequestException('Este producto no lleva existencias');
@@ -274,6 +288,9 @@ export class ProductsService {
             published: dto.published ?? false,
             active: dto.active ?? true,
             imageIds: dto.imageIds ?? [],
+            tryOnFrontImageId: dto.tryOnFrontImageId ?? null,
+            tryOnSideImageId: dto.tryOnSideImageId ?? null,
+            frameWidthMm: dto.frameWidthMm ?? null,
           }),
         );
         if (initial && branch) {
@@ -312,6 +329,11 @@ export class ProductsService {
       await this.media.assertOwned(opticaOf(user), dto.imageIds);
       product.imageIds = dto.imageIds;
     }
+    await this.assertTryOn(opticaOf(user), dto);
+    for (const key of ['tryOnFrontImageId', 'tryOnSideImageId'] as const) {
+      if (dto[key] !== undefined) product[key] = dto[key];
+    }
+    if (dto.frameWidthMm !== undefined) product.frameWidthMm = dto.frameWidthMm;
     if (dto.kind !== undefined) product.kind = dto.kind;
     if (dto.name !== undefined) product.name = dto.name.trim();
     if (dto.price !== undefined) product.price = dto.price;
@@ -335,6 +357,18 @@ export class ProductsService {
     }
     await this.persist(() => this.products.save(product));
     return this.detail(user, id);
+  }
+
+  private async assertTryOn(
+    opticaId: number,
+    dto: UpdateProductDto,
+  ): Promise<void> {
+    if (dto.tryOnFrontImageId) {
+      await this.media.assertTryOn(opticaId, dto.tryOnFrontImageId, 'front');
+    }
+    if (dto.tryOnSideImageId) {
+      await this.media.assertTryOn(opticaId, dto.tryOnSideImageId, 'side');
+    }
   }
 
   private assertCostAllowed(user: AuthUser, cost: number | undefined) {

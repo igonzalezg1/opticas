@@ -27,7 +27,13 @@
           <div class="mt-4 grid gap-4 sm:grid-cols-2">
             <div>
               <label class="field-label" for="pf-kind">{{ t('inventory.form.kind') }}</label>
-              <select id="pf-kind" class="field" name="kind" [(ngModel)]="form.kind">
+              <select
+                id="pf-kind"
+                class="field"
+                name="kind"
+                [(ngModel)]="form.kind"
+                (ngModelChange)="kind.set($event)"
+              >
                 @for (kind of kinds; track kind) {
                   <option [value]="kind">{{ t('portal.kindsOne.' + kind) }}</option>
                 }
@@ -377,6 +383,7 @@
         <section class="card p-5 sm:p-6" aria-labelledby="sec-photos">
           <h2 id="sec-photos" class="h-app-3">{{ t('inventory.form.sections.photos') }}</h2>
           <p class="text-small mt-1 text-muted">{{ t('inventory.form.photosHint') }}</p>
+          <p class="text-small mt-1 text-muted">{{ t('inventory.form.photosTip') }}</p>
           @if (images().length > 0) {
             <ul class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
               @for (photo of images(); track photo.id; let index = $index; let last = $last) {
@@ -452,6 +459,19 @@
             </label>
           }
         </section>
+
+        @if (canTryOn()) {
+          <section class="card p-5 sm:p-6" aria-labelledby="sec-try-on">
+            <app-try-on-photos
+              [name]="form.name"
+              [size]="form.size"
+              [canEdit]="canEdit()"
+              [(front)]="tryOnFront"
+              [(side)]="tryOnSide"
+              [(frameWidth)]="frameWidth"
+            />
+          </section>
+        }
       </fieldset>
 
       <app-error-note [message]="formError()" />

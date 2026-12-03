@@ -92,6 +92,18 @@ export class Product {
   @Column({ type: 'uuid', array: true, default: () => "'{}'" })
   imageIds: string[];
 
+  /** Recorte de frente para el probador virtual (id de `images`); con él ya se puede probar. */
+  @Column({ type: 'uuid', nullable: true })
+  tryOnFrontImageId: string | null;
+
+  /** Recorte de perfil: dibuja las varillas en el probador. */
+  @Column({ type: 'uuid', nullable: true })
+  tryOnSideImageId: string | null;
+
+  /** Ancho total del frente en milímetros; sin él se estima con el calibre (`size`). */
+  @Column({ type: 'int', nullable: true })
+  frameWidthMm: number | null;
+
   @Column({ default: true })
   active: boolean;
 

@@ -3,6 +3,7 @@ export const titles = {
   opticas: 'Ópticas · Nítido',
   optica: 'Óptica · Nítido',
   product: 'Lentes · Nítido',
+  tryOn: 'Probador virtual · Nítido',
   myReservations: 'Mis apartados · Nítido',
   forOpticas: 'Nítido para ópticas · El sistema completo para tu óptica',
   terms: 'Términos y Condiciones · Nítido',

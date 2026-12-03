@@ -41,6 +41,7 @@ interface PublicProduct {
   description: string | null;
   price: number;
   images: { id: string; url: string }[];
+  tryOn: ProductTryOn;        // probador virtual, ver inventario.md; `ready` = se puede probar
   reservable: boolean;        // false: no se aparta en línea (servicios y productos sin existencias)
   optica: { slug: string; name: string };
   availability: {                // sucursales activas
@@ -69,7 +70,7 @@ Para los filtros. Respuesta:
 `PublicOpticaProfile`.
 
 ### GET /public/opticas/:slug/products
-Query: `q` (nombre, marca o modelo), `kind`, `brand` (sin distinguir mayúsculas), `gender`, `branchId` (solo lo que hay en esa sucursal), `minPrice`, `maxPrice`, `sort` (`recent` por omisión, `price_asc`, `price_desc`), `page`, `limit`. Respuesta `Page<PublicProduct>`.
+Query: `q` (nombre, marca o modelo), `kind`, `brand` (sin distinguir mayúsculas), `gender`, `branchId` (solo lo que hay en esa sucursal), `minPrice`, `maxPrice`, `tryOn` (`true`: solo lo que tiene probador virtual), `sort` (`recent` por omisión, `price_asc`, `price_desc`), `page`, `limit`. Respuesta `Page<PublicProduct>`.
 
 ### GET /public/opticas/:slug/brands
 `string[]`, marcas con productos publicados, ordenadas.

@@ -63,6 +63,25 @@
             <app-portal-stock [status]="availability()" [available]="product.totalAvailable" />
           </p>
 
+          @if (tryOn()) {
+            <button
+              type="button"
+              class="mt-6 flex w-full cursor-pointer items-center gap-4 rounded-2xl border border-brand/25 bg-brand/5 p-4 text-left transition-colors duration-150 hover:bg-brand/10"
+              (click)="trying.set(true)"
+            >
+              <span
+                class="flex size-12 shrink-0 items-center justify-center rounded-full bg-brand text-white"
+              >
+                <app-icon name="face-smile" class="size-6" />
+              </span>
+              <span class="min-w-0">
+                <span class="block text-[17px] font-bold">{{ t('portal.product.tryOn') }}</span>
+                <span class="block text-[15px] text-muted">{{ t('portal.product.tryOnHint') }}</span>
+              </span>
+              <app-icon name="chevron-right" class="ml-auto size-5 shrink-0 text-muted" />
+            </button>
+          }
+
           <div class="mt-6 flex flex-col gap-3 sm:flex-row">
             @if (canReserve()) {
               <button type="button" class="btn btn-primary" (click)="reserving.set(true)">
@@ -147,6 +166,15 @@
       (outOfStock)="refreshAvailability()"
       (askInstead)="askInstead()"
     />
+
+    @if (tryOn(); as setup) {
+      <app-try-on
+        [open]="trying()"
+        [setup]="setup"
+        [name]="heading()"
+        (closed)="trying.set(false)"
+      />
+    }
 
     <app-modal
       [open]="asking()"

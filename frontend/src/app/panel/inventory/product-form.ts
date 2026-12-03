@@ -21,6 +21,7 @@ import {
   ProductImage,
   ProductKind,
   ProductPayload,
+  TryOnImage,
 } from '../../core/models/catalog';
 import { Branch } from '../../core/models/models';
 import { Api } from '../../core/services/api';
@@ -39,10 +40,12 @@ import {
 import { sessionWhen } from '../../core/utils/dates';
 import { apiErrorCode, apiErrorMessage, apiErrorStatus } from '../../core/utils/format';
 import { readImageFile } from '../../core/utils/images';
+import { parseFrameWidth, TRY_ON_KINDS } from '../../core/utils/try-on';
 import { ErrorNote } from '../../shared/components/error-note/error-note';
 import { Checkbox } from '../../shared/components/checkbox/checkbox';
 import { Icon } from '../../shared/components/icon/icon';
 import { StockChange, StockDialog, StockMode } from './stock-dialog';
+import { TryOnPhotos } from './try-on-photos';
 
 const MAX_PHOTOS = 10;
 
@@ -94,7 +97,7 @@ const emptyForm = (): FormModel => ({
 
 @Component({
   selector: 'app-product-form',
-  imports: [FormsModule, RouterLink, Checkbox, ErrorNote, Icon, StockDialog],
+  imports: [FormsModule, RouterLink, Checkbox, ErrorNote, Icon, StockDialog, TryOnPhotos],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './product-form.html',
 })
@@ -129,6 +132,11 @@ export class ProductFormPage {
   protected form = emptyForm();
   protected readonly product = signal<ProductDetailView | null>(null);
   protected readonly images = signal<ProductImage[]>([]);
+  protected readonly tryOnFront = signal<TryOnImage | null>(null);
+  protected readonly tryOnSide = signal<TryOnImage | null>(null);
+  protected readonly frameWidth = signal('');
+  protected readonly kind = signal<ProductKind>('frame');
+  protected readonly canTryOn = computed(() => TRY_ON_KINDS.includes(this.kind()));
   protected readonly branches = signal<Branch[]>([]);
   protected readonly movements = signal<MovementView[]>([]);
   protected readonly opticaPublished = signal(true);
@@ -190,6 +198,10 @@ export class ProductFormPage {
         this.form.initialBranchId =
           this.auth.user()?.branchId ?? branches.find((branch) => branch.active)?.id ?? 0;
         this.images.set([]);
+        this.tryOnFront.set(null);
+        this.tryOnSide.set(null);
+        this.frameWidth.set('');
+        this.kind.set(this.form.kind);
         this.product.set(null);
       } else {
         const product = await this.catalog.product(id);
@@ -217,6 +229,12 @@ export class ProductFormPage {
   private apply(product: ProductDetailView): void {
     this.product.set(product);
     this.images.set(product.images);
+    this.tryOnFront.set(product.tryOn.front);
+    this.tryOnSide.set(product.tryOn.side);
+    this.frameWidth.set(
+      product.tryOn.frameWidthMm === null ? '' : String(product.tryOn.frameWidthMm),
+    );
+    this.kind.set(product.kind);
     this.form = {
       kind: product.kind,
       name: product.name,
@@ -303,7 +321,7 @@ export class ProductFormPage {
       this.canEditCost(),
     );
     this.errors.set(errors);
-    if (errors.length > 0) {
+    if (errors.length > 0 || parseFrameWidth(this.frameWidth()) === undefined) {
       this.formError.set(t('inventory.form.errors.required'));
       return;
     }
@@ -368,6 +386,9 @@ export class ProductFormPage {
       published: form.published,
       active: form.active,
       imageIds: this.images().map((image) => image.id),
+      tryOnFrontImageId: this.tryOnFront()?.id ?? null,
+      tryOnSideImageId: this.tryOnSide()?.id ?? null,
+      frameWidthMm: parseFrameWidth(this.frameWidth()) ?? null,
     };
     if (form.gender) payload.gender = form.gender;
     if (this.isNew()) payload.tracksStock = form.tracksStock;

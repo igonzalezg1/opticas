@@ -48,6 +48,7 @@ export const portal = {
   },
   card: {
     photoAlt: '{{ name }}, de {{ optica }}',
+    tryOn: 'Pruébatelos',
     branches: { one: '1 sucursal', other: '{{ count }} sucursales' },
   },
   gallery: {
@@ -86,6 +87,7 @@ export const portal = {
     minPrice: 'Mínimo',
     maxPrice: 'Máximo',
     sort: 'Ordenar',
+    tryOn: 'Con probador virtual',
     clear: 'Quitar filtros',
   },
   catalog: {
@@ -183,6 +185,8 @@ export const portal = {
     catalog: 'Lentes',
     ivaIncluded: 'IVA incluido',
     reserve: 'Apartar',
+    tryOn: 'Probármelos',
+    tryOnHint: 'Míralos puestos con tu cámara, a tamaño real.',
     ask: 'Preguntar por este modelo',
     askTitle: 'Pregunta por este modelo',
     noPayment: 'No pagas en línea. Lo apartas ahora y pagas en la óptica.',
@@ -201,6 +205,31 @@ export const portal = {
       shape: 'Forma',
       gender: 'Para',
     },
+  },
+  tryOn: {
+    title: 'Probador virtual',
+    close: 'Cerrar probador',
+    loading: 'Preparando el probador…',
+    askCamera: 'Permite el uso de la cámara para verte con los lentes.',
+    noFace: 'Pon tu cara de frente a la cámara, con buena luz.',
+    tip: 'Gira un poco la cabeza para verlos de lado.',
+    privacy: 'La imagen de tu cámara no sale de tu dispositivo ni se guarda.',
+    approximate: 'El tamaño es aproximado: la óptica no capturó la medida de este armazón.',
+    capture: 'Tomar foto',
+    download: 'Descargar',
+    share: 'Compartir',
+    retake: 'Seguir probando',
+    photoName: 'nitido-{{ name }}.jpg',
+    shareText: 'Así me veo con {{ name }}.',
+    errors: {
+      denied:
+        'No tenemos permiso para usar la cámara. Actívalo en los ajustes del navegador y vuelve a intentar.',
+      noCamera: 'No encontramos una cámara en este dispositivo.',
+      unsupported: 'Este navegador no puede abrir el probador. Prueba con Chrome o Safari actualizados.',
+      failed: 'No pudimos abrir el probador. Revisa tu conexión y vuelve a intentar.',
+      invalidLink: 'Este enlace del probador no es válido.',
+    },
+    retry: 'Reintentar',
   },
   contact: {
     name: 'Tu nombre',

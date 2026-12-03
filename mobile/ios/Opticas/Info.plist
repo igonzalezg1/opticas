@@ -34,7 +34,7 @@
 		<true/>
 	</dict>
 	<key>NSCameraUsageDescription</key>
-	<string>Nítido usa la cámara para tomar la foto de un producto o el logo de tu óptica.</string>
+	<string>Nítido usa la cámara para tomar la foto de un producto o el logo de tu óptica y para el probador virtual de lentes.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string></string>
 	<key>NSPhotoLibraryUsageDescription</key>

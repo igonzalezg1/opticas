@@ -70,6 +70,10 @@ Voz directa, sin emojis, sin cifras inventadas.
   aviso nuevo, documenta su tipo y destino en `docs/api/notificaciones.md`.
 - Una receta capturada a mano en una venta exige el archivo de la receta firmada
   (`/api/files`, privado: solo el personal de esa óptica).
+- Probador virtual: la óptica sube una foto de frente y una de perfil del armazón
+  (`POST /media/try-on`, que las valida y les quita el fondo) y el portal las dibuja sobre la cara
+  con la cámara (`shared/components/try-on`, MediaPipe + three.js, todo en el dispositivo). La app
+  abre ese mismo probador en un WebView (`/probador`); no hay una versión nativa.
 - `backend/src/core` es global: repositorios de todas las entidades y los servicios transversales.
   Las existencias solo se tocan con `StockService`, dentro de una transacción.
 - Cada área tiene su servicio del API y sus modelos con el mismo nombre en la web y en la app:

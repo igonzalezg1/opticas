@@ -20,6 +20,7 @@ import {
   User,
   VerifyResponse,
 } from '../models/models';
+import { TryOnImage, TryOnView } from '../models/catalog';
 import { apiClient } from './api-client';
 
 /** La app recibe el token en el cuerpo de la respuesta; la web lo recibe en una cookie. */
@@ -101,6 +102,10 @@ export const api = {
 
   /** `data` es la imagen en base64 (con o sin prefijo `data:`). */
   uploadImage: (data: string) => apiClient.post<StoredImage>('/media', { data }),
+
+  /** Foto para el probador virtual; el API la revisa y responde 400 con los motivos si no sirve. */
+  uploadTryOnImage: (data: string, view: TryOnView) =>
+    apiClient.post<TryOnImage>('/media/try-on', { data, view }),
 
   plans: () => apiClient.get<PlanCatalog>('/billing/plans'),
 

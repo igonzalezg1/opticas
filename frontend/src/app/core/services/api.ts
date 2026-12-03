@@ -21,6 +21,7 @@ import {
   User,
   VerifyResponse,
 } from '../models/models';
+import { TryOnImage, TryOnView } from '../models/catalog';
 import { ApiClient } from './api-client';
 
 /** Cuenta, óptica, sucursales, personal, imágenes y plan: lo que comparten todas las áreas. */
@@ -101,6 +102,10 @@ export class Api {
 
   /** `data` es la imagen en base64 (con o sin prefijo `data:`). */
   readonly uploadImage = (data: string) => this.client.post<StoredImage>('/media', { data });
+
+  /** Foto para el probador virtual; el API la revisa y responde 400 con los motivos si no sirve. */
+  readonly uploadTryOnImage = (data: string, view: TryOnView) =>
+    this.client.post<TryOnImage>('/media/try-on', { data, view });
 
   readonly plans = () => this.client.get<PlanCatalog>('/billing/plans');
 

@@ -122,6 +122,8 @@ export const inventory = {
     opticaHidden: 'Tu óptica aún no está publicada, así que este producto no se verá en el portal.',
     opticaHiddenLink: 'Publicar mi óptica',
     photosHint: 'La primera foto es la portada. Hasta 10 fotos.',
+    photosTip:
+      'Se vende mejor con varios ángulos: de frente, tres cuartos, de perfil, un detalle de la bisagra y puesto en una persona.',
     addPhotos: 'Agregar fotos',
     uploading: 'Subiendo…',
     cover: 'Portada',
@@ -144,6 +146,57 @@ export const inventory = {
     notFound: 'No encontramos este producto',
     notFoundText: 'Pudo haberse eliminado o ser de otra óptica.',
     readOnly: 'Tu puesto puede ver el producto, pero no cambiarlo.',
+  },
+  tryOn: {
+    title: 'Probador virtual',
+    lead: 'Con estas fotos la gente se prueba el armazón con la cámara desde el portal. La de frente es la que lo activa; la de perfil dibuja las varillas.',
+    onlyFrames: 'El probador es solo para armazones y lentes de sol.',
+    ready: 'Probador listo',
+    missing: 'Falta la foto de frente',
+    badge: 'Probador',
+    views: {
+      front: 'De frente',
+      side: 'De perfil',
+    },
+    required: 'Necesaria',
+    optional: 'Recomendada',
+    upload: 'Subir foto',
+    replace: 'Cambiar',
+    remove: 'Quitar',
+    checking: 'Revisando la foto…',
+    accepted: 'Foto aceptada',
+    rejectedTitle: 'Esta foto no sirve para el probador',
+    cutoutAlt: {
+      front: 'Recorte de frente de {{ name }}',
+      side: 'Recorte de perfil de {{ name }}',
+    },
+    guideTitle: 'Cómo tomar las fotos',
+    guide: {
+      front: [
+        'Justo de frente, con la cámara a la altura del armazón.',
+        'Varillas abiertas, hacia atrás; que no se vean por los lados.',
+        'Derecho y completo, ocupando casi todo el ancho de la foto.',
+      ],
+      side: [
+        'De perfil, con la varilla a lo largo de la foto.',
+        'El armazón completo, de la bisagra a la punta de la varilla.',
+        'Da igual de qué lado quede el frente.',
+      ],
+      both: [
+        'Fondo liso de un solo color que contraste: blanco para armazones oscuros, gris o de color para los claros o transparentes.',
+        'Buena luz, sin sombras duras ni reflejos. Sin etiquetas, cordones ni estuche.',
+        'Enfocada y de al menos 1000 px por lado largo. La del teléfono basta.',
+      ],
+    },
+    frameWidth: 'Ancho total del frente (mm)',
+    frameWidthHint:
+      'De bisagra a bisagra, medido con regla. Con él los lentes se ven del tamaño real en la cara.',
+    frameWidthEstimated: 'Si lo dejas vacío usamos {{ width }} mm, calculado con el calibre.',
+    frameWidthDefault:
+      'Si lo dejas vacío y sin calibre, usamos un armazón promedio de {{ width }} mm.',
+    frameWidthError: 'Escribe un ancho entre {{ min }} y {{ max }} mm, sin decimales.',
+    preview: 'Probar con la cámara',
+    previewHint: 'Así lo verá la gente en el portal.',
   },
   byBranch: {
     title: 'Existencia por sucursal',
