@@ -16,6 +16,13 @@ export const MAX_CODE_ATTEMPTS = 5;
 /** Tiempo mínimo entre dos códigos que pide la persona (no el administrador) para su cuenta. */
 const COOLDOWN_MS = 60_000;
 const SELF_SERVICE = [AccountCodePurpose.Reset, AccountCodePurpose.Verify];
+/**
+ * Con tantos intentos en un día, la cuenta espera más entre código y código: pedir uno nuevo
+ * cada minuto para seguir probando deja de servir para adivinarlo.
+ */
+export const DAILY_ATTEMPTS_BEFORE_SLOWDOWN = 15;
+const SLOW_COOLDOWN_MS = 60 * 60_000;
+const DAY_MS = 24 * 60 * 60_000;
 
 const LIFETIME_MS: Record<AccountCodePurpose, number> = {
   [AccountCodePurpose.Reset]: 15 * 60_000,
@@ -58,7 +65,9 @@ export class AccountCodesService {
         where: {
           userId: user.id,
           purpose: In(SELF_SERVICE),
-          createdAt: MoreThan(new Date(Date.now() - COOLDOWN_MS)),
+          createdAt: MoreThan(
+            new Date(Date.now() - (await this.cooldownFor(user.id))),
+          ),
         },
       });
       if (recent) return false;
@@ -140,12 +149,25 @@ export class AccountCodesService {
       : null;
     if (!user || !current) throw new BadRequestException(INVALID_CODE);
 
+    // El intento se cuenta en la misma sentencia que lo admite: varias peticiones a la vez no
+    // pueden probar más códigos que el tope.
+    const counted = await this.codes
+      .createQueryBuilder()
+      .update(AccountCode)
+      .set({ attempts: () => 'attempts + 1' })
+      .where('id = :id AND "usedAt" IS NULL AND attempts < :max', {
+        id: current.id,
+        max: MAX_CODE_ATTEMPTS,
+      })
+      .returning('attempts')
+      .execute();
+    if (!counted.affected) throw new BadRequestException(INVALID_CODE);
+    const [{ attempts }] = counted.raw as { attempts: number }[];
+
     if (!this.matches(code, current.codeHash)) {
-      const attempts = current.attempts + 1;
-      await this.codes.update(current.id, {
-        attempts,
-        usedAt: attempts >= MAX_CODE_ATTEMPTS ? new Date() : null,
-      });
+      if (attempts >= MAX_CODE_ATTEMPTS) {
+        await this.codes.update(current.id, { usedAt: new Date() });
+      }
       throw new BadRequestException(
         attempts >= MAX_CODE_ATTEMPTS
           ? 'Demasiados intentos con este código. Pide uno nuevo.'
@@ -153,8 +175,22 @@ export class AccountCodesService {
       );
     }
 
-    await this.codes.update(current.id, { usedAt: new Date() });
+    const used = await this.codes.update(
+      { id: current.id, usedAt: IsNull() },
+      { usedAt: new Date() },
+    );
+    if (!used.affected) throw new BadRequestException(INVALID_CODE);
     return user;
+  }
+
+  private async cooldownFor(userId: number): Promise<number> {
+    const attempts = await this.codes.sum('attempts', {
+      userId,
+      createdAt: MoreThan(new Date(Date.now() - DAY_MS)),
+    });
+    return (attempts ?? 0) >= DAILY_ATTEMPTS_BEFORE_SLOWDOWN
+      ? SLOW_COOLDOWN_MS
+      : COOLDOWN_MS;
   }
 
   private hash(code: string): string {

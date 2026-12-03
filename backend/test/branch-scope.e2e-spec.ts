@@ -489,6 +489,21 @@ describe('Personal de una sola sucursal (e2e)', () => {
         .get(`/api/files/${upload.body.id}`)
         .set(bearer(sellerB.token))
         .expect(404);
+
+      const attached = await http()
+        .post('/api/sales')
+        .set(bearer(sellerB.token))
+        .send({
+          status: 'quote',
+          items: [{ productId, quantity: 1 }],
+          prescriptionFileId: upload.body.id,
+        })
+        .expect(400);
+      expect(attached.body.code).toBe('FILE_NOT_FOUND');
+      await http()
+        .get(`/api/files/${upload.body.id}`)
+        .set(bearer(sellerB.token))
+        .expect(404);
     });
 
     it('inventario: cada sucursal ve solo sus existencias y los traspasos son del dueño', async () => {

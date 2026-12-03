@@ -2,6 +2,10 @@ import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import type { App } from 'supertest/types';
 import { AccountCode } from '../src/auth/account-code.entity';
+import {
+  DAILY_ATTEMPTS_BEFORE_SLOWDOWN,
+  MAX_CODE_ATTEMPTS,
+} from '../src/auth/account-codes.service';
 import { SIMULATED_CODE } from '../src/common/simulated';
 import {
   addStaff,
@@ -176,6 +180,82 @@ describe('Cuentas de cliente y sesiones por tipo de usuario (e2e)', () => {
         .set('X-Session', 'portal')
         .send({ email, password: 'otra-clave-456' })
         .expect(200);
+    });
+  });
+
+  describe('códigos de 6 dígitos', () => {
+    const wrong = (email: string) =>
+      http()
+        .post('/api/auth/reset-password')
+        .send({ email, code: '123456', password: 'otra-clave-456' });
+    const backdate = (userId: number) =>
+      repo(app, AccountCode).update(
+        { userId },
+        { createdAt: new Date(Date.now() - 120_000) },
+      );
+
+    it('los intentos simultáneos no pasan del tope y el código queda inservible', async () => {
+      const email = 'forzado@correo.mx';
+      const customer = await registerCustomer(app, 'Forzada', email);
+      await backdate(customer.userId);
+      await http()
+        .post('/api/auth/forgot-password')
+        .send({ email })
+        .expect(204);
+
+      const results = await Promise.all(
+        Array.from({ length: 12 }, () => wrong(email)),
+      );
+      expect(results.every((res) => res.status === 400)).toBe(true);
+      const code = await repo(app, AccountCode).findOneOrFail({
+        where: { userId: customer.userId },
+        order: { id: 'DESC' },
+      });
+      expect(code.attempts).toBe(MAX_CODE_ATTEMPTS);
+      expect(code.usedAt).not.toBeNull();
+      await http()
+        .post('/api/auth/reset-password')
+        .send({ email, code: SIMULATED_CODE, password: 'otra-clave-456' })
+        .expect(400);
+    });
+
+    it('tras muchos intentos en un día ya no se entrega un código nuevo cada minuto', async () => {
+      const email = 'insistente@correo.mx';
+      const customer = await registerCustomer(app, 'Insistente', email);
+      const codes = () =>
+        repo(app, AccountCode).countBy({ userId: customer.userId });
+      const rounds = DAILY_ATTEMPTS_BEFORE_SLOWDOWN / MAX_CODE_ATTEMPTS;
+      for (let round = 0; round < rounds; round++) {
+        await backdate(customer.userId);
+        await http()
+          .post('/api/auth/forgot-password')
+          .send({ email })
+          .expect(204);
+        for (let i = 0; i < MAX_CODE_ATTEMPTS; i++)
+          await wrong(email).expect(400);
+      }
+      const before = await codes();
+
+      await backdate(customer.userId);
+      await http()
+        .post('/api/auth/forgot-password')
+        .send({ email })
+        .expect(204);
+      expect(await codes()).toBe(before);
+
+      await repo(app, AccountCode).update(
+        { userId: customer.userId },
+        { createdAt: new Date(Date.now() - 61 * 60_000) },
+      );
+      await http()
+        .post('/api/auth/forgot-password')
+        .send({ email })
+        .expect(204);
+      expect(await codes()).toBe(before + 1);
+      await http()
+        .post('/api/auth/reset-password')
+        .send({ email, code: SIMULATED_CODE, password: 'otra-clave-456' })
+        .expect(204);
     });
   });
 

@@ -78,6 +78,11 @@ Voz directa, sin emojis, sin cifras inventadas.
   Las existencias solo se tocan con `StockService`, dentro de una transacción.
 - Cada área tiene su servicio del API y sus modelos con el mismo nombre en la web y en la app:
   `core/services/{api,catalog-api,portal-api,clinic-api,money-api}.ts` (solo web: `admin-api.ts`) y `core/models/*.ts`.
+- En la web, la barra de direcciones lleva sellados los ids de ruta y los query params
+  (`SealedUrlSerializer` sobre `core/utils/url-seal.ts`); las pantallas siguen leyendo los valores
+  reales. Un id numérico a la vista cae en no encontrado, así que una dirección armada como texto
+  (para `navigateByUrl` o para abrir la web desde la app) pasa por `sealUrl`. Es solo para no
+  exponerlos: los permisos los decide el API.
 - Textos en `i18n/es/*.ts`, idénticos en los dos lados. Solo español de México.
 - La referencia del API está en `docs/api/`. Al cambiar una ruta, actualízala.
 - Mientras `SIMULATED_SERVICES=true`, cobros y timbrado son simulados

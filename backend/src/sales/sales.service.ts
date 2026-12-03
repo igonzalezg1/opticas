@@ -147,7 +147,7 @@ export class SalesService {
       }
       const prescriptionFileId = await this.resolveFile(
         manager,
-        opticaId,
+        user,
         dto.prescriptionFileId,
       );
       if (dto.status === 'sale') {
@@ -218,7 +218,7 @@ export class SalesService {
         throw this.prescriptionRequired();
       }
       sale.prescriptionFileId =
-        (await this.resolveFile(manager, opticaId, dto.prescriptionFileId)) ??
+        (await this.resolveFile(manager, user, dto.prescriptionFileId)) ??
         sale.prescriptionFileId;
       this.assertSignedPrescription(sale, sale.prescriptionFileId);
       sale.folio = await this.folios.next(manager, opticaId, branch.id, 'sale');
@@ -240,7 +240,6 @@ export class SalesService {
   }
 
   async update(user: AuthUser, id: number, dto: UpdateSaleDto) {
-    const opticaId = opticaOf(user);
     await this.stock.transaction(async (manager) => {
       const sale = await this.lockedSale(manager, user, id);
       const editsQuote =
@@ -259,7 +258,7 @@ export class SalesService {
       if (dto.prescriptionFileId !== undefined) {
         sale.prescriptionFileId = await this.resolveFile(
           manager,
-          opticaId,
+          user,
           dto.prescriptionFileId,
         );
         if (sale.status !== 'quote') {
@@ -738,14 +737,14 @@ export class SalesService {
     );
   }
 
-  /** `null` limpia el archivo; un id debe ser de un archivo de esta óptica. */
+  /** `null` limpia el archivo; un id debe ser de un archivo que esa persona pueda leer. */
   private async resolveFile(
     manager: EntityManager,
-    opticaId: number,
+    user: AuthUser,
     fileId: string | null | undefined,
   ): Promise<string | null> {
     if (!fileId) return null;
-    await this.files.assertOwned(opticaId, fileId, manager);
+    await this.files.assertOwned(user, fileId, manager);
     return fileId;
   }
 

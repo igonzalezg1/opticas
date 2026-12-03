@@ -5,6 +5,7 @@ import { WebView } from 'react-native-webview';
 import { environment } from '../../../../environments/environment';
 import { useT } from '../../../core/i18n/use-t';
 import { TryOnSetup, tryOnToParams } from '../../../core/utils/try-on';
+import { sealUrl } from '../../../core/utils/url-seal';
 import { colors, radius, themed } from '../../theme';
 import { AppText } from '../app-text/app-text';
 import { Icon } from '../icon/icon';
@@ -17,9 +18,12 @@ interface Props {
 }
 
 const tryOnUrl = (setup: TryOnSetup, name: string) =>
-  `${environment.webUrl}/probador?${Object.entries(tryOnToParams(setup, name))
-    .map(([key, value]) => `${key}=${encodeURIComponent(value)}`)
-    .join('&')}`;
+  environment.webUrl +
+  sealUrl(
+    `/probador?${Object.entries(tryOnToParams(setup, name))
+      .map(([key, value]) => `${key}=${encodeURIComponent(value)}`)
+      .join('&')}`
+  );
 
 /**
  * El probador virtual es el mismo de la web: la app lo abre en su navegador interno, con

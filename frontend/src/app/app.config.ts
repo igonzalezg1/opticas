@@ -8,6 +8,7 @@ import {
 import {
   provideRouter,
   TitleStrategy,
+  UrlSerializer,
   withComponentInputBinding,
   withInMemoryScrolling,
   withViewTransitions,
@@ -20,6 +21,7 @@ import { payloadCryptoInterceptor } from './core/interceptors/payload-crypto-int
 import { AdminAuth } from './core/services/admin-auth';
 import { Auth } from './core/services/auth';
 import { CustomerAuth } from './core/services/customer-auth';
+import { SealedUrlSerializer } from './core/services/sealed-url-serializer';
 
 export const appConfig: ApplicationConfig = {
   providers: [
@@ -32,6 +34,7 @@ export const appConfig: ApplicationConfig = {
       withViewTransitions(),
     ),
     { provide: TitleStrategy, useExisting: PageTitle },
+    { provide: UrlSerializer, useClass: SealedUrlSerializer },
     // Se crea antes del primer pintado para que la página no parpadee en el modo equivocado.
     provideAppInitializer(() => void inject(Theme)),
     // La sesión se recupera antes de la primera navegación para que los guards ya la conozcan.

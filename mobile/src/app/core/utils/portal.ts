@@ -1,4 +1,5 @@
 import { addressLine } from './mexico';
+import { sealUrl } from './url-seal';
 import { PRODUCT_GENDERS, PRODUCT_KINDS } from '../models/catalog';
 import {
   AvailabilityStatus,
@@ -307,7 +308,7 @@ export function safeCustomerReturnUrl(url: string | null | undefined): string {
 
 /** Dirección del lente que pide reabrir la hoja de apartar al volver de entrar. */
 export function reserveReturnUrl(productId: number): string {
-  return `/lentes/${productId}?apartar=1`;
+  return sealUrl(`/lentes/${productId}?apartar=1`);
 }
 
 export function sumUnread(reservations: Pick<PublicReservation, 'unreadMessages'>[]): number {

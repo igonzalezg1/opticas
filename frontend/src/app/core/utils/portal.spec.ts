@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ChatMessage, PublicProduct } from '../models/portal';
+import { unsealUrl } from './url-seal';
 import {
   emptyFilters,
   filtersFromParams,
@@ -94,7 +95,8 @@ describe('portal', () => {
     expect(safeCustomerReturnUrl('/panel/ventas')).toBe('/mis-apartados');
     expect(safeCustomerReturnUrl('/cuenta/entrar?x=1')).toBe('/mis-apartados');
     expect(safeCustomerReturnUrl(null)).toBe('/mis-apartados');
-    expect(reserveReturnUrl(9)).toBe('/lentes/9?apartar=1');
+    expect(unsealUrl(reserveReturnUrl(9))).toBe('/lentes/9?apartar=1');
+    expect(reserveReturnUrl(9)).not.toContain('/9');
   });
 
   it('los días para pasar van de hoy al vencimiento en la zona de la sucursal', () => {

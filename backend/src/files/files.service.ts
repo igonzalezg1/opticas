@@ -5,7 +5,7 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import sharp from 'sharp';
-import { EntityManager, In, Repository } from 'typeorm';
+import { EntityManager, In, Repository, SelectQueryBuilder } from 'typeorm';
 import type { AuthUser } from '../common/auth';
 import { StoredFile } from './stored-file.entity';
 
@@ -117,39 +117,52 @@ export class FilesService {
     user: AuthUser,
     id: string,
   ): Promise<{ file: StoredFile; data: Buffer }> {
-    const builder = this.files
-      .createQueryBuilder('file')
+    const file = await this.visibleTo(user, id, this.files, false)
       .addSelect('file.data')
+      .getOne();
+    if (!file) throw new NotFoundException('Archivo no encontrado');
+    return { file, data: file.data };
+  }
+
+  /**
+   * Lanza 400 si el archivo es de otra óptica o de otra sucursal. Lo que subió quien ve todas
+   * las sucursales (sin sucursal) sí se puede ligar desde cualquiera.
+   */
+  async assertOwned(
+    user: AuthUser,
+    id: string,
+    manager?: EntityManager,
+  ): Promise<void> {
+    const repository = manager?.getRepository(StoredFile) ?? this.files;
+    if (!(await this.visibleTo(user, id, repository, true).getExists())) {
+      throw new BadRequestException({
+        message: 'El archivo no existe en tu óptica',
+        code: 'FILE_NOT_FOUND',
+      });
+    }
+  }
+
+  private visibleTo(
+    user: AuthUser,
+    id: string,
+    repository: Repository<StoredFile>,
+    withUnassigned: boolean,
+  ): SelectQueryBuilder<StoredFile> {
+    const builder = repository
+      .createQueryBuilder('file')
       .where('file.id = :id AND file.opticaId = :opticaId', {
         id,
         opticaId: user.opticaId,
       });
     if (user.branchId) {
       builder.andWhere(
-        `(file.branchId = :branchId OR EXISTS (
+        `(file.branchId = :branchId${withUnassigned ? ' OR file.branchId IS NULL' : ''} OR EXISTS (
           SELECT 1 FROM sales s
           WHERE s."prescriptionFileId" = file.id AND s."branchId" = :branchId))`,
         { branchId: user.branchId },
       );
     }
-    const file = await builder.getOne();
-    if (!file) throw new NotFoundException('Archivo no encontrado');
-    return { file, data: file.data };
-  }
-
-  /** Lanza 400 si el archivo no existe o es de otra óptica. */
-  async assertOwned(
-    opticaId: number,
-    id: string,
-    manager?: EntityManager,
-  ): Promise<void> {
-    const repository = manager?.getRepository(StoredFile) ?? this.files;
-    if (!(await repository.existsBy({ id, opticaId }))) {
-      throw new BadRequestException({
-        message: 'El archivo no existe en tu óptica',
-        code: 'FILE_NOT_FOUND',
-      });
-    }
+    return builder;
   }
 
   async references(
