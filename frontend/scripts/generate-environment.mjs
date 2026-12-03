@@ -25,6 +25,7 @@ const legal = {
   name: (env.NG_APP_LEGAL_NAME ?? '').trim() || '[Nombre o razón social del responsable]',
   address: (env.NG_APP_LEGAL_ADDRESS ?? '').trim() || '[Domicilio del responsable]',
   email: (env.NG_APP_LEGAL_EMAIL ?? '').trim() || '[correo de contacto]',
+  jurisdiction: (env.NG_APP_LEGAL_JURISDICTION ?? '').trim() || '[ciudad y estado del responsable]',
 };
 const environment = { apiUrl, payloadPublicKey, legal };
 
@@ -39,7 +40,7 @@ export interface Environment {
   /** Pública X25519 del API con que se cifran las peticiones y respuestas. */
   payloadPublicKey: string;
   /** Responsable de la plataforma para los textos legales. */
-  legal: { name: string; address: string; email: string };
+  legal: { name: string; address: string; email: string; jurisdiction: string };
 }
 
 export const environment: Environment = ${JSON.stringify(environment, null, 2)};
