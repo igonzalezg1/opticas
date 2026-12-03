@@ -228,6 +228,8 @@ export function OpticaProfilePage() {
                       onValueChange={togglePublished}
                       accessibilityLabel={t('settings.optica.publish.title')}
                       trackColor={{ false: colors.borderStrong, true: colors.success }}
+                      thumbColor={colors.white}
+                      ios_backgroundColor={colors.borderStrong}
                     />
                   </View>
                 </Card>

@@ -22,6 +22,7 @@ export const styles = themed(() =>
       borderColor: colors.border,
       paddingHorizontal: 16,
     },
+    fieldPressed: { borderColor: colors.brandText, backgroundColor: colors.sunken },
     value: { flexShrink: 1 },
     placeholder: { color: colors.subtle },
     required: { color: colors.dangerText },
@@ -36,6 +37,7 @@ export const styles = themed(() =>
       borderRadius: radius.md,
       paddingHorizontal: 12,
     },
+    optionPressed: { backgroundColor: colors.sunken },
     optionActive: { backgroundColor: colors.accentSoft },
     optionActiveText: { color: colors.text },
   })

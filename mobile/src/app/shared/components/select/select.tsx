@@ -54,7 +54,12 @@ export function Select<T extends string | number>({
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`${label}: ${selected?.label ?? ''}`}
-        style={[styles.field, pill && styles.pill, !!error && styles.invalid]}
+        style={({ pressed }) => [
+          styles.field,
+          pill && styles.pill,
+          !!error && styles.invalid,
+          pressed && styles.fieldPressed,
+        ]}
         onPress={() => setOpen(true)}
       >
         <AppText
@@ -79,7 +84,11 @@ export function Select<T extends string | number>({
               key={option.value}
               accessibilityRole="button"
               accessibilityState={{ selected: active }}
-              style={[styles.option, active && styles.optionActive]}
+              style={({ pressed }) => [
+                styles.option,
+                active && styles.optionActive,
+                pressed && !active && styles.optionPressed,
+              ]}
               onPress={() => {
                 onChange(option.value);
                 setOpen(false);
