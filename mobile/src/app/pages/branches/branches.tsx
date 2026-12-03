@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useT } from '../../core/i18n/use-t';
-import { Branch, MexicoState } from '../../core/models/models';
+import { Branch, BranchSchedule, MexicoState } from '../../core/models/models';
 import { api } from '../../core/services/api';
 import { useToasts } from '../../core/services/toast';
 import { apiErrorMessage } from '../../core/utils/format';
@@ -25,6 +25,7 @@ import { Skeleton } from '../../shared/components/skeleton/skeleton';
 import { TextField } from '../../shared/components/text-field/text-field';
 import { MapPicker } from '../../shared/components/map-picker/map-picker';
 import { colors, gutter, radius, themed } from '../../shared/theme';
+import { BranchScheduleEditor, scheduleProblem } from './branch-schedule';
 
 const emptyForm = () => ({
   name: '',
@@ -56,6 +57,7 @@ export function BranchesPage() {
   const [editingId, setEditingId] = useState<number | null>(null);
   const [form, setForm] = useState<BranchForm>(emptyForm());
   const [point, setPoint] = useState<MapPoint | null>(null);
+  const [schedule, setSchedule] = useState<BranchSchedule | null>(null);
   const postal = usePostalCode();
 
   useEffect(() => {
@@ -99,6 +101,7 @@ export function BranchesPage() {
     );
     const saved = branch ? pointOf(branch) : null;
     setPoint(saved);
+    setSchedule(branch?.schedule ?? null);
     postal.reset();
     if (branch?.postalCode && isPostalCode(branch.postalCode)) {
       postal.lookUp(branch.postalCode, true).then((info) => {
@@ -142,8 +145,10 @@ export function BranchesPage() {
 
   const save = async () => {
     if (editingId === null || saving || form.name.trim().length < 2) return;
+    const problem = scheduleProblem(schedule);
+    setFormError(problem);
+    if (problem) return;
     setSaving(true);
-    setFormError('');
     const payload = {
       name: form.name.trim(),
       street: form.street.trim(),
@@ -154,6 +159,7 @@ export function BranchesPage() {
       phone: form.phone.trim(),
       whatsapp: form.whatsapp.trim(),
       hours: form.hours.trim(),
+      schedule,
       timezone: form.timezone || undefined,
       ...(point ?? {}),
     };
@@ -311,12 +317,23 @@ export function BranchesPage() {
               maxLength={20}
               {...field('whatsapp')}
             />
-            <TextField
-              label={t('settings.branches.hours')}
-              placeholder={t('settings.branches.hoursPlaceholder')}
-              maxLength={160}
-              {...field('hours')}
-            />
+            <View>
+              <AppText style={styles.mapLabel}>{t('settings.branches.hours')}</AppText>
+              <BranchScheduleEditor value={schedule} onChange={setSchedule} />
+              {schedule ? (
+                <AppText variant="small" style={styles.hint}>
+                  {t('settings.branches.hoursFromSchedule')}
+                </AppText>
+              ) : (
+                <TextField
+                  containerStyle={styles.hoursText}
+                  accessibilityLabel={t('settings.branches.hours')}
+                  placeholder={t('settings.branches.hoursPlaceholder')}
+                  maxLength={160}
+                  {...field('hours')}
+                />
+              )}
+            </View>
             <View>
               <Select
                 label={t('settings.branches.timezone')}
@@ -373,6 +390,7 @@ const styles = themed(() =>
     form: { gap: 16 },
     hint: { marginTop: 6, color: colors.muted },
     mapLabel: { marginBottom: 8, fontSize: 14, lineHeight: 18, color: colors.text },
+    hoursText: { marginTop: 8 },
     footer: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8 },
   })
 );

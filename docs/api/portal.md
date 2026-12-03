@@ -158,15 +158,15 @@ El cliente agenda desde su apartado activo, en la sucursal del apartado y sin op
 Si el apartado se rechaza, se cancela o vence, su cita activa se cancela; si se convierte en venta, la cita queda `done`.
 
 ### GET /portal/reservations/:code/availability?date=YYYY-MM-DD
-Horarios libres de la sucursal ese día (de 9:00 a 19:00 cada 30 minutos, sin los pasados ni los ocupados). Solo fechas desde hoy hasta el día de vencimiento del apartado, en la zona de la sucursal, y solo horarios antes de `expiresAt`; fuera de eso (o con el apartado cerrado) `slots` va vacío.
+Horarios libres de la sucursal ese día (cada 30 minutos dentro de su horario de atención o, si no lo tiene, de 9:00 a 19:00; sin los pasados ni los ocupados). `closed` es `true` si ese día no atiende. Solo fechas desde hoy hasta el día de vencimiento del apartado, en la zona de la sucursal, y solo horarios antes de `expiresAt`; fuera de eso (o con el apartado cerrado) `slots` va vacío.
 ```ts
-{ branchId: number; timezone: string; date: string; durationMinutes: 30;
+{ branchId: number; timezone: string; date: string; durationMinutes: 30; closed: boolean;
   slots: { startsAt: string; time: string /* 'HH:mm' local */ }[] }
 ```
 `400` si `date` no es `YYYY-MM-DD`.
 
 ### POST /portal/reservations/:code/appointment
-Body `{ startsAt: string /* ISO 8601, uno de los horarios de availability */ }`. Respuesta `201` `PickupAppointment` (tanto al crear como al reagendar). Errores: `400 PAST_DATE`; `400 INVALID_SLOT` (no es un horario de la rejilla); `400 AFTER_EXPIRATION` (después de que vence el apartado); `409 SLOT_TAKEN`; `409 RESERVATION_CLOSED`.
+Body `{ startsAt: string /* ISO 8601, uno de los horarios de availability */ }`. Respuesta `201` `PickupAppointment` (tanto al crear como al reagendar). Errores: `400 PAST_DATE`; `400 INVALID_SLOT` (no es un horario de la rejilla ni del horario de la sucursal); `400 AFTER_EXPIRATION` (después de que vence el apartado); `409 SLOT_TAKEN`; `409 RESERVATION_CLOSED`.
 
 ### DELETE /portal/reservations/:code/appointment
 Cancela la cita activa. `204`. `404` si no tiene una.

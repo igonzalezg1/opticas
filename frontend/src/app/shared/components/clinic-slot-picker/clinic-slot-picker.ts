@@ -53,7 +53,9 @@ interface Slot {
     } @else if (error()) {
       <app-error-note [message]="error()" />
     } @else if (slots().length === 0) {
-      <p class="text-small text-muted">{{ t('agenda.slots.none') }}</p>
+      <p class="text-small text-muted">
+        {{ t(closed() ? 'agenda.slots.closed' : 'agenda.slots.none') }}
+      </p>
     } @else {
       <div class="flex flex-wrap gap-2" role="group" aria-labelledby="slot-label">
         @for (slot of slots(); track slot.startsAt) {
@@ -82,6 +84,7 @@ export class ClinicSlotPicker {
   readonly startsAt = model<string | null>(null);
 
   protected readonly slots = signal<Slot[]>([]);
+  protected readonly closed = signal(false);
   protected readonly loading = signal(true);
   protected readonly error = signal('');
 
@@ -103,6 +106,7 @@ export class ClinicSlotPicker {
         .then((availability) => {
           if (stale) return;
           this.slots.set(availability.slots);
+          this.closed.set(availability.closed);
           const chosen = untracked(() => this.startsAt());
           if (chosen && !availability.slots.some((slot) => slot.startsAt === chosen)) {
             this.startsAt.set(null);

@@ -8,6 +8,7 @@ import {
   PrimaryGeneratedColumn,
 } from 'typeorm';
 import { Optica } from '../opticas/optica.entity';
+import type { BranchSchedule } from './schedule';
 
 /** Una sucursal. Las existencias, la agenda, las ventas y la caja son por sucursal. */
 @Entity('branches')
@@ -53,6 +54,13 @@ export class Branch {
   /** Texto libre que ve el público, p. ej. «Lun a sáb 10:00–19:00». */
   @Column({ type: 'varchar', nullable: true })
   hours: string | null;
+
+  /**
+   * Horario de atención: las citas solo caben dentro de él y `hours` se escribe a partir de él.
+   * Sin valor, la agenda ofrece de 9:00 a 19:00.
+   */
+  @Column({ type: 'jsonb', nullable: true })
+  schedule: BranchSchedule | null;
 
   @Column({ type: 'double precision', nullable: true })
   latitude: number | null;

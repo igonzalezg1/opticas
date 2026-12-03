@@ -297,6 +297,8 @@ export interface Availability {
   timezone: string;
   date: Day;
   durationMinutes: number;
+  /** La sucursal no atiende ese día. */
+  closed: boolean;
   slots: { startsAt: string; time: string }[];
 }
 

@@ -454,6 +454,12 @@ export function BillingPage() {
             }
             style={styles.gapTop}
           />
+          <Button
+            variant="secondary"
+            label={t('billing.change.keepLater')}
+            onPress={() => setConfirm(null)}
+            style={styles.gapTop}
+          />
         </Modal>
 
         <Modal

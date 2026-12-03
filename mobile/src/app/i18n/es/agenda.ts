@@ -83,6 +83,7 @@ export const agenda = {
     date: 'Fecha',
     time: 'Hora',
     none: 'No hay horarios libres ese día. Prueba con otra fecha u otro optometrista.',
+    closed: 'La sucursal no atiende ese día. Elige otra fecha.',
   },
   new: {
     lead: 'Elige quién viene y cuándo.',

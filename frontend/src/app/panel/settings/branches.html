@@ -160,15 +160,21 @@
       />
     </div>
     <div class="sm:col-span-2">
-      <label class="field-label" for="branch-hours">{{ t('settings.branches.hours') }}</label>
-      <input
-        id="branch-hours"
-        class="field"
-        name="hours"
-        maxlength="160"
-        [placeholder]="t('settings.branches.hoursPlaceholder')"
-        [(ngModel)]="form.hours"
-      />
+      <p class="field-label">{{ t('settings.branches.hours') }}</p>
+      <app-branch-schedule [(value)]="schedule" />
+      @if (schedule()) {
+        <p class="field-hint">{{ t('settings.branches.hoursFromSchedule') }}</p>
+      } @else {
+        <input
+          id="branch-hours"
+          class="field mt-2"
+          name="hours"
+          maxlength="160"
+          [attr.aria-label]="t('settings.branches.hours')"
+          [placeholder]="t('settings.branches.hoursPlaceholder')"
+          [(ngModel)]="form.hours"
+        />
+      }
     </div>
     <div class="sm:col-span-2">
       <label class="field-label" for="branch-timezone">{{ t('settings.branches.timezone') }}</label>

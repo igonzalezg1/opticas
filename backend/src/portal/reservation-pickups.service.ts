@@ -93,6 +93,7 @@ export class ReservationPickupsService {
       timezone: branch.timezone,
       date,
       durationMinutes: PICKUP_MINUTES,
+      closed: this.agenda.isClosed(branch, date),
       slots,
     };
   }
@@ -114,11 +115,7 @@ export class ReservationPickupsService {
       });
     }
     const onGrid = this.agenda
-      .gridSlots(
-        localDate(startsAt, branch.timezone),
-        PICKUP_MINUTES,
-        branch.timezone,
-      )
+      .gridSlots(localDate(startsAt, branch.timezone), PICKUP_MINUTES, branch)
       .some((slot) => slot.getTime() === startsAt.getTime());
     if (!onGrid) {
       throw new BadRequestException({

@@ -36,7 +36,7 @@
       }
     </div>
   } @else if (slots().length === 0) {
-    <p class="mt-2 text-[15px] text-muted">{{ t('portal.pickup.noSlots') }}</p>
+    <p class="mt-2 text-[15px] text-muted">{{ t(closedDay() ? 'portal.pickup.closedDay' : 'portal.pickup.noSlots') }}</p>
   } @else {
     <ul class="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-4">
       @for (slot of slots(); track slot.startsAt) {

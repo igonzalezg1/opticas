@@ -166,6 +166,8 @@ export interface PickupAvailability {
   timezone: string;
   date: string;
   durationMinutes: number;
+  /** La sucursal no atiende ese día. */
+  closed: boolean;
   slots: PickupSlot[];
 }
 

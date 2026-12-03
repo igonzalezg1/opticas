@@ -248,6 +248,15 @@ export function ReservationPage() {
                       label={t('reservations.detail.whatsapp')}
                       onPress={() => openUrl(reservation.whatsappLink)}
                     />
+                    {reservation.saleId ? (
+                      <Button
+                        variant="secondary"
+                        label={t('reservations.detail.viewSale')}
+                        onPress={() =>
+                          navigation.navigate('Sale', { id: reservation.saleId as number })
+                        }
+                      />
+                    ) : null}
                     <AppText variant="small" style={styles.muted}>
                       {t(open ? 'reservations.detail.readOnly' : 'reservations.detail.closedNote')}
                     </AppText>
@@ -335,6 +344,18 @@ export function ReservationPage() {
                 {reservation.customer.userId === null ? (
                   <AppText variant="small" style={styles.muted}>
                     {t('reservations.detail.deletedAccount')}
+                  </AppText>
+                ) : null}
+                {reservation.patientId ? (
+                  <AppText
+                    weight="semibold"
+                    accessibilityRole="link"
+                    onPress={() =>
+                      navigation.navigate('Patient', { id: reservation.patientId as number })
+                    }
+                    style={styles.patientLink}
+                  >
+                    {t('reservations.detail.viewPatient')}
                   </AppText>
                 ) : null}
               </Card>
@@ -503,6 +524,7 @@ const styles = themed(() =>
     actions: { gap: 10 },
     pair: { flexDirection: 'row', gap: 10 },
     half: { flex: 1 },
+    patientLink: { color: colors.accentText },
     section: { gap: 12 },
     product: { flexDirection: 'row', gap: 14 },
     photo: {

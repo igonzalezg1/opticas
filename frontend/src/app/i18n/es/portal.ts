@@ -328,6 +328,7 @@ export const portal = {
     slots: 'Horarios libres',
     zone: 'Hora de la sucursal. La visita dura 30 minutos.',
     noSlots: 'No quedan horarios ese día. Prueba con otro.',
+    closedDay: 'La sucursal no atiende ese día. Prueba con otro.',
     loadFailed: 'No pudimos traer los horarios.',
     booking: 'Agendando…',
     errors: {

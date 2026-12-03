@@ -40,6 +40,7 @@ export function ClinicSlotPicker({
 }: Props) {
   const t = useT();
   const [slots, setSlots] = useState<Slot[]>([]);
+  const [closed, setClosed] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const chosen = useRef(startsAt);
@@ -62,6 +63,7 @@ export function ClinicSlotPicker({
       .then((availability) => {
         if (stale) return;
         setSlots(availability.slots);
+        setClosed(availability.closed);
         if (
           chosen.current &&
           !availability.slots.some((slot) => slot.startsAt === chosen.current)
@@ -101,7 +103,7 @@ export function ClinicSlotPicker({
           <ErrorNote message={error} />
         ) : slots.length === 0 ? (
           <AppText variant="small" style={styles.muted}>
-            {t('agenda.slots.none')}
+            {t(closed ? 'agenda.slots.closed' : 'agenda.slots.none')}
           </AppText>
         ) : (
           <View style={styles.chips}>

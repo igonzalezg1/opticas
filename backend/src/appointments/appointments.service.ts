@@ -21,6 +21,7 @@ import {
 } from 'typeorm';
 import { Branch } from '../branches/branch.entity';
 import { BranchesService } from '../branches/branches.service';
+import { rangesOn, scheduleConflict } from '../branches/schedule';
 import type { AuthUser } from '../common/auth';
 import { canSeeBranch } from '../common/branch-scope';
 import { addDays, localDate, localRange } from '../common/dates';
@@ -162,6 +163,7 @@ export class AppointmentsService implements OnModuleInit, OnModuleDestroy {
         throw new NotFoundException('Apartado no encontrado');
       }
     }
+    this.assertOpen(branch, startsAt, endsAt);
     if (!dto.force) {
       await this.assertFree(
         opticaId,
@@ -220,6 +222,13 @@ export class AppointmentsService implements OnModuleInit, OnModuleDestroy {
     const endsAt = new Date(
       startsAt.getTime() + (dto.durationMinutes ?? currentMinutes) * MINUTE,
     );
+    if (dto.startsAt !== undefined || dto.durationMinutes !== undefined) {
+      this.assertOpen(
+        await this.branchRepo.findOneByOrFail({ id: appointment.branchId }),
+        startsAt,
+        endsAt,
+      );
+    }
     if (scheduleChanged && !dto.force) {
       await this.assertFree(
         opticaId,
@@ -276,6 +285,7 @@ export class AppointmentsService implements OnModuleInit, OnModuleDestroy {
       timezone: branch.timezone,
       date: query.date,
       durationMinutes: duration,
+      closed: this.isClosed(branch, query.date),
       slots: await this.freeSlots(
         opticaId,
         branch,
@@ -286,15 +296,50 @@ export class AppointmentsService implements OnModuleInit, OnModuleDestroy {
     };
   }
 
-  /** Horarios de la rejilla del día (de 9:00 a 19:00, cada 30 min), libres o no. */
-  gridSlots(day: string, duration: number, timezone: string): Date[] {
+  /** La sucursal tiene horario y ese día no atiende. */
+  isClosed(branch: Branch, day: string): boolean {
+    return !!branch.schedule && rangesOn(branch.schedule, day).length === 0;
+  }
+
+  /** El horario de la sucursal no se salta ni forzando la cita. */
+  private assertOpen(branch: Branch, startsAt: Date, endsAt: Date): void {
+    const conflict = scheduleConflict(
+      branch.schedule,
+      startsAt,
+      endsAt,
+      branch.timezone,
+    );
+    if (conflict === 'closed') {
+      throw new BadRequestException({
+        message: 'La sucursal no atiende ese día',
+        code: 'CLOSED_DAY',
+      });
+    }
+    if (conflict === 'outside') {
+      throw new BadRequestException({
+        message: 'Esa hora queda fuera del horario de la sucursal',
+        code: 'OUTSIDE_HOURS',
+      });
+    }
+  }
+
+  /**
+   * Horarios de la rejilla del día, libres o no: cada 30 min dentro del horario de la sucursal
+   * o, si no tiene, de 9:00 a 19:00.
+   */
+  gridSlots(day: string, duration: number, branch: Branch): Date[] {
+    const ranges = branch.schedule
+      ? rangesOn(branch.schedule, day)
+      : [[DAY_START_MINUTES, DAY_END_MINUTES]];
     const slots: Date[] = [];
-    for (
-      let minutes = DAY_START_MINUTES;
-      minutes + duration <= DAY_END_MINUTES;
-      minutes += SLOT_STEP_MINUTES
-    ) {
-      slots.push(zonedInstant(day, minutes, timezone));
+    for (const [open, close] of ranges) {
+      for (
+        let minutes = open;
+        minutes + duration <= close;
+        minutes += SLOT_STEP_MINUTES
+      ) {
+        slots.push(zonedInstant(day, minutes, branch.timezone));
+      }
     }
     return slots;
   }
@@ -319,7 +364,7 @@ export class AppointmentsService implements OnModuleInit, OnModuleDestroy {
       },
     });
     const now = Date.now();
-    return this.gridSlots(day, duration, branch.timezone)
+    return this.gridSlots(day, duration, branch)
       .filter((startsAt) => startsAt.getTime() > now)
       .filter((startsAt) => {
         const endsAt = new Date(startsAt.getTime() + duration * MINUTE);

@@ -190,12 +190,15 @@ Body: `startsAt` (obligatorio, ISO); `patientId` **o** `customerName` + `custome
 `branchId?`, `optometristId?` (optometrista o dueño activo), `durationMinutes?` (5–480, omisión 30), `type?` (omisión `exam`),
 `notes?`, `reservationId?`, `force?`.
 - 400 `PAST_DATE` si empieza antes de ahora.
+- 400 `CLOSED_DAY` u `OUTSIDE_HOURS` si la sucursal tiene horario (`Branch.schedule`) y la cita no cabe completa en un tramo
+  de ese día. `force` no lo salta.
 - 409 `SLOT_TAKEN` `{ appointmentId }`: con optometrista, si ya tiene una cita no cancelada que se traslapa (en cualquier sucursal de la óptica);
   sin optometrista, si la sucursal ya tiene una cita no cancelada con la misma hora de inicio. `force: true` la agenda de todos modos.
 
 ### `PATCH /appointments/:id`
 Todo el personal. Body (todo opcional): `startsAt`, `durationMinutes`, `type`, `notes`, `optometristId` (`null` = cualquiera), `force`.
-Reagendar, cambiar duración u optometrista repite la validación de `SLOT_TAKEN` y `PAST_DATE`; al cambiar `startsAt` se reinicia `reminderSentAt`.
+Reagendar, cambiar duración u optometrista repite la validación de `SLOT_TAKEN` y `PAST_DATE`; cambiar hora o duración,
+también la del horario de la sucursal (`CLOSED_DAY`, `OUTSIDE_HOURS`); al cambiar `startsAt` se reinicia `reminderSentAt`.
 Solo citas `scheduled` o `confirmed` (409 `NOT_EDITABLE`).
 
 ### `POST /appointments/:id/status`
@@ -204,10 +207,11 @@ Todo el personal. Body `{ status: AppointmentStatus }`. 200 → `Appointment`.
 
 ### `GET /appointments/availability`
 Todo el personal. Query: `date` (obligatorio, `Day` local), `branchId?`, `optometristId?`, `durationMinutes?` (omisión 30).
-Huecos entre 09:00 y 19:00 hora de la sucursal, cada 30 min, que terminan a más tardar a las 19:00; sin los pasados ni los ocupados
-(misma regla de choque que `SLOT_TAKEN`).
+Huecos cada 30 min dentro del horario de la sucursal (`Branch.schedule`) que terminan a más tardar al cierre de su tramo; si la
+sucursal no tiene horario, entre 09:00 y 19:00. Sin los pasados ni los ocupados (misma regla de choque que `SLOT_TAKEN`).
+`closed` es `true` si la sucursal tiene horario y ese día no atiende.
 ```ts
-{ branchId: number; timezone: string; date: Day; durationMinutes: number; slots: { startsAt: string; time: string /* 'HH:mm' local */ }[] }
+{ branchId: number; timezone: string; date: Day; durationMinutes: number; closed: boolean; slots: { startsAt: string; time: string /* 'HH:mm' local */ }[] }
 ```
 
 ### `POST /appointments/:id/remind`

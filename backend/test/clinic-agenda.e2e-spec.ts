@@ -457,4 +457,121 @@ describe('Agenda (e2e)', () => {
       ).toBe(2);
     });
   });
+
+  describe('horario de la sucursal', () => {
+    const on = (date: string, hour: number) =>
+      zonedInstant(date, hour * 60, TZ).toISOString();
+    const setSchedule = (schedule: unknown) =>
+      http()
+        .patch(`/api/branches/${optica.branchId}`)
+        .set(bearer(optica.token))
+        .send({ schedule });
+    const slotsOf = async (date: string) =>
+      (
+        await http()
+          .get('/api/appointments/availability')
+          .query({ date })
+          .set(bearer(seller.token))
+          .expect(200)
+      ).body as { closed: boolean; slots: { time: string }[] };
+
+    it('con horario solo se agenda en sus días y horas, ni forzando', async () => {
+      const open = addDays(day, 3);
+      const holiday = addDays(day, 4);
+      const closedWeekday = addDays(day, 5);
+      const weekday = (new Date(`${open}T00:00:00Z`).getUTCDay() + 6) % 7;
+      const week = Array.from({ length: 7 }, (_, index) =>
+        index === (weekday + 2) % 7
+          ? []
+          : [
+              { from: '15:00', to: '18:00' },
+              { from: '09:00', to: '13:00' },
+            ],
+      );
+
+      await setSchedule({ week: week.slice(1), closedDates: [] }).expect(400);
+      await setSchedule({
+        week: week.map(() => [{ from: '18:00', to: '09:00' }]),
+        closedDates: [],
+      }).expect(400);
+      await setSchedule({ week: week.map(() => []) }).expect(400);
+      await http()
+        .patch(`/api/branches/${optica.branchId}`)
+        .set(bearer(seller.token))
+        .send({ schedule: { week, closedDates: [] } })
+        .expect(403);
+
+      const saved = await setSchedule({
+        week,
+        closedDates: [holiday, holiday],
+      }).expect(200);
+      expect(saved.body.schedule.week[weekday]).toEqual([
+        { from: '09:00', to: '13:00' },
+        { from: '15:00', to: '18:00' },
+      ]);
+      expect(saved.body.schedule.closedDates).toEqual([holiday]);
+      expect(saved.body.hours).toContain('09:00–13:00 y 15:00–18:00');
+
+      const openDay = await slotsOf(open);
+      const times = openDay.slots.map((slot) => slot.time);
+      expect(openDay.closed).toBe(false);
+      expect(times[0]).toBe('09:00');
+      expect(times).toContain('12:30');
+      expect(times).not.toContain('13:00');
+      expect(times).not.toContain('14:30');
+      expect(times[times.length - 1]).toBe('17:30');
+      expect(await slotsOf(holiday)).toMatchObject({ closed: true, slots: [] });
+      expect(await slotsOf(closedWeekday)).toMatchObject({
+        closed: true,
+        slots: [],
+      });
+
+      const outside = await book(seller.token, {
+        patientId,
+        startsAt: on(open, 14),
+        force: true,
+      }).expect(400);
+      expect(outside.body.code).toBe('OUTSIDE_HOURS');
+      const closed = await book(seller.token, {
+        patientId,
+        startsAt: on(holiday, 10),
+      }).expect(400);
+      expect(closed.body.code).toBe('CLOSED_DAY');
+      await book(seller.token, {
+        patientId,
+        startsAt: on(closedWeekday, 10),
+      }).expect(400);
+      // No cabe completa antes del cierre del tramo.
+      await book(seller.token, {
+        patientId,
+        startsAt: on(open, 12.5),
+        durationMinutes: 60,
+      }).expect(400);
+      const booked = await book(seller.token, {
+        patientId,
+        startsAt: on(open, 12.5),
+      }).expect(201);
+
+      const moved = await http()
+        .patch(`/api/appointments/${booked.body.id}`)
+        .set(bearer(seller.token))
+        .send({ startsAt: on(open, 20), force: true })
+        .expect(400);
+      expect(moved.body.code).toBe('OUTSIDE_HOURS');
+      await http()
+        .patch(`/api/appointments/${booked.body.id}`)
+        .set(bearer(seller.token))
+        .send({ startsAt: on(open, 15) })
+        .expect(200);
+    });
+
+    it('sin horario la agenda vuelve a ofrecer de 9:00 a 19:00', async () => {
+      const cleared = await setSchedule(null).expect(200);
+      expect(cleared.body.schedule).toBeNull();
+      const { closed, slots } = await slotsOf(addDays(day, 4));
+      expect(closed).toBe(false);
+      expect(slots[0].time).toBe('09:00');
+      expect(slots[slots.length - 1].time).toBe('18:30');
+    });
+  });
 });

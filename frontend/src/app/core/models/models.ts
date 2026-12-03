@@ -120,6 +120,22 @@ export type OpticaProfileChanges = Partial<
   >
 >;
 
+/** Tramo de atención en la hora de la sucursal, de "09:00" a "14:00". */
+export interface TimeRange {
+  from: string;
+  to: string;
+}
+
+/**
+ * Horario de atención de una sucursal. `week[0]` es lunes y `week[6]` domingo; un día sin tramos
+ * está cerrado.
+ */
+export interface BranchSchedule {
+  week: TimeRange[][];
+  /** Días en que no se atiende aunque toque, "2026-12-25". */
+  closedDates: string[];
+}
+
 export interface Branch {
   id: number;
   opticaId: number;
@@ -132,7 +148,10 @@ export interface Branch {
   postalCode: string | null;
   phone: string | null;
   whatsapp: string | null;
+  /** Con horario lo escribe el API a partir de `schedule`. */
   hours: string | null;
+  /** Sin horario, la agenda ofrece de 9:00 a 19:00. */
+  schedule: BranchSchedule | null;
   latitude: number | null;
   longitude: number | null;
   timezone: string;
@@ -151,6 +170,7 @@ export type BranchPayload = Partial<
     | 'phone'
     | 'whatsapp'
     | 'hours'
+    | 'schedule'
     | 'latitude'
     | 'longitude'
     | 'timezone'

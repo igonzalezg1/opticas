@@ -1,0 +1,99 @@
+<app-checkbox
+  [label]="t('settings.schedule.enable')"
+  [hint]="t('settings.schedule.enableHint')"
+  [checked]="value() !== null"
+  (checkedChange)="setEnabled($event)"
+/>
+
+@if (value(); as schedule) {
+  <ul class="mt-3 divide-y divide-line rounded-xl border border-line">
+    @for (key of dayKeys; track key; let day = $index) {
+      @let ranges = schedule.week[day];
+      <li class="flex flex-col gap-1 px-3 py-2 sm:flex-row sm:items-start sm:gap-4">
+        <app-checkbox
+          class="shrink-0 sm:w-36"
+          [label]="dayName(day)"
+          [checked]="ranges.length > 0"
+          (checkedChange)="toggleDay(day)"
+        />
+        <div class="flex min-w-0 flex-1 flex-col gap-2 pb-1 sm:pb-0">
+          @for (range of ranges; track $index; let position = $index) {
+            <div class="flex items-center gap-2">
+              <input
+                type="time"
+                class="field w-40 tabular-nums"
+                [attr.aria-label]="t('settings.schedule.opens', { day: dayName(day) })"
+                [value]="range.from"
+                (input)="setTime(day, position, 'from', $any($event.target).value)"
+              />
+              <span class="text-muted" aria-hidden="true">–</span>
+              <input
+                type="time"
+                class="field w-40 tabular-nums"
+                [attr.aria-label]="t('settings.schedule.closes', { day: dayName(day) })"
+                [value]="range.to"
+                (input)="setTime(day, position, 'to', $any($event.target).value)"
+              />
+              <button
+                type="button"
+                class="icon-btn"
+                [attr.aria-label]="t('settings.schedule.removeRange', { day: dayName(day) })"
+                (click)="removeRange(day, position)"
+              >
+                <app-icon name="x-mark" class="size-5" />
+              </button>
+            </div>
+          } @empty {
+            <p class="hidden min-h-11 items-center text-[15px] text-muted sm:flex">
+              {{ t('settings.schedule.closed') }}
+            </p>
+          }
+          @if (ranges.length && ranges.length < maxRanges) {
+            <button
+              type="button"
+              class="link cursor-pointer self-start text-sm"
+              [attr.aria-label]="t('settings.schedule.addRangeTo', { day: dayName(day) })"
+              (click)="addRange(day)"
+            >
+              {{ t('settings.schedule.addRange') }}
+            </button>
+          }
+        </div>
+      </li>
+    }
+  </ul>
+
+  <p class="mt-5 font-semibold">{{ t('settings.schedule.closedDates') }}</p>
+  <p class="text-small mt-0.5 text-muted">{{ t('settings.schedule.closedDatesHint') }}</p>
+  <div class="mt-3 flex flex-col gap-2 sm:flex-row">
+    <input
+      type="date"
+      class="field sm:max-w-xs"
+      [min]="today"
+      [attr.aria-label]="t('settings.schedule.closedDate')"
+      [value]="newDate()"
+      (input)="newDate.set($any($event.target).value)"
+    />
+    <button type="button" class="btn btn-secondary" [disabled]="!newDate()" (click)="addDate()">
+      <app-icon name="plus" class="size-5" />
+      {{ t('settings.schedule.addDate') }}
+    </button>
+  </div>
+  @if (schedule.closedDates.length) {
+    <ul class="mt-3 flex flex-wrap gap-2">
+      @for (date of schedule.closedDates; track date) {
+        <li>
+          <button
+            type="button"
+            class="chip tabular-nums"
+            [attr.aria-label]="t('settings.schedule.removeDate', { date: calendarDate(date) })"
+            (click)="removeDate(date)"
+          >
+            {{ calendarDate(date) }}
+            <app-icon name="x-mark" class="size-4" />
+          </button>
+        </li>
+      }
+    </ul>
+  }
+}

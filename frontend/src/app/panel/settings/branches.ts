@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { t } from '../../core/i18n/i18n';
-import { Branch, MexicoState } from '../../core/models/models';
+import { Branch, BranchSchedule, MexicoState } from '../../core/models/models';
 import { Api } from '../../core/services/api';
 import { Toasts } from '../../core/services/toast';
 import { apiErrorMessage } from '../../core/utils/format';
@@ -12,6 +12,7 @@ import { ErrorNote } from '../../shared/components/error-note/error-note';
 import { Icon } from '../../shared/components/icon/icon';
 import { LocationMap } from '../../shared/components/location-map/location-map';
 import { Modal } from '../../shared/components/modal/modal';
+import { BranchScheduleEditor, scheduleProblem } from './branch-schedule';
 
 const emptyForm = () => ({
   name: '',
@@ -29,7 +30,7 @@ const emptyForm = () => ({
 /** Las sucursales de la óptica: domicilio, contacto y zona horaria de cada una. */
 @Component({
   selector: 'app-branches',
-  imports: [FormsModule, ErrorNote, Icon, LocationMap, Modal],
+  imports: [FormsModule, BranchScheduleEditor, ErrorNote, Icon, LocationMap, Modal],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './branches.html',
 })
@@ -52,6 +53,7 @@ export class BranchesPage {
   protected readonly neighborhoods = signal<string[]>([]);
   protected readonly postalNote = signal('');
   protected readonly point = signal<MapPoint | null>(null);
+  protected readonly schedule = signal<BranchSchedule | null>(null);
 
   constructor() {
     void this.load();
@@ -99,6 +101,7 @@ export class BranchesPage {
     this.neighborhoods.set([]);
     this.postalNote.set('');
     this.point.set(branch ? pointOf(branch) : null);
+    this.schedule.set(branch?.schedule ?? null);
     if (isPostalCode(this.form.postalCode)) void this.lookUp(this.form.postalCode, false);
     this.editingId.set(branch?.id ?? 0);
   }
@@ -149,8 +152,10 @@ export class BranchesPage {
   protected async save(): Promise<void> {
     const id = this.editingId();
     if (id === null || this.saving() || this.form.name.trim().length < 2) return;
+    const problem = scheduleProblem(this.schedule());
+    this.formError.set(problem);
+    if (problem) return;
     this.saving.set(true);
-    this.formError.set('');
     const payload = {
       name: this.form.name.trim(),
       street: this.form.street.trim(),
@@ -161,6 +166,7 @@ export class BranchesPage {
       phone: this.form.phone.trim(),
       whatsapp: this.form.whatsapp.trim(),
       hours: this.form.hours.trim(),
+      schedule: this.schedule(),
       timezone: this.form.timezone || undefined,
       ...(this.point() ?? {}),
     };

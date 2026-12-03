@@ -132,3 +132,16 @@ catálogo de GeoNames que viaja dentro del API (`backend/assets/postal-codes-mx.
 ```
 `404` si el código no existe. Las sucursales guardan su punto en `latitude` y `longitude`
 (`POST /branches`, `PATCH /branches/:id`).
+
+### Horario de atención de la sucursal
+
+`POST /branches` y `PATCH /branches/:id` aceptan `schedule` (`null` lo quita):
+```ts
+interface BranchSchedule {
+  week: { from: string; to: string }[][]; // 7 días, [0] = lunes; 'HH:MM' locales; hasta 3 tramos por día; sin tramos = cerrado
+  closedDates: string[];                  // 'AAAA-MM-DD' en que no se atiende aunque toque
+}
+```
+`400` si faltan días, un tramo cierra antes de abrir, dos tramos se enciman o ningún día abre. Con horario, el API escribe
+`hours` (el texto que ve el público) a partir de él y las citas solo caben dentro (ver `clinica.md` y `portal.md`); sin
+horario, `hours` es texto libre y la agenda ofrece de 9:00 a 19:00.

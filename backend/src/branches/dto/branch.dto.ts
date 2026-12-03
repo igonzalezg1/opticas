@@ -3,6 +3,7 @@ import {
   IsIn,
   IsLatitude,
   IsLongitude,
+  IsObject,
   IsOptional,
   IsString,
   Matches,
@@ -63,6 +64,11 @@ export class CreateBranchDto {
   @IsOptional()
   @IsLongitude()
   longitude?: number;
+
+  /** Horario de atención; `null` lo quita. La forma la valida `parseSchedule`. */
+  @IsOptional()
+  @IsObject()
+  schedule?: object | null;
 
   /** Sin valor se toma la del estado. */
   @IsOptional()

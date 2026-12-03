@@ -10,6 +10,7 @@ import { timezoneOfState } from '../common/mexico';
 import { User } from '../users/user.entity';
 import { Branch } from './branch.entity';
 import { CreateBranchDto, UpdateBranchDto } from './dto/branch.dto';
+import { parseSchedule, scheduleSummary } from './schedule';
 
 const blank = (value: string | undefined) => value?.trim() || null;
 
@@ -70,6 +71,7 @@ export class BranchesService {
   }
 
   create(opticaId: number, dto: CreateBranchDto): Promise<Branch> {
+    const schedule = dto.schedule ? parseSchedule(dto.schedule) : null;
     return this.branches.save(
       this.branches.create({
         opticaId,
@@ -81,7 +83,8 @@ export class BranchesService {
         postalCode: dto.postalCode ?? null,
         phone: blank(dto.phone),
         whatsapp: blank(dto.whatsapp),
-        hours: blank(dto.hours),
+        hours: schedule ? scheduleSummary(schedule) : blank(dto.hours),
+        schedule,
         latitude: dto.latitude ?? null,
         longitude: dto.longitude ?? null,
         timezone: dto.timezone ?? timezoneOfState(dto.state),
@@ -124,6 +127,10 @@ export class BranchesService {
     ] as const) {
       if (dto[key] !== undefined) branch[key] = blank(dto[key]);
     }
+    if (dto.schedule !== undefined) {
+      branch.schedule = dto.schedule ? parseSchedule(dto.schedule) : null;
+    }
+    if (branch.schedule) branch.hours = scheduleSummary(branch.schedule);
     if (dto.state !== undefined) {
       branch.state = dto.state;
       if (dto.timezone === undefined) {

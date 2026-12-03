@@ -1,7 +1,9 @@
 import { createContext, ReactNode, useContext, useEffect, useMemo, useState } from 'react';
 import { User } from '../models/models';
 import { api, SessionResponse } from './api';
+import { t } from '../i18n/i18n';
 import { session } from './session';
+import { useToasts } from './toast';
 
 interface Auth {
   user: User | null;
@@ -19,16 +21,20 @@ const AuthContext = createContext<Auth | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [ready, setReady] = useState(false);
+  const toasts = useToasts();
 
   useEffect(() => {
-    session.onExpired(() => setUser(null));
+    session.onExpired(() => {
+      setUser(null);
+      toasts.info(t('core.session.expired'));
+    });
     session
       .load()
       .then((token) => (token ? api.me().then(setUser) : undefined))
       // Token vencido o servidor caído: se continúa sin sesión.
       .catch(() => undefined)
       .finally(() => setReady(true));
-  }, []);
+  }, [toasts]);
 
   const auth = useMemo<Auth>(() => {
     const startSession = async (response: SessionResponse, remember: boolean) => {

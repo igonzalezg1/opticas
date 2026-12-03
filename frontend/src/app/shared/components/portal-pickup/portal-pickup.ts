@@ -37,6 +37,7 @@ export class PortalPickup {
 
   protected readonly day = signal('');
   protected readonly slots = signal<PickupSlot[]>([]);
+  protected readonly closedDay = signal(false);
   protected readonly loading = signal(false);
   protected readonly booking = signal<string | null>(null);
   protected readonly error = signal('');
@@ -71,7 +72,10 @@ export class PortalPickup {
     this.error.set('');
     try {
       const response = await this.api.pickupAvailability(this.reservation().code, date);
-      if (this.day() === date) this.slots.set(response.slots);
+      if (this.day() === date) {
+        this.slots.set(response.slots);
+        this.closedDay.set(response.closed);
+      }
     } catch (reason) {
       this.error.set(apiErrorMessage(reason));
     } finally {
