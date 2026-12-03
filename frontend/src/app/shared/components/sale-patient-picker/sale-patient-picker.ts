@@ -12,6 +12,7 @@ import { t } from '../../../core/i18n/i18n';
 import { PatientOption } from '../../../core/models/money';
 import { MoneyApi } from '../../../core/services/money-api';
 import { Toasts } from '../../../core/services/toast';
+import { INVOICING_ENABLED } from '../../../core/utils/features';
 import { apiErrorCode, apiErrorMessage } from '../../../core/utils/format';
 import { formatPhone, normalizePhone } from '../../../core/utils/mexico';
 import { ErrorNote } from '../error-note/error-note';
@@ -29,6 +30,7 @@ export class SalePatientPicker {
   private readonly api = inject(MoneyApi);
   private readonly toasts = inject(Toasts);
   protected readonly t = t;
+  protected readonly invoicing = INVOICING_ENABLED;
   protected readonly formatPhone = formatPhone;
 
   readonly patient = model<PatientOption | null>(null);

@@ -62,7 +62,7 @@ Con `SIMULATED_SERVICES=true` (así viene) nada sale a un proveedor:
 | Suscripción de la óptica | Tarjeta de prueba que no cobra (`4242…` aprueba, `…0002` rechaza) | Llaves de Conekta (`CONEKTA_*`) |
 | Notificaciones con la app cerrada (push) | No hay: la campanita y el tiempo real funcionan con la web o la app abiertas | Requiere cuentas de Apple y Google y configuración nativa |
 | Avisos por WhatsApp/SMS a pacientes | Quedan en la tabla `messages`; el personal los manda con su WhatsApp desde el enlace | Falta elegir proveedor |
-| Facturas CFDI | Folio fiscal simulado, sin validez ante el SAT | Falta contratar un PAC |
+| Facturas CFDI | Apagadas (`INVOICING_ENABLED`): no aparecen en la web ni en la app y `/api/invoices` responde 404 | Contratar un PAC, integrarlo y encender `INVOICING_ENABLED` en el API y en `core/utils/features.ts` (web y app) |
 
 Los pagos de mostrador (efectivo, tarjeta, transferencia) solo se registran: no pasan por
 ninguna pasarela. Los precios de los planes (`backend/src/billing/plans.ts`) son provisionales.

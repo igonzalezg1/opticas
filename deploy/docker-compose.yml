@@ -31,6 +31,8 @@ x-api: &api
     # true = sin Brevo ni Conekta: códigos fijos (000000), correo y avisos al log, cobros de
     # prueba. Con false, SMTP_HOST y CONEKTA_PRIVATE_KEY son obligatorias.
     SIMULATED_SERVICES: ${SIMULATED_SERVICES:-true}
+    # Facturación (CFDI): apagada mientras no haya un PAC contratado.
+    INVOICING_ENABLED: ${INVOICING_ENABLED:-false}
     # Correo de los códigos de acceso y las invitaciones del personal (Brevo por SMTP).
     SMTP_HOST: ${SMTP_HOST:-}
     SMTP_PORT: ${SMTP_PORT:-587}

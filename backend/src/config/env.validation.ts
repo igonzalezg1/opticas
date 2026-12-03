@@ -83,6 +83,7 @@ export function validateEnv(env: Env): Env {
     'SWAGGER_ENABLED',
     'PAYLOAD_ENCRYPTION_REQUIRED',
     'SIMULATED_SERVICES',
+    'INVOICING_ENABLED',
   ]) {
     if (isSet(env[name]) && !['true', 'false'].includes(env[name])) {
       problems.push(`${name} debe ser true o false`);

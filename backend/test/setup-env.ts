@@ -8,5 +8,6 @@ Object.assign(process.env, {
   SMTP_HOST: '',
   JWT_SECRET: process.env.JWT_SECRET || 'x'.repeat(48),
   SIMULATED_SERVICES: 'true',
+  INVOICING_ENABLED: 'true',
   CONEKTA_PUBLIC_KEY: 'key_pruebas',
 });

@@ -9,6 +9,7 @@ import { useAuth } from '../../core/services/auth';
 import { useLiveRefresh } from '../../core/services/live-refresh';
 import { moneyApi } from '../../core/services/money-api';
 import { RootStackParamList } from '../../core/services/navigation';
+import { INVOICING_ENABLED } from '../../core/utils/features';
 import { formatPhone, pesos } from '../../core/utils/mexico';
 import { can, formatDateTime, saleActions } from '../../core/utils/money';
 import { moneyErrorMessage } from '../../core/utils/money-errors';
@@ -330,7 +331,7 @@ export function SalePage() {
               ))}
             </View>
           ) : null}
-          {current.invoice ? (
+          {INVOICING_ENABLED && current.invoice ? (
             <View style={styles.links}>
               <AppText variant="overline" style={styles.muted}>
                 {t('sales.detail.invoice')}

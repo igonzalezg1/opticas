@@ -100,7 +100,7 @@ export const settings = {
       owner: 'Todo, incluida la configuración y el plan.',
       optometrist: 'Exámenes, recetas, agenda y pacientes.',
       seller: 'Cotiza, vende, cobra y atiende apartados.',
-      cashier: 'Cobra, hace cortes de caja y factura.',
+      cashier: 'Cobra y hace cortes de caja.',
       lab: 'Trabaja las órdenes de laboratorio.',
     },
     joinCode: {

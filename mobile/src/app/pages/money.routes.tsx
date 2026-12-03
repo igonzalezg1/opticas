@@ -1,4 +1,5 @@
 import type { AppScreen } from '../core/services/navigation';
+import { INVOICING_ENABLED } from '../core/utils/features';
 import { CashPage } from './cash/cash';
 import { CashSessionPage } from './cash-session/cash-session';
 import { InvoicePage } from './invoice/invoice';
@@ -25,6 +26,11 @@ export type MoneyParamList = {
   Reports: undefined;
 };
 
+const invoiceScreens: AppScreen[] = [
+  { name: 'Invoices', component: InvoicesPage },
+  { name: 'Invoice', component: InvoicePage },
+];
+
 export const moneyScreens: AppScreen[] = [
   { name: 'Sales', component: SalesPage },
   { name: 'NewSale', component: NewSalePage },
@@ -33,7 +39,6 @@ export const moneyScreens: AppScreen[] = [
   { name: 'LabOrder', component: LabOrderPage },
   { name: 'Cash', component: CashPage },
   { name: 'CashSession', component: CashSessionPage },
-  { name: 'Invoices', component: InvoicesPage },
-  { name: 'Invoice', component: InvoicePage },
+  ...(INVOICING_ENABLED ? invoiceScreens : []),
   { name: 'Reports', component: ReportsPage },
 ];

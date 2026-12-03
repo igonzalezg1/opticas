@@ -4,6 +4,7 @@ import { t } from '../../../core/i18n/i18n';
 import { PatientOption } from '../../../core/models/money';
 import { moneyApi } from '../../../core/services/money-api';
 import { useToasts } from '../../../core/services/toast';
+import { INVOICING_ENABLED } from '../../../core/utils/features';
 import { apiErrorCode, apiErrorMessage } from '../../../core/utils/format';
 import { formatPhone, normalizePhone } from '../../../core/utils/mexico';
 import { colors, themed } from '../../theme';
@@ -123,7 +124,9 @@ export function SalePatientPicker({ patient, onChange, prefill, disabled = false
                 {formatPhone(patient.phone)}
               </AppText>
             ) : null}
-            {patient.fiscal ? <Badge tone="neutral" label={t('sales.pos.patient.fiscal')} /> : null}
+            {INVOICING_ENABLED && patient.fiscal ? (
+              <Badge tone="neutral" label={t('sales.pos.patient.fiscal')} />
+            ) : null}
           </View>
         </View>
         {!disabled ? (

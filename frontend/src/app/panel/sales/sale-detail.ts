@@ -23,6 +23,7 @@ import { Auth } from '../../core/services/auth';
 import { liveRefresh } from '../../core/services/live-refresh';
 import { MoneyApi } from '../../core/services/money-api';
 import { Toasts } from '../../core/services/toast';
+import { INVOICING_ENABLED } from '../../core/utils/features';
 import { apiErrorCode } from '../../core/utils/format';
 import { moneyErrorMessage } from '../../core/utils/money-errors';
 import { formatPhone, pesos } from '../../core/utils/mexico';
@@ -79,6 +80,7 @@ export class SaleDetailPage {
   private readonly toasts = inject(Toasts);
 
   protected readonly t = t;
+  protected readonly invoicing = INVOICING_ENABLED;
   protected readonly pesos = pesos;
   protected readonly formatPhone = formatPhone;
 

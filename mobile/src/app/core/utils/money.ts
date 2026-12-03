@@ -1,5 +1,6 @@
 import { LabOrderStatus, SaleStatus } from '../models/money';
 import { UserRole } from '../models/models';
+import { INVOICING_ENABLED } from './features';
 
 export type MoneyAction =
   | 'sell'
@@ -25,6 +26,7 @@ const ACTION_ROLES: Record<MoneyAction, UserRole[]> = {
 };
 
 export function can(role: UserRole | undefined, action: MoneyAction): boolean {
+  if (action === 'invoices' && !INVOICING_ENABLED) return false;
   return !!role && ACTION_ROLES[action].includes(role);
 }
 

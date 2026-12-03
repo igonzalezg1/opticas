@@ -73,9 +73,12 @@ docker compose exec web wget -qO- http://localhost/api/health      # {"status":"
    `subscription.*`).
 3. Pon `SIMULATED_SERVICES=false` y `docker compose up -d`.
 
-Los avisos por WhatsApp/SMS a pacientes (apartados, trabajos listos, recordatorios) y el timbrado
-de facturas todavía no tienen proveedor: quedan registrados como simulados aun con
-`SIMULATED_SERVICES=false`.
+Los avisos por WhatsApp/SMS a pacientes (apartados, trabajos listos, recordatorios) todavía no
+tienen proveedor: quedan registrados como simulados aun con `SIMULATED_SERVICES=false`.
+
+La facturación (CFDI) está apagada mientras no haya un PAC contratado: no aparece en la web ni en
+la app y `/api/invoices` responde 404. Se enciende con `INVOICING_ENABLED=true` en `.env` y con
+`INVOICING_ENABLED` en `core/utils/features.ts` de la web y de la app.
 
 ## Operación
 

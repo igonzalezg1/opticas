@@ -1,4 +1,5 @@
 import { UserRole } from '../models/models';
+import { INVOICING_ENABLED } from './features';
 
 export interface Section {
   /** Ruta en la web (`/panel/...`); en la app es el nombre de la pantalla. */
@@ -84,6 +85,11 @@ export const SECTIONS: Section[] = [
   { path: '/panel/account', label: 'account', icon: 'cog-6-tooth', group: 'optica' },
 ];
 
+function isAvailable(section: Section): boolean {
+  return INVOICING_ENABLED || section.label !== 'invoices';
+}
+
 export function sectionsFor(role: UserRole | undefined): Section[] {
-  return SECTIONS.filter((section) => !section.roles || (role && section.roles.includes(role)));
+  const sections = SECTIONS.filter(isAvailable);
+  return sections.filter((section) => !section.roles || (role && section.roles.includes(role)));
 }

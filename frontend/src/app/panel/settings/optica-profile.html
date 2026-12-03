@@ -197,64 +197,66 @@
         </div>
       </section>
 
-      <section class="card space-y-4 p-5">
-        <div>
-          <h2 class="h-app-3">{{ t('settings.optica.fiscal') }}</h2>
-          <p class="text-small mt-0.5 text-muted">{{ t('settings.optica.fiscalLead') }}</p>
-        </div>
-        <div class="grid gap-4 sm:grid-cols-2">
+      @if (invoicing) {
+        <section class="card space-y-4 p-5">
           <div>
-            <label class="field-label" for="fiscal-rfc">{{ t('settings.optica.rfc') }}</label>
-            <input
-              id="fiscal-rfc"
-              class="field uppercase"
-              name="rfc"
-              maxlength="13"
-              autocapitalize="characters"
-              [(ngModel)]="fiscal.rfc"
-            />
+            <h2 class="h-app-3">{{ t('settings.optica.fiscal') }}</h2>
+            <p class="text-small mt-0.5 text-muted">{{ t('settings.optica.fiscalLead') }}</p>
           </div>
-          <div>
-            <label class="field-label" for="fiscal-name">{{
-              t('settings.optica.legalName')
-            }}</label>
-            <input
-              id="fiscal-name"
-              class="field"
-              name="legalName"
-              maxlength="200"
-              [(ngModel)]="fiscal.legalName"
-            />
+          <div class="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label class="field-label" for="fiscal-rfc">{{ t('settings.optica.rfc') }}</label>
+              <input
+                id="fiscal-rfc"
+                class="field uppercase"
+                name="rfc"
+                maxlength="13"
+                autocapitalize="characters"
+                [(ngModel)]="fiscal.rfc"
+              />
+            </div>
+            <div>
+              <label class="field-label" for="fiscal-name">{{
+                t('settings.optica.legalName')
+              }}</label>
+              <input
+                id="fiscal-name"
+                class="field"
+                name="legalName"
+                maxlength="200"
+                [(ngModel)]="fiscal.legalName"
+              />
+            </div>
+            <div>
+              <label class="field-label" for="fiscal-regime">{{
+                t('settings.optica.taxRegime')
+              }}</label>
+              <input
+                id="fiscal-regime"
+                class="field"
+                name="taxRegime"
+                inputmode="numeric"
+                maxlength="3"
+                placeholder="612"
+                [(ngModel)]="fiscal.taxRegime"
+              />
+            </div>
+            <div>
+              <label class="field-label" for="fiscal-cp">{{
+                t('settings.optica.fiscalPostalCode')
+              }}</label>
+              <input
+                id="fiscal-cp"
+                class="field"
+                name="fiscalPostalCode"
+                inputmode="numeric"
+                maxlength="5"
+                [(ngModel)]="fiscal.postalCode"
+              />
+            </div>
           </div>
-          <div>
-            <label class="field-label" for="fiscal-regime">{{
-              t('settings.optica.taxRegime')
-            }}</label>
-            <input
-              id="fiscal-regime"
-              class="field"
-              name="taxRegime"
-              inputmode="numeric"
-              maxlength="3"
-              placeholder="612"
-              [(ngModel)]="fiscal.taxRegime"
-            />
-          </div>
-          <div>
-            <label class="field-label" for="fiscal-cp">{{
-              t('settings.optica.fiscalPostalCode')
-            }}</label>
-            <input
-              id="fiscal-cp"
-              class="field"
-              name="fiscalPostalCode"
-              inputmode="numeric"
-              maxlength="5"
-              [(ngModel)]="fiscal.postalCode"
-            />
-          </div>
-        </div>
-      </section>
+        </section>
+      }
 
       <app-error-note [message]="error()" />
       <button

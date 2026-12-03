@@ -266,6 +266,9 @@ interface CashSessionDetail {
 
 ## Facturación CFDI 4.0 (simulada)
 
+Apagada por ahora: sin `INVOICING_ENABLED=true` en el API todas las rutas de `/invoices` responden
+`404`, y la web y la app ocultan sus pantallas (`INVOICING_ENABLED` en `core/utils/features.ts`).
+
 `owner` y `cashier`. Mientras no hay PAC el timbrado es simulado: `simulated: true` y el folio fiscal no vale ante el SAT.
 
 ```ts

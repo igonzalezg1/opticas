@@ -6,6 +6,7 @@ import { MexicoState } from '../../../core/models/models';
 import { api } from '../../../core/services/api';
 import { clinicApi } from '../../../core/services/clinic-api';
 import { deviceToday } from '../../../core/utils/calendar';
+import { INVOICING_ENABLED } from '../../../core/utils/features';
 import { calendarDate } from '../../../core/utils/dates';
 import { apiErrorBody, apiErrorCode, apiErrorMessage } from '../../../core/utils/format';
 import { colors, radius, themed } from '../../theme';
@@ -256,13 +257,15 @@ export function PatientForm({
               value={form.notes}
               onChangeText={(value) => set('notes', value)}
             />
-            <Checkbox
-              label={t('patients.form.fiscalToggle')}
-              hint={t('patients.form.fiscalHint')}
-              checked={form.withFiscal}
-              onChange={(value) => set('withFiscal', value)}
-            />
-            {form.withFiscal ? (
+            {INVOICING_ENABLED ? (
+              <Checkbox
+                label={t('patients.form.fiscalToggle')}
+                hint={t('patients.form.fiscalHint')}
+                checked={form.withFiscal}
+                onChange={(value) => set('withFiscal', value)}
+              />
+            ) : null}
+            {INVOICING_ENABLED && form.withFiscal ? (
               <>
                 <TextField
                   label={t('patients.form.fiscal.rfc')}

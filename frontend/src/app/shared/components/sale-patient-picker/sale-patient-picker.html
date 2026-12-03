@@ -6,7 +6,7 @@
         @if (chosen.phone) {
           {{ formatPhone(chosen.phone) }}
         }
-        @if (chosen.fiscal) {
+        @if (invoicing && chosen.fiscal) {
           <span class="badge badge-neutral ml-1">{{ t('sales.pos.patient.fiscal') }}</span>
         }
       </p>

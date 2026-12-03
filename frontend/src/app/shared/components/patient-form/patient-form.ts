@@ -25,6 +25,7 @@ import { ClinicApi } from '../../../core/services/clinic-api';
 import { deviceToday } from '../../../core/utils/calendar';
 import { trimmed } from '../../../core/utils/clinic';
 import { calendarDate } from '../../../core/utils/dates';
+import { INVOICING_ENABLED } from '../../../core/utils/features';
 import { apiErrorBody, apiErrorCode, apiErrorMessage } from '../../../core/utils/format';
 import { normalizePhone } from '../../../core/utils/mexico';
 import { Checkbox } from '../checkbox/checkbox';
@@ -160,6 +161,7 @@ export class PatientForm {
   protected readonly sources = SOURCES;
   protected readonly genders = GENDERS;
   protected readonly calendarDate = calendarDate;
+  protected readonly invoicing = INVOICING_ENABLED;
   protected readonly today = deviceToday();
 
   readonly patient = input<Patient | null>(null);

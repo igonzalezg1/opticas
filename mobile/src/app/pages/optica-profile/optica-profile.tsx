@@ -17,6 +17,7 @@ import { Branch, FiscalData, Optica } from '../../core/models/models';
 import { api } from '../../core/services/api';
 import { mediaUrl } from '../../core/services/api-client';
 import { useToasts } from '../../core/services/toast';
+import { INVOICING_ENABLED } from '../../core/utils/features';
 import { apiErrorMessage } from '../../core/utils/format';
 import { pickImage } from '../../core/utils/images';
 import { AppText } from '../../shared/components/app-text/app-text';
@@ -345,39 +346,41 @@ export function OpticaProfilePage() {
                   </View>
                 </Card>
 
-                <Card style={styles.section}>
-                  <View>
-                    <AppText variant="h3">{t('settings.optica.fiscal')}</AppText>
-                    <AppText variant="small" style={styles.muted}>
-                      {t('settings.optica.fiscalLead')}
-                    </AppText>
-                  </View>
-                  <TextField
-                    label={t('settings.optica.rfc')}
-                    autoCapitalize="characters"
-                    autoCorrect={false}
-                    maxLength={13}
-                    {...fiscalField('rfc')}
-                  />
-                  <TextField
-                    label={t('settings.optica.legalName')}
-                    maxLength={200}
-                    {...fiscalField('legalName')}
-                  />
-                  <TextField
-                    label={t('settings.optica.taxRegime')}
-                    keyboardType="number-pad"
-                    maxLength={3}
-                    placeholder="612"
-                    {...fiscalField('taxRegime')}
-                  />
-                  <TextField
-                    label={t('settings.optica.fiscalPostalCode')}
-                    keyboardType="number-pad"
-                    maxLength={5}
-                    {...fiscalField('postalCode')}
-                  />
-                </Card>
+                {INVOICING_ENABLED ? (
+                  <Card style={styles.section}>
+                    <View>
+                      <AppText variant="h3">{t('settings.optica.fiscal')}</AppText>
+                      <AppText variant="small" style={styles.muted}>
+                        {t('settings.optica.fiscalLead')}
+                      </AppText>
+                    </View>
+                    <TextField
+                      label={t('settings.optica.rfc')}
+                      autoCapitalize="characters"
+                      autoCorrect={false}
+                      maxLength={13}
+                      {...fiscalField('rfc')}
+                    />
+                    <TextField
+                      label={t('settings.optica.legalName')}
+                      maxLength={200}
+                      {...fiscalField('legalName')}
+                    />
+                    <TextField
+                      label={t('settings.optica.taxRegime')}
+                      keyboardType="number-pad"
+                      maxLength={3}
+                      placeholder="612"
+                      {...fiscalField('taxRegime')}
+                    />
+                    <TextField
+                      label={t('settings.optica.fiscalPostalCode')}
+                      keyboardType="number-pad"
+                      maxLength={5}
+                      {...fiscalField('postalCode')}
+                    />
+                  </Card>
+                ) : null}
 
                 <ErrorNote message={error} />
                 <Button

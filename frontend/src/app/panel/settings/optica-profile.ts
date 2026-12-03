@@ -5,6 +5,7 @@ import { Branch, FiscalData, Optica } from '../../core/models/models';
 import { Api } from '../../core/services/api';
 import { mediaUrl } from '../../core/services/api-client';
 import { Toasts } from '../../core/services/toast';
+import { INVOICING_ENABLED } from '../../core/utils/features';
 import { apiErrorMessage } from '../../core/utils/format';
 import { readImageFile } from '../../core/utils/images';
 import { ErrorNote } from '../../shared/components/error-note/error-note';
@@ -29,6 +30,7 @@ export class OpticaProfilePage {
   private readonly api = inject(Api);
   private readonly toasts = inject(Toasts);
   protected readonly t = t;
+  protected readonly invoicing = INVOICING_ENABLED;
 
   protected readonly optica = signal<Optica | null>(null);
   private readonly branches = signal<Branch[]>([]);

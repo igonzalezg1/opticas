@@ -240,7 +240,7 @@
               }
             </ul>
           }
-          @if (sale.invoice) {
+          @if (invoicing && sale.invoice) {
             <h3 class="over-label mt-5 mb-1">{{ t('sales.detail.invoice') }}</h3>
             <a [routerLink]="['/panel/invoices', sale.invoice.id]" class="link text-sm">
               {{

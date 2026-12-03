@@ -35,7 +35,7 @@ export const PLANS: Record<PlanKey, PlanDefinition> = {
       'Tu óptica y tu catálogo en el portal',
       'Pacientes, exámenes y agenda',
       'Punto de venta, laboratorio e inventario',
-      'Caja, facturación y reportes',
+      'Caja y reportes',
     ],
   },
   optica: {

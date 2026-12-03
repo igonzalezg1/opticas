@@ -6,6 +6,7 @@ import {
   ParseIntPipe,
   Post,
   Query,
+  UseGuards,
 } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import type { AuthUser } from '../common/auth';
@@ -18,8 +19,10 @@ import {
   ListInvoicesQueryDto,
 } from './dto/invoice.dto';
 import { InvoicesService } from './invoices.service';
+import { InvoicingEnabledGuard } from './invoicing-enabled.guard';
 
 @ApiTags('invoices')
+@UseGuards(InvoicingEnabledGuard)
 @OpticaStaff(UserRole.Cashier)
 @Controller('invoices')
 export class InvoicesController {

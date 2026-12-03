@@ -1,4 +1,5 @@
 import { Routes } from '@angular/router';
+import { INVOICING_ENABLED } from '../core/utils/features';
 
 export const moneyRoutes: Routes = [
   {
@@ -36,16 +37,20 @@ export const moneyRoutes: Routes = [
     title: 'cashSession',
     loadComponent: () => import('./cash/cash-session').then((m) => m.CashSessionPage),
   },
-  {
-    path: 'invoices',
-    title: 'invoices',
-    loadComponent: () => import('./invoices/invoices-list').then((m) => m.InvoicesListPage),
-  },
-  {
-    path: 'invoices/:id',
-    title: 'invoice',
-    loadComponent: () => import('./invoices/invoice-detail').then((m) => m.InvoiceDetailPage),
-  },
+  ...(INVOICING_ENABLED
+    ? [
+        {
+          path: 'invoices',
+          title: 'invoices',
+          loadComponent: () => import('./invoices/invoices-list').then((m) => m.InvoicesListPage),
+        },
+        {
+          path: 'invoices/:id',
+          title: 'invoice',
+          loadComponent: () => import('./invoices/invoice-detail').then((m) => m.InvoiceDetailPage),
+        },
+      ]
+    : []),
   {
     path: 'reports',
     title: 'reports',

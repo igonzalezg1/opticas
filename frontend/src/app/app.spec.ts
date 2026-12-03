@@ -4,6 +4,7 @@ import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { routes } from './app.routes';
 import { product } from './core/product/product';
+import { INVOICING_ENABLED } from './core/utils/features';
 import { sectionsFor } from './core/utils/sections';
 
 describe('App', () => {
@@ -21,7 +22,8 @@ describe('App', () => {
     expect(paths('owner')).toContain('/panel/settings/staff');
     expect(paths('optometrist')).not.toContain('/panel/settings/staff');
     expect(paths('optometrist')).not.toContain('/panel/cash');
-    expect(paths('cashier')).toContain('/panel/invoices');
+    expect(paths('cashier')).toContain('/panel/cash');
+    expect(paths('cashier').includes('/panel/invoices')).toBe(INVOICING_ENABLED);
     expect(paths('lab')).toContain('/panel/lab');
   });
 });

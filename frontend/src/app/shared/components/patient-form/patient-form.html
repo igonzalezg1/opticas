@@ -206,13 +206,15 @@
           ></textarea>
         </div>
       </div>
-      <app-checkbox
-        [label]="t('patients.form.fiscalToggle')"
-        [hint]="t('patients.form.fiscalHint')"
-        [checked]="withFiscal()"
-        (checkedChange)="setFiscal($event)"
-      />
-      @if (withFiscal()) {
+      @if (invoicing) {
+        <app-checkbox
+          [label]="t('patients.form.fiscalToggle')"
+          [hint]="t('patients.form.fiscalHint')"
+          [checked]="withFiscal()"
+          (checkedChange)="setFiscal($event)"
+        />
+      }
+      @if (invoicing && withFiscal()) {
         <div class="grid gap-4 sm:grid-cols-2">
           <div>
             <label class="field-label" for="pf-rfc">{{ t('patients.form.fiscal.rfc') }}</label>

@@ -13,11 +13,11 @@ export const product = {
   category: 'Sistema para ópticas',
   madeIn: 'Hecho en México',
   tagline: 'Tu óptica, nítida de punta a punta.',
-  lead: 'Pacientes, examen de la vista, ventas, laboratorio, inventario y facturación en un solo sistema. En la computadora del mostrador y en tu teléfono.',
+  lead: 'Pacientes, examen de la vista, ventas, laboratorio e inventario en un solo sistema. En la computadora del mostrador y en tu teléfono.',
   status: 'Muy pronto',
   facts: [
     { value: 'Web, iOS y Android', label: 'La misma cuenta en todos lados' },
-    { value: 'CFDI 4.0', label: 'Factura desde la venta' },
+    { value: 'Portal público', label: 'Tu catálogo a la vista de tus clientes' },
     { value: 'Multisucursal', label: 'De una óptica a una cadena' },
     { value: 'WhatsApp', label: 'Avisos y recordatorios al paciente' },
   ],
@@ -54,8 +54,8 @@ export const product = {
       text: 'Revisión anual, reposición de lentes de contacto, garantías y cumpleaños. Nítido te dice a quién buscar hoy.',
     },
     {
-      title: 'Caja y facturación',
-      text: 'Cortes de caja, comisiones por vendedor y factura CFDI 4.0 sin volver a capturar la venta.',
+      title: 'Caja',
+      text: 'Cortes de caja por turno y comisiones por vendedor.',
     },
     {
       title: 'Sucursales y permisos',
@@ -79,7 +79,7 @@ export const product = {
   nationalTitle: 'Hecho para ópticas de todo México',
   nationalLead: 'Desde una óptica de barrio hasta una cadena con sucursales en varios estados.',
   national: [
-    'Precios en pesos, IVA y facturación CFDI 4.0 con los catálogos del SAT.',
+    'Precios en pesos con IVA.',
     'Domicilios con los 32 estados y código postal; cada sucursal en su zona horaria.',
     'Datos de salud protegidos y aviso de privacidad conforme a la ley mexicana.',
     'Pagos en efectivo, tarjeta, transferencia y meses sin intereses.',
