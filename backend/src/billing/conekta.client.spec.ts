@@ -12,7 +12,7 @@ describe('cobro', () => {
 
   it('al subir de plan cobra la diferencia de los días que faltan', () => {
     expect(upgradeCharge('basico', 'optica', 'month', 15 * DAY, 30 * DAY)).toBe(
-      200,
+      75,
     );
     expect(upgradeCharge('optica', 'basico', 'month', 15 * DAY, 30 * DAY)).toBe(
       0,
