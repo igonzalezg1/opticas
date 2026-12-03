@@ -277,6 +277,75 @@ h4 {
   select.field:hover:not(:disabled):not(:focus) {
     @apply border-muted/60;
   }
+  textarea.field {
+    resize: vertical;
+  }
+  /* Cada navegador pinta distinto estos controles: se dibujan con los colores de la marca. */
+  input[type='checkbox'] {
+    @apply size-5 shrink-0 cursor-pointer appearance-none rounded-md border-[1.5px] border-line-strong bg-card bg-center bg-no-repeat transition duration-150 checked:border-brand checked:bg-brand hover:border-muted/60 focus-visible:ring-[3px] focus-visible:ring-accent/25 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50;
+    background-size: 85%;
+  }
+  input[type='checkbox']:checked {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23ffffff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 10.5 3.25 3.25L15 7'/%3E%3C/svg%3E");
+  }
+  input[type='range'] {
+    @apply h-5 cursor-pointer appearance-none bg-transparent focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  input[type='range']::-webkit-slider-runnable-track {
+    @apply h-1.5 rounded-full bg-line-strong;
+  }
+  input[type='range']::-moz-range-track {
+    @apply h-1.5 rounded-full bg-line-strong;
+  }
+  input[type='range']::-moz-range-progress {
+    @apply h-1.5 rounded-full bg-brand;
+  }
+  input[type='range']::-webkit-slider-thumb {
+    @apply -mt-[7px] size-5 appearance-none rounded-full border-2 border-white bg-brand shadow-card transition duration-150;
+  }
+  input[type='range']::-moz-range-thumb {
+    @apply size-4 rounded-full border-2 border-white bg-brand shadow-card;
+  }
+  input[type='range']:focus-visible::-webkit-slider-thumb {
+    @apply ring-[3px] ring-accent/40;
+  }
+  input[type='number'] {
+    appearance: textfield;
+  }
+  input[type='number']::-webkit-inner-spin-button,
+  input[type='number']::-webkit-outer-spin-button {
+    @apply m-0 appearance-none;
+  }
+  input[type='search']::-webkit-search-cancel-button {
+    @apply ml-2 size-[1.125rem] cursor-pointer appearance-none bg-contain bg-center bg-no-repeat opacity-70;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%235e5878' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 6 8 8m0-8-8 8'/%3E%3C/svg%3E");
+  }
+  input::-webkit-calendar-picker-indicator {
+    @apply cursor-pointer rounded-md opacity-55 transition duration-150;
+  }
+  input[type='search']::-webkit-search-cancel-button:hover,
+  input::-webkit-calendar-picker-indicator:hover {
+    opacity: 1;
+  }
+  input[list]::-webkit-calendar-picker-indicator {
+    @apply opacity-0;
+  }
+  /* El navegador pinta de amarillo o azul lo que autocompleta: se deja con el fondo del campo. */
+  .field:-webkit-autofill,
+  .field:autofill {
+    -webkit-text-fill-color: var(--color-fg);
+    caret-color: var(--color-fg);
+    box-shadow: 0 0 0 100px var(--color-card, #fff) inset;
+  }
+  .field:-webkit-autofill:focus,
+  .field:autofill:focus {
+    box-shadow:
+      0 0 0 100px var(--color-card, #fff) inset,
+      0 0 0 3px color-mix(in srgb, var(--color-accent) 25%, transparent);
+  }
+  :root[data-theme='dark'] input[type='search']::-webkit-search-cancel-button {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23b3abcf' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 6 8 8m0-8-8 8'/%3E%3C/svg%3E");
+  }
   :root[data-theme='dark'] select.field,
   :root[data-theme='dark'] select.select-plain {
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23b3abcf' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5.5 7.75 4.5 4.5 4.5-4.5'/%3E%3C/svg%3E");
