@@ -1,5 +1,4 @@
 @import 'tailwindcss';
-@import 'leaflet/dist/leaflet.css';
 @import '@fontsource-variable/plus-jakarta-sans/wght.css';
 
 /*
@@ -569,14 +568,40 @@ h4 {
   }
 }
 
-/* Marcador del mapa (Leaflet). El mapa queda bajo los diálogos y las barras fijas. */
+/* Marcador del mapa (MapLibre): una gota con la punta en el lugar exacto. */
 .map-pin {
-  border: 3px solid #fff;
-  border-radius: 9999px;
-  background: var(--color-brand);
-  box-shadow: 0 0 0 4px rgb(51 32 122 / 0.25);
+  width: 30px;
+  height: 40px;
+  cursor: pointer;
+  filter: drop-shadow(0 3px 4px rgb(51 32 122 / 0.35));
 }
-.leaflet-container {
+.map-pin::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 30px;
+  height: 30px;
+  border: 3px solid #fff;
+  border-radius: 50% 50% 50% 0;
+  background: var(--color-brand);
+  transform: rotate(-45deg);
+}
+.map-pin::after {
+  content: '';
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  width: 10px;
+  height: 10px;
+  border-radius: 9999px;
+  background: #fff;
+}
+.maplibregl-map {
   z-index: 0;
   font-family: inherit;
+}
+.maplibregl-ctrl-group {
+  overflow: hidden;
+  border-radius: 12px !important;
 }

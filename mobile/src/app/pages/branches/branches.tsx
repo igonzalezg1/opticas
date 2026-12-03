@@ -23,7 +23,7 @@ import { Screen } from '../../shared/components/screen/screen';
 import { Select } from '../../shared/components/select/select';
 import { Skeleton } from '../../shared/components/skeleton/skeleton';
 import { TextField } from '../../shared/components/text-field/text-field';
-import { TileMap } from '../../shared/components/tile-map/tile-map';
+import { MapPicker } from '../../shared/components/map-picker/map-picker';
 import { colors, gutter, radius, themed } from '../../shared/theme';
 
 const emptyForm = () => ({
@@ -294,7 +294,7 @@ export function BranchesPage() {
             <TextField label={t('settings.branches.city')} maxLength={120} {...field('city')} />
             <View>
               <AppText style={styles.mapLabel}>{t('location.mapTitle')}</AppText>
-              {point ? <TileMap point={point} onChange={setPoint} /> : null}
+              {point ? <MapPicker point={point} onChange={setPoint} /> : null}
               <AppText variant="small" style={styles.hint}>
                 {t(point ? 'location.mapHint' : 'location.mapEmpty')}
               </AppText>

@@ -18,7 +18,7 @@
           "options": {
             "browser": "src/main.ts",
             "allowedCommonJsDependencies": [
-              "leaflet"
+              "maplibre-gl"
             ],
             "tsConfig": "tsconfig.app.json",
             "assets": [
@@ -28,7 +28,12 @@
               }
             ],
             "styles": [
-              "src/styles.css"
+              "src/styles.css",
+              {
+                "input": "node_modules/maplibre-gl/dist/maplibre-gl.css",
+                "bundleName": "maplibre",
+                "inject": false
+              }
             ]
           },
           "configurations": {

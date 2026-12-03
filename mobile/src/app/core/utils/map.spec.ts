@@ -1,18 +1,7 @@
 import { addressFromPostalCode, cleanPostalCode } from './postal';
-import { fromWorld, pointOf, tileUrl, toWorld } from './map';
+import { pointOf } from './map';
 
 describe('mapa', () => {
-  it('proyecta un punto y lo recupera', () => {
-    const point = { latitude: 20.6752, longitude: -103.3473 };
-    const back = fromWorld(toWorld(point, 15), 15);
-    expect(back.latitude).toBeCloseTo(point.latitude, 6);
-    expect(back.longitude).toBeCloseTo(point.longitude, 6);
-  });
-
-  it('arma la dirección de un mosaico', () => {
-    expect(tileUrl('https://t/{z}/{x}/{y}.png', 5, 7, 13)).toBe('https://t/5/7/13.png');
-  });
-
   it('solo hay punto con las dos coordenadas', () => {
     expect(pointOf({ latitude: 20, longitude: null })).toBeNull();
     expect(pointOf({ latitude: 20, longitude: -103 })).toEqual({ latitude: 20, longitude: -103 });

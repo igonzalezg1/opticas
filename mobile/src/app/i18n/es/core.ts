@@ -31,8 +31,6 @@ export const core = {
     mapHint: 'Mueve el marcador hasta la entrada del local. Así te encuentran sin perderse.',
     mapEmpty: 'Escribe el código postal para ubicar el mapa.',
     mapLabel: 'Mapa de la ubicación',
-    zoomIn: 'Acercar',
-    zoomOut: 'Alejar',
   },
   calendar: {
     months: {

@@ -244,9 +244,7 @@ const privacySections: LegalSection[] = [
   },
   {
     title: '2. Qué datos tratamos como responsables',
-    paragraphs: [
-      'De quienes tienen una cuenta o nos contactan, tratamos:',
-    ],
+    paragraphs: ['De quienes tienen una cuenta o nos contactan, tratamos:'],
     items: [
       'Datos de identificación y contacto: nombre, correo electrónico y teléfono.',
       'Datos de la cuenta: contraseña (guardada de forma cifrada, no legible), la óptica a la que perteneces y tu rol, si eres parte del personal de una, y la fecha y versión de los Términos y del Aviso que aceptaste.',
@@ -270,9 +268,7 @@ const privacySections: LegalSection[] = [
   },
   {
     title: '4. Para qué usamos tus datos',
-    paragraphs: [
-      'Finalidades primarias, necesarias para darte el Servicio:',
-    ],
+    paragraphs: ['Finalidades primarias, necesarias para darte el Servicio:'],
     items: [
       'Crear tu cuenta, verificar tu correo, identificarte y mantener tu sesión.',
       'Si usas el Portal: registrar tus apartados, avisarte de su estado y ponerte en contacto con la óptica a la que le apartaste.',
