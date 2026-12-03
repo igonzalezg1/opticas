@@ -1,0 +1,1 @@
+module.exports = { testUri: 'asset' };

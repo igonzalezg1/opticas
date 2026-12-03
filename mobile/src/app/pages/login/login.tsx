@@ -20,6 +20,7 @@ import { session } from '../../core/services/session';
 import { useToasts } from '../../core/services/toast';
 import { apiErrorBody, apiErrorCode, apiErrorMessage, firstName } from '../../core/utils/format';
 import { AppText } from '../../shared/components/app-text/app-text';
+import { Art } from '../../shared/components/art/art';
 import { Button } from '../../shared/components/button/button';
 import { ErrorNote } from '../../shared/components/error-note/error-note';
 import { ThemeToggle } from '../../shared/components/theme-toggle/theme-toggle';
@@ -122,6 +123,7 @@ export function LoginPage() {
                 <AppText variant="display" style={styles.title} accessibilityRole="header">
                   {`${t('auth.login.titleLine1')}\n${t('auth.login.titleLine2')}`}
                 </AppText>
+                <Art name="mascota-3d" width={108} />
               </View>
               <AppText style={styles.lead}>{t('auth.login.lead')}</AppText>
 
@@ -267,7 +269,13 @@ const styles = themed(() =>
     brandRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between' },
     brand: { gap: 6 },
     tagline: { color: colors.muted },
-    titleRow: { marginTop: 28 },
+    titleRow: {
+      flexDirection: 'row',
+      alignItems: 'flex-end',
+      justifyContent: 'space-between',
+      gap: 12,
+      marginTop: 28,
+    },
     title: { flexShrink: 1 },
     lead: { ...typography.body, marginTop: 8, marginBottom: 28, color: colors.muted },
     field: { marginBottom: 16 },

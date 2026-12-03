@@ -16,6 +16,7 @@ import { useT } from '../../core/i18n/use-t';
 import { RootStackParamList } from '../../core/services/navigation';
 import { apiErrorMessage, openLegalPage } from '../../core/utils/format';
 import { AppText } from '../../shared/components/app-text/app-text';
+import { Art } from '../../shared/components/art/art';
 import { Button } from '../../shared/components/button/button';
 import { ErrorNote } from '../../shared/components/error-note/error-note';
 import { Icon } from '../../shared/components/icon/icon';
@@ -112,12 +113,15 @@ export function RegisterPage() {
         >
           <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
             <View style={styles.head}>
-              <AppText variant="h1" accessibilityRole="header">
-                {t('auth.register.title')}
-              </AppText>
-              <AppText style={styles.lead}>
-                {joining ? t('auth.register.leadJoin') : t('auth.register.leadCreate')}
-              </AppText>
+              <View style={styles.headText}>
+                <AppText variant="h1" accessibilityRole="header">
+                  {t('auth.register.title')}
+                </AppText>
+                <AppText style={styles.lead}>
+                  {joining ? t('auth.register.leadJoin') : t('auth.register.leadCreate')}
+                </AppText>
+              </View>
+              <Art name="optica" width={96} />
             </View>
 
             <Segmented
@@ -299,7 +303,8 @@ const styles = themed(() =>
   StyleSheet.create({
     screen: { flex: 1 },
     scroll: { flexGrow: 1, paddingHorizontal: gutter, paddingTop: 8, paddingBottom: 24 },
-    head: { marginBottom: 20 },
+    head: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, marginBottom: 20 },
+    headText: { flex: 1 },
     lead: { ...typography.body, marginTop: 8, color: colors.muted },
     segmented: { marginBottom: 24 },
     field: { marginBottom: 16 },

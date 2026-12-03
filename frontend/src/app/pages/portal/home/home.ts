@@ -6,6 +6,7 @@ import { PRODUCT_KINDS } from '../../../core/models/catalog';
 import { PublicLocation, PublicOptica, PublicProduct } from '../../../core/models/portal';
 import { PortalApi } from '../../../core/services/portal-api';
 import { apiErrorMessage } from '../../../core/utils/format';
+import { Art } from '../../../shared/components/art/art';
 import { ErrorNote } from '../../../shared/components/error-note/error-note';
 import { Icon } from '../../../shared/components/icon/icon';
 import { PortalOpticaCard } from '../../../shared/components/portal-optica-card/portal-optica-card';
@@ -13,7 +14,7 @@ import { PortalProductCard } from '../../../shared/components/portal-product-car
 
 @Component({
   selector: 'app-portal-home',
-  imports: [FormsModule, RouterLink, ErrorNote, Icon, PortalOpticaCard, PortalProductCard],
+  imports: [FormsModule, RouterLink, Art, ErrorNote, Icon, PortalOpticaCard, PortalProductCard],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './home.html',
 })

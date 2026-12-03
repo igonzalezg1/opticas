@@ -2,22 +2,28 @@ import { ChangeDetectionStrategy, Component, computed, inject, input } from '@an
 import { product } from '../../../core/product/product';
 import { Theme } from '../../../core/theme/theme';
 
-/** Logo provisional: una lente con su reflejo y el nombre. */
+/** Logo de Nítido. Las dos versiones se cargan desde el inicio para que el cambio no parpadee. */
 @Component({
   selector: 'app-logo',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'inline-flex items-center gap-2.5' },
+  host: { class: 'inline-flex items-center' },
   template: `
-    <svg viewBox="0 0 32 32" aria-hidden="true" class="size-8 shrink-0">
-      <circle cx="16" cy="16" r="11" fill="none" stroke-width="3.5" class="stroke-accent" />
-      <circle cx="20" cy="12" r="2.5" [class]="light() ? 'fill-white' : 'fill-brand'" />
-    </svg>
-    <span
-      class="text-[22px] leading-none font-extrabold tracking-[-0.03em]"
-      [class]="light() ? 'text-white' : 'text-brand'"
-    >
-      {{ name }}
-    </span>
+    <img
+      src="img/logo-on-light.webp"
+      [alt]="name"
+      width="480"
+      height="125"
+      class="h-9 w-auto"
+      [class.hidden]="light()"
+    />
+    <img
+      src="img/logo-on-dark.webp"
+      [alt]="name"
+      width="480"
+      height="125"
+      class="h-9 w-auto"
+      [class.hidden]="!light()"
+    />
   `,
 })
 export class Logo {

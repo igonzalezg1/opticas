@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { t } from '../../../core/i18n/i18n';
+import { Art, ArtName } from '../art/art';
 import { Icon } from '../icon/icon';
 import { Logo } from '../logo/logo';
 import { ZelunkoSeal } from '../zelunko-seal/zelunko-seal';
@@ -8,7 +9,7 @@ import { ZelunkoSeal } from '../zelunko-seal/zelunko-seal';
 /** Panel de marca que acompaña a las pantallas de acceso y registro en escritorio. */
 @Component({
   selector: 'app-auth-showcase',
-  imports: [RouterLink, Icon, Logo, ZelunkoSeal],
+  imports: [RouterLink, Art, Icon, Logo, ZelunkoSeal],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' },
   template: `
@@ -19,7 +20,14 @@ import { ZelunkoSeal } from '../zelunko-seal/zelunko-seal';
         <app-logo [onDark]="true" />
       </a>
 
-      <div class="min-h-16 flex-1"></div>
+      <div class="relative my-6 min-h-28 flex-1">
+        <app-art
+          [name]="piece()"
+          [eager]="true"
+          class="hero-piece absolute inset-0"
+          imgClass="size-full max-h-[320px] object-contain object-left-bottom"
+        />
+      </div>
 
       <div>
         <p class="eyebrow text-accent">{{ eyebrow() }}</p>
@@ -50,6 +58,7 @@ export class AuthShowcase {
   readonly title = input.required<string>();
   readonly text = input('');
   readonly points = input<string[]>([]);
+  readonly piece = input<ArtName>('mascota-3d');
 
   protected readonly t = t;
 }

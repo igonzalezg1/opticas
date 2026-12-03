@@ -1,11 +1,12 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { Art } from '../../shared/components/art/art';
 import { product } from '../../core/product/product';
 
 @Component({
   selector: 'app-for-opticas',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink],
+  imports: [RouterLink, Art],
   templateUrl: './for-opticas.html',
 })
 export class ForOpticasPage {

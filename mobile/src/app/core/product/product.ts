@@ -14,7 +14,6 @@ export const product = {
   madeIn: 'Hecho en México',
   tagline: 'Tu óptica, nítida de punta a punta.',
   lead: 'Pacientes, examen de la vista, ventas, laboratorio e inventario en un solo sistema. En la computadora del mostrador y en tu teléfono.',
-  status: 'Muy pronto',
   facts: [
     { value: 'Web, iOS y Android', label: 'La misma cuenta en todos lados' },
     { value: 'Portal público', label: 'Tu catálogo a la vista de tus clientes' },
@@ -87,9 +86,9 @@ export const product = {
   devicesTitle: 'Lo mismo en el mostrador y en tu teléfono',
   devicesLead:
     'La web y la app de iOS y Android tienen las mismas pantallas y la misma información. Empieza una venta en la computadora y revisa el trabajo desde el celular.',
-  closingTitle: 'Nítido está por llegar',
+  closingTitle: 'Lleva tu óptica a Nítido',
   closingLead:
-    'Estamos construyendo el sistema más completo para ópticas en México. Muy pronto podrás crear tu cuenta.',
+    'Crea la cuenta de tu óptica y pruébalo 14 días sin tarjeta. Publica tu catálogo y atiende desde el mostrador o el teléfono.',
   seal: 'Un producto de',
   rights: 'Todos los derechos reservados.',
 };

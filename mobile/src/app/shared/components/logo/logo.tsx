@@ -1,41 +1,29 @@
-import { StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
-import Svg, { Circle } from 'react-native-svg';
+import { Image, ImageStyle, StyleProp } from 'react-native';
 import { product } from '../../../core/product/product';
-import { colors, paletteMode, themed } from '../../theme';
-import { AppText } from '../app-text/app-text';
+import { paletteMode } from '../../theme';
+
+const LOGOS = {
+  light: require('../../../../assets/img/logo-on-light.webp'),
+  dark: require('../../../../assets/img/logo-on-dark.webp'),
+};
+const RATIO = 486 / 126;
 
 interface Props {
   /** Sobre fondo oscuro (`brand`/`brandStrong`). */
   onDark?: boolean;
-  /** Alto de la lente; el nombre escala con ella. */
+  /** Alto del logo; el ancho sale de su proporción. */
   size?: number;
-  style?: StyleProp<ViewStyle>;
+  style?: StyleProp<ImageStyle>;
 }
 
-/** Logo provisional: una lente (anillo ámbar) con su reflejo y el nombre. */
-export function Logo({ onDark = false, size = 28, style }: Props) {
-  const ink = onDark || paletteMode() === 'dark' ? colors.onBrand : colors.brand;
+export function Logo({ onDark = false, size = 32, style }: Props) {
   return (
-    <View
-      style={[styles.row, { gap: size * 0.36 }, style]}
+    <Image
+      source={onDark || paletteMode() === 'dark' ? LOGOS.dark : LOGOS.light}
+      style={[{ height: size, width: size * RATIO }, style]}
+      resizeMode="contain"
       accessible
-      accessibilityRole="image"
       accessibilityLabel={product.name}
-    >
-      <Svg width={size} height={size} viewBox="0 0 28 28">
-        <Circle cx={14} cy={14} r={12} fill="none" stroke={colors.accent} strokeWidth={4} />
-        <Circle cx={19} cy={9} r={3} fill={ink} />
-      </Svg>
-      <AppText weight="extrabold" style={[styles.name, { color: ink, fontSize: size * 0.86 }]}>
-        {product.name}
-      </AppText>
-    </View>
+    />
   );
 }
-
-const styles = themed(() =>
-  StyleSheet.create({
-    row: { flexDirection: 'row', alignItems: 'center' },
-    name: { letterSpacing: -0.7 },
-  })
-);

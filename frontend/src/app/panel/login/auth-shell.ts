@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { t } from '../../core/i18n/i18n';
+import { ArtName } from '../../shared/components/art/art';
 import { AuthShowcase } from '../../shared/components/auth-showcase/auth-showcase';
 import { Icon } from '../../shared/components/icon/icon';
 import { ThemeToggle } from '../../shared/components/theme-toggle/theme-toggle';
@@ -29,6 +30,7 @@ export const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
           [title]="title()"
           [text]="text()"
           [points]="points()"
+          [piece]="piece()"
         />
         <main class="flex flex-col items-center justify-center">
           <a routerLink="/" class="mb-6 lg:hidden" [attr.aria-label]="t('common.goHome')">
@@ -61,6 +63,7 @@ export class AuthShell {
   readonly text = input('');
   readonly points = input<string[]>([]);
   readonly back = input(false);
+  readonly piece = input<ArtName>('mascota-3d');
 
   protected readonly t = t;
 }
