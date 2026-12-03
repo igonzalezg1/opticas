@@ -29,10 +29,25 @@ export interface RegisterPayload {
   password: string;
   opticaName?: string;
   opticaCode?: string;
+  /** Sucursal donde trabajará quien se une con el código. */
+  branchId?: number;
   /** Estado y ciudad de la primera sucursal. */
   state?: string;
   city?: string;
   acceptTerms: boolean;
+}
+
+export interface JoinBranch {
+  id: number;
+  name: string;
+  city: string | null;
+  state: string | null;
+}
+
+/** Lo que muestra el registro con código: la óptica y las sucursales entre las que se elige. */
+export interface JoinInfo {
+  optica: { name: string };
+  branches: JoinBranch[];
 }
 
 export interface RegisterResponse {

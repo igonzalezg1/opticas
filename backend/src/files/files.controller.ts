@@ -14,7 +14,7 @@ import { IsString, MaxLength, MinLength } from 'class-validator';
 import type { Response } from 'express';
 import type { AuthUser } from '../common/auth';
 import { CurrentUser } from '../common/auth';
-import { opticaOf, OpticaStaff } from '../common/optica-staff';
+import { OpticaStaff } from '../common/optica-staff';
 import { FilesService } from './files.service';
 
 export class UploadFileDto {
@@ -38,7 +38,7 @@ export class FilesController {
   @Throttle({ default: { limit: 30, ttl: 60_000 } })
   @Post()
   upload(@CurrentUser() user: AuthUser, @Body() dto: UploadFileDto) {
-    return this.files.store(opticaOf(user), user.id, dto.name, dto.data);
+    return this.files.store(user, dto.name, dto.data);
   }
 
   /** Dato de salud: solo el personal de la óptica dueña del archivo y nunca en caché. */
@@ -49,7 +49,7 @@ export class FilesController {
     @Param('id', new ParseUUIDPipe()) id: string,
     @Res({ passthrough: true }) res: Response,
   ): Promise<StreamableFile> {
-    const { file, data } = await this.files.read(opticaOf(user), id);
+    const { file, data } = await this.files.read(user, id);
     res.set({
       'Content-Type': file.mime,
       'Content-Disposition': `inline; filename="${encodeURIComponent(file.name)}"; filename*=UTF-8''${encodeURIComponent(file.name)}`,

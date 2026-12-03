@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { EntityManager } from 'typeorm';
+import { IsNull, type EntityManager } from 'typeorm';
 import { Patient, PatientSource } from '../patients/patient.entity';
 import { FollowUp, FollowUpType } from './follow-up.entity';
 
@@ -30,18 +30,33 @@ export interface FollowUpInput {
 @Injectable()
 export class ProspectsService {
   /**
-   * El cliente de esa óptica con ese teléfono; si no existe se crea como prospecto. No pisa los
-   * datos de un paciente que ya existía.
+   * El cliente de esa óptica y sucursal con ese teléfono; si no existe se crea como prospecto.
+   * Cada paciente es de una sola sucursal, así que el de otra no se reutiliza. No pisa los datos
+   * de un paciente que ya existía.
    */
   async upsertByPhone(
     manager: EntityManager,
     input: ContactInput,
   ): Promise<Patient> {
     const existing = await manager.findOne(Patient, {
-      where: { opticaId: input.opticaId, phone: input.phone, active: true },
+      where: [
+        {
+          opticaId: input.opticaId,
+          phone: input.phone,
+          active: true,
+          branchId: input.branchId ?? IsNull(),
+        },
+        {
+          opticaId: input.opticaId,
+          phone: input.phone,
+          active: true,
+          branchId: IsNull(),
+        },
+      ],
       order: { id: 'ASC' },
     });
     if (existing) {
+      existing.branchId ??= input.branchId ?? null;
       if (!existing.email && input.email) existing.email = input.email;
       existing.privacyAcceptedAt ??= input.privacyAcceptedAt ?? null;
       return manager.save(existing);

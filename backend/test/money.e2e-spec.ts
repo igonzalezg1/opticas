@@ -98,6 +98,7 @@ describe('Caja, facturación y reportes (e2e)', () => {
     patient = await repo(app, Patient).save(
       repo(app, Patient).create({
         opticaId: owner.opticaId,
+        branchId: owner.branchId,
         firstName: 'Ana',
         lastName: 'López',
         phone: '3312345678',

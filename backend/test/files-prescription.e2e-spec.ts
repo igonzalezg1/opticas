@@ -91,6 +91,7 @@ describe('Archivos y receta firmada (e2e)', () => {
     patient = await repo(app, Patient).save(
       repo(app, Patient).create({
         opticaId: optica.opticaId,
+        branchId: optica.branchId,
         firstName: 'Paola',
         lastName: 'Receta',
         phone: '3312345670',
@@ -224,9 +225,16 @@ describe('Archivos y receta firmada (e2e)', () => {
         'grande.png',
         large.toString('base64'),
       ).expect(201);
-      const { data } = await app
-        .get(FilesService)
-        .read(optica.opticaId, saved.body.id as string);
+      const { data } = await app.get(FilesService).read(
+        {
+          id: optica.userId,
+          email: '',
+          role: UserRole.Owner,
+          opticaId: optica.opticaId,
+          branchId: null,
+        },
+        saved.body.id as string,
+      );
       const meta = await sharp(data).metadata();
       expect(meta.width).toBe(2400);
       expect(meta.height).toBe(1200);

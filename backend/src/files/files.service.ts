@@ -6,6 +6,7 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import sharp from 'sharp';
 import { EntityManager, In, Repository } from 'typeorm';
+import type { AuthUser } from '../common/auth';
 import { StoredFile } from './stored-file.entity';
 
 export const MAX_FILE_BYTES = 10 * 1024 * 1024;
@@ -76,8 +77,7 @@ export class FilesService {
   ) {}
 
   async store(
-    opticaId: number,
-    userId: number,
+    user: AuthUser,
     name: string,
     base64: string,
   ): Promise<FileSummary> {
@@ -100,8 +100,9 @@ export class FilesService {
       mime === 'application/pdf' ? raw : await this.normalize(raw, mime);
     const saved = await this.files.save(
       this.files.create({
-        opticaId,
-        uploadedByUserId: userId,
+        opticaId: user.opticaId as number,
+        uploadedByUserId: user.id,
+        branchId: user.branchId,
         name: safeFileName(name),
         mime,
         size: data.length,
@@ -111,15 +112,27 @@ export class FilesService {
     return toSummary(saved);
   }
 
+  /** Quien trabaja en una sucursal solo lee lo que subió su sucursal o lo ligado a una venta suya. */
   async read(
-    opticaId: number,
+    user: AuthUser,
     id: string,
   ): Promise<{ file: StoredFile; data: Buffer }> {
-    const file = await this.files
+    const builder = this.files
       .createQueryBuilder('file')
       .addSelect('file.data')
-      .where('file.id = :id AND file.opticaId = :opticaId', { id, opticaId })
-      .getOne();
+      .where('file.id = :id AND file.opticaId = :opticaId', {
+        id,
+        opticaId: user.opticaId,
+      });
+    if (user.branchId) {
+      builder.andWhere(
+        `(file.branchId = :branchId OR EXISTS (
+          SELECT 1 FROM sales s
+          WHERE s."prescriptionFileId" = file.id AND s."branchId" = :branchId))`,
+        { branchId: user.branchId },
+      );
+    }
+    const file = await builder.getOne();
     if (!file) throw new NotFoundException('Archivo no encontrado');
     return { file, data: file.data };
   }

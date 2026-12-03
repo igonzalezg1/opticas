@@ -26,7 +26,7 @@ export class BranchesController {
   @OpticaStaff()
   @Get()
   list(@CurrentUser() user: AuthUser) {
-    return this.branches.list(opticaOf(user));
+    return this.branches.list(user);
   }
 
   @OpticaStaff(UserRole.Owner)

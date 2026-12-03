@@ -184,7 +184,7 @@ Respuesta `201` `{ received: true }`. `404` si la óptica, la sucursal o el prod
 
 ## Bandeja del personal
 
-Lectura (incluido el chat): todo el personal. Confirmar, rechazar, alargar, escribir en el chat y cambiar contactos: dueño y vendedor. Un usuario atado a una sucursal ve solo la suya.
+Los contactos (`/leads`) también se limitan a la sucursal del usuario; un contacto que no eligió sucursal se guarda en la primera sucursal activa de la óptica. Lectura (incluido el chat): todo el personal. Confirmar, rechazar, alargar, escribir en el chat y cambiar contactos: dueño y vendedor. Un usuario atado a una sucursal ve solo la suya.
 
 ```ts
 interface StaffReservation {

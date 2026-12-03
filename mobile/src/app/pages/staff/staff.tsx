@@ -52,7 +52,7 @@ export function StaffPage() {
     Promise.all([api.staff(), api.branches(), api.optica()])
       .then(([loadedStaff, loadedBranches, loadedOptica]) => {
         setStaff(loadedStaff);
-        setBranches(loadedBranches.filter((branch) => branch.active));
+        setBranches(loadedBranches);
         setOptica(loadedOptica);
       })
       .catch((reason: unknown) => setError(apiErrorMessage(reason)))
@@ -87,7 +87,7 @@ export function StaffPage() {
     setFormError('');
     const changes = {
       name: form.name.trim(),
-      branchId: form.branchId || null,
+      branchId: form.role !== 'owner' && form.branchId ? form.branchId : null,
       commissionRate: Number(form.commissionRate) || 0,
     };
     try {
@@ -149,10 +149,15 @@ export function StaffPage() {
     }
   };
 
-  const branchOptions = [
-    { value: ALL_BRANCHES, label: t('settings.staff.allBranches') },
-    ...branches.map((branch) => ({ value: branch.id, label: branch.name })),
-  ];
+  const needsBranch = form.role !== 'owner';
+  const branchOptions = branches
+    .filter((branch) => branch.active)
+    .map((branch) => ({ value: branch.id, label: branch.name }));
+  const canSave =
+    !saving &&
+    form.name.trim().length >= 2 &&
+    (editingId !== 0 || !!form.email.trim()) &&
+    (!needsBranch || form.branchId !== ALL_BRANCHES);
 
   return (
     <Screen tone="surface">
@@ -186,6 +191,11 @@ export function StaffPage() {
                             </AppText>
                             <AppText variant="small" style={styles.muted} numberOfLines={1}>
                               {member.email}
+                            </AppText>
+                            <AppText variant="small" style={styles.muted} numberOfLines={1}>
+                              {t('settings.staff.requestedBranch', {
+                                branch: branchName(member.branchId),
+                              })}
                             </AppText>
                           </View>
                         </View>
@@ -357,12 +367,19 @@ export function StaffPage() {
                 </AppText>
               </View>
             ) : null}
-            <Select
-              label={t('settings.staff.branch')}
-              value={form.branchId}
-              options={branchOptions}
-              onChange={(branchId) => setForm((current) => ({ ...current, branchId }))}
-            />
+            {needsBranch ? (
+              <Select
+                label={t('settings.staff.branch')}
+                placeholder={t('settings.staff.branchChoose')}
+                value={form.branchId === ALL_BRANCHES ? null : form.branchId}
+                options={branchOptions}
+                onChange={(branchId) => setForm((current) => ({ ...current, branchId }))}
+              />
+            ) : (
+              <AppText variant="small" style={styles.hint}>
+                {t('settings.staff.ownerSeesAll')}
+              </AppText>
+            )}
             <TextField
               label={t('settings.staff.commission')}
               keyboardType="decimal-pad"
@@ -382,9 +399,7 @@ export function StaffPage() {
               <Button
                 variant="dark"
                 label={t('settings.staff.save')}
-                disabled={
-                  saving || form.name.trim().length < 2 || (editingId === 0 && !form.email.trim())
-                }
+                disabled={!canSave}
                 onPress={save}
               />
             </View>

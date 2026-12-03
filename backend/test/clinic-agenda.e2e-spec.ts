@@ -45,6 +45,7 @@ describe('Agenda (e2e)', () => {
     day = addDays(localDate(new Date(), TZ), 10);
     const patient = await repo(app, Patient).save({
       opticaId: optica.opticaId,
+      branchId: optica.branchId,
       firstName: 'Mariana',
       lastName: 'Ríos',
       phone: '3311112222',

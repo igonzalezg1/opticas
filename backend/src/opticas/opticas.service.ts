@@ -10,6 +10,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import * as bcrypt from 'bcryptjs';
 import { randomBytes } from 'node:crypto';
 import { DataSource, Repository } from 'typeorm';
+import type { AuthUser } from '../common/auth';
 import { AccountCodePurpose } from '../auth/account-code.entity';
 import { AccountCodesService } from '../auth/account-codes.service';
 import { BCRYPT_ROUNDS } from '../common/passwords';
@@ -191,10 +192,17 @@ export class OpticasService {
   }
 
   async staffOptions(
-    opticaId: number,
+    user: AuthUser,
   ): Promise<Pick<StaffMember, 'id' | 'name' | 'role' | 'branchId'>[]> {
+    const opticaId = user.opticaId as number;
+    const base = { opticaId, active: true, approved: true };
     const staff = await this.users.find({
-      where: { opticaId, active: true, approved: true },
+      where: user.branchId
+        ? [
+            { ...base, branchId: user.branchId },
+            { ...base, role: UserRole.Owner },
+          ]
+        : base,
       order: { name: 'ASC' },
     });
     return staff.map(({ id, name, role, branchId }) => ({
@@ -219,15 +227,17 @@ export class OpticasService {
     dto: CreateStaffDto,
   ): Promise<StaffMember & { inviteSent: boolean }> {
     const email = await this.assertEmailFree(dto.email);
+    const role = dto.role ?? UserRole.Seller;
+    const branchId = await this.branchFor(opticaId, role, dto.branchId);
     await this.billing.assertSeat(opticaId);
     const user = await this.users.save(
       this.users.create({
         name: dto.name.trim(),
         email,
         passwordHash: await unusablePassword(),
-        role: dto.role ?? UserRole.Seller,
+        role,
         opticaId,
-        branchId: await this.branchOf(opticaId, dto.branchId),
+        branchId,
       }),
     );
     const inviteSent = await this.codes.issue(user, AccountCodePurpose.Invite);
@@ -251,13 +261,22 @@ export class OpticasService {
       );
     }
 
+    const role = dto.role ?? user.role;
+    const branchId =
+      dto.branchId !== undefined || role !== user.role
+        ? await this.branchFor(
+            opticaId,
+            role,
+            dto.branchId === undefined ? user.branchId : dto.branchId,
+          )
+        : user.branchId;
     if (dto.name !== undefined) user.name = dto.name.trim();
-    if (dto.role !== undefined) user.role = dto.role;
+    // Cerrar sus sesiones evita que un socket abierto siga recibiendo avisos de su sucursal anterior.
+    if (branchId !== user.branchId) user.sessionVersion += 1;
+    user.role = role;
+    user.branchId = branchId;
     if (dto.commissionRate !== undefined) {
       user.commissionRate = dto.commissionRate.toFixed(2);
-    }
-    if (dto.branchId !== undefined) {
-      user.branchId = await this.branchOf(opticaId, dto.branchId);
     }
     if (dto.active !== undefined && dto.active !== user.active) {
       if (dto.active && user.approved) await this.billing.assertSeat(opticaId);
@@ -282,14 +301,19 @@ export class OpticasService {
     };
   }
 
-  private async branchOf(
+  /** El dueño ve todas las sucursales (`null`); el resto trabaja en una sola, que es obligatoria. */
+  private async branchFor(
     opticaId: number,
+    role: UserRole,
     branchId: number | null | undefined,
   ): Promise<number | null> {
-    if (!branchId) return null;
+    if (role === UserRole.Owner) return null;
+    if (!branchId) {
+      throw new BadRequestException('Elige la sucursal de esta persona');
+    }
     const exists = await this.dataSource
       .getRepository(Branch)
-      .existsBy({ id: branchId, opticaId });
+      .existsBy({ id: branchId, opticaId, active: true });
     if (!exists) throw new BadRequestException('Sucursal no encontrada');
     return branchId;
   }

@@ -30,7 +30,7 @@ export class CrmService {
     const branch = await this.branches.resolve(user, branchId);
     const today = localDate(new Date(), branch.timezone);
     const optica = await this.opticas.findOneByOrFail({ id: opticaId });
-    return this.birthdaysBetween(opticaId, today, days, optica.name);
+    return this.birthdaysBetween(user, today, days, optica.name);
   }
 
   async summary(user: AuthUser, branchId: number | undefined) {
@@ -44,7 +44,11 @@ export class CrmService {
         .where('followUp.opticaId = :opticaId', { opticaId })
         .andWhere(`followUp.status = 'pending'`)
         .andWhere('patient.active = true');
-      if (branchId || user.branchId) {
+      if (user.branchId) {
+        builder.andWhere('followUp.branchId = :branchId', {
+          branchId: user.branchId,
+        });
+      } else if (branchId) {
         builder.andWhere(
           '(followUp.branchId = :branchId OR followUp.branchId IS NULL)',
           { branchId: branch.id },
@@ -52,19 +56,24 @@ export class CrmService {
       }
       return builder;
     };
+    const prospects = this.patients
+      .createQueryBuilder('patient')
+      .where('patient.opticaId = :opticaId', { opticaId })
+      .andWhere('patient.active = true AND patient.isProspect = true')
+      .andWhere(
+        `NOT EXISTS (SELECT 1 FROM follow_ups f WHERE f."patientId" = patient.id AND f.status = 'done')`,
+      );
+    if (user.branchId) {
+      prospects.andWhere('patient.branchId = :branchId', {
+        branchId: user.branchId,
+      });
+    }
     const [followUpsToday, overdue, uncontactedProspects, birthdays] =
       await Promise.all([
         pending().andWhere('followUp.dueOn = :today', { today }).getCount(),
         pending().andWhere('followUp.dueOn < :today', { today }).getCount(),
-        this.patients
-          .createQueryBuilder('patient')
-          .where('patient.opticaId = :opticaId', { opticaId })
-          .andWhere('patient.active = true AND patient.isProspect = true')
-          .andWhere(
-            `NOT EXISTS (SELECT 1 FROM follow_ups f WHERE f."patientId" = patient.id AND f.status = 'done')`,
-          )
-          .getCount(),
-        this.birthdaysBetween(opticaId, today, WEEK_DAYS, ''),
+        prospects.getCount(),
+        this.birthdaysBetween(user, today, WEEK_DAYS, ''),
       ]);
     return {
       followUpsToday,
@@ -75,7 +84,7 @@ export class CrmService {
   }
 
   private async birthdaysBetween(
-    opticaId: number,
+    user: AuthUser,
     today: string,
     days: number,
     opticaName: string,
@@ -90,14 +99,19 @@ export class CrmService {
         dateByKey.set('02-29', { date, offset });
       }
     }
-    const found = await this.patients
+    const builder = this.patients
       .createQueryBuilder('patient')
-      .where('patient.opticaId = :opticaId', { opticaId })
+      .where('patient.opticaId = :opticaId', { opticaId: opticaOf(user) })
       .andWhere('patient.active = true AND patient.birthDate IS NOT NULL')
       .andWhere(`to_char(patient."birthDate", 'MM-DD') IN (:...keys)`, {
         keys: [...dateByKey.keys()],
-      })
-      .getMany();
+      });
+    if (user.branchId) {
+      builder.andWhere('patient.branchId = :branchId', {
+        branchId: user.branchId,
+      });
+    }
+    const found = await builder.getMany();
     return found
       .flatMap((patient) => {
         const target = dateByKey.get((patient.birthDate as string).slice(5));

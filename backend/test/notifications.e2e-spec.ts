@@ -535,6 +535,7 @@ describe('Notificaciones (e2e)', () => {
           email: 'nuevo@campana.mx',
           password: PASSWORD,
           opticaCode: info.body.joinCode,
+          branchId: optica.branchId,
           acceptTerms: true,
         })
         .expect(201);

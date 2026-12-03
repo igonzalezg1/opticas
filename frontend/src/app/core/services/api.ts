@@ -11,6 +11,7 @@ import {
   OpticaProfileChanges,
   PlanCatalog,
   PlanKey,
+  JoinInfo,
   RegisterPayload,
   RegisterResponse,
   StaffMember,
@@ -36,6 +37,8 @@ export class Api {
 
   readonly register = (payload: RegisterPayload) =>
     this.client.post<RegisterResponse>('/auth/register', payload);
+
+  readonly joinInfo = (code: string) => this.client.get<JoinInfo>('/auth/join-info', { code });
 
   readonly verifyEmail = (email: string, code: string, remember: boolean) =>
     this.client.post<VerifyResponse>('/auth/verify-email', { email, code, remember });

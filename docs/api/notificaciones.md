@@ -62,7 +62,7 @@ Cada cambio del total (nueva, leída, todas leídas, o abrir el chat de un apart
 | `stock.low` | Dueño y vendedores (sucursal), sin quien movió la existencia | Lo disponible bajó a su mínimo; una sin leer por producto y sucursal | `product` / id del producto | `{ branchId, available, minQuantity }` | Producto / existencias de esa sucursal |
 | `lab.new` | Rol laboratorio y dueño (sucursal), sin el autor | Orden de laboratorio nueva | `lab_order` / id | `{ branchId, saleId }` | Detalle de la orden |
 | `lab.ready` | Dueño y vendedores (sucursal), sin el autor | La orden pasó a `ready` | `lab_order` / id | `{ branchId, saleId }` | Detalle de la orden |
-| `staff.join_request` | Solo el dueño | Alguien confirmó su correo tras pedir unirse con el código de la óptica | `staff` / id del usuario pendiente | — | Equipo: solicitudes pendientes |
+| `staff.join_request` | Solo el dueño | Alguien confirmó su correo tras pedir unirse con el código de la óptica (el texto dice a qué sucursal pidió entrar) | `staff` / id del usuario pendiente | — | Equipo: solicitudes pendientes |
 
 ### Cliente del portal
 

@@ -10,7 +10,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { MexicoState, RegisterMode } from '../../core/models/models';
+import { JoinInfo, MexicoState, RegisterMode } from '../../core/models/models';
 import { api } from '../../core/services/api';
 import { useT } from '../../core/i18n/use-t';
 import { RootStackParamList } from '../../core/services/navigation';
@@ -45,6 +45,8 @@ export function RegisterPage() {
   const [state, setState] = useState('');
   const [city, setCity] = useState('');
   const [states, setStates] = useState<MexicoState[]>([]);
+  const [joinInfo, setJoinInfo] = useState<JoinInfo | null>(null);
+  const [branchId, setBranchId] = useState<number | null>(null);
   const [accepted, setAccepted] = useState(false);
   const [touched, setTouched] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -56,6 +58,29 @@ export function RegisterPage() {
       .then(setStates)
       .catch(() => undefined);
   }, []);
+
+  const joinCodeReady = mode === 'join_optica' && opticaCode.replace(/[^0-9a-z]/gi, '').length >= 8;
+
+  useEffect(() => {
+    setJoinInfo(null);
+    setBranchId(null);
+    if (!joinCodeReady) return;
+    let cancelled = false;
+    api
+      .joinInfo(opticaCode.trim())
+      .then((info) => {
+        if (cancelled) return;
+        setJoinInfo(info);
+        if (info.branches.length === 1) setBranchId(info.branches[0].id);
+        setError('');
+      })
+      .catch((reason: unknown) => {
+        if (!cancelled) setError(apiErrorMessage(reason));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [joinCodeReady, opticaCode]);
 
   const modes = [
     { value: 'create_optica', label: t('auth.register.modeCreate') },
@@ -71,6 +96,7 @@ export function RegisterPage() {
     optica: joining
       ? opticaCode.replace(/[^0-9a-z]/gi, '').length >= 4
       : opticaName.trim().length >= 2,
+    branch: !joining || branchId !== null,
     // Con estado y ciudad la gente puede encontrar la óptica en el portal desde el primer día.
     place: joining || (!!state && city.trim().length >= 2),
   };
@@ -88,7 +114,7 @@ export function RegisterPage() {
         password,
         acceptTerms: true,
         ...(joining
-          ? { opticaCode: opticaCode.trim() }
+          ? { opticaCode: opticaCode.trim(), branchId: branchId as number }
           : { opticaName: opticaName.trim(), state, city: city.trim() }),
       })
       .then((response) => {
@@ -207,6 +233,25 @@ export function RegisterPage() {
                 error={touched && !valid.optica && t('auth.register.opticaNameInvalid')}
               />
             )}
+            {joinInfo ? (
+              <View style={styles.field}>
+                <AppText variant="small" style={styles.found}>
+                  {t('auth.register.joinFound', { optica: joinInfo.optica.name })}
+                </AppText>
+                <Select
+                  label={t('auth.register.branch')}
+                  required
+                  placeholder={t('auth.register.branchChoose')}
+                  value={branchId}
+                  options={joinInfo.branches.map((item) => ({
+                    value: item.id,
+                    label: item.city ? `${item.name} · ${item.city}` : item.name,
+                  }))}
+                  onChange={setBranchId}
+                  error={touched && !valid.branch && t('auth.register.branchInvalid')}
+                />
+              </View>
+            ) : null}
             {joining ? null : (
               <View style={styles.field}>
                 <Select
@@ -309,6 +354,7 @@ const styles = themed(() =>
     segmented: { marginBottom: 24 },
     field: { marginBottom: 16 },
     city: { marginTop: 16 },
+    found: { marginBottom: 12, color: colors.muted },
     terms: {
       flexDirection: 'row',
       alignItems: 'flex-start',

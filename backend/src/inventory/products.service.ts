@@ -107,6 +107,7 @@ export class ProductsService {
     const rows = products.length
       ? await this.stocks.findBy({
           productId: In(products.map((product) => product.id)),
+          ...(user.branchId ? { branchId: user.branchId } : {}),
         })
       : [];
     return products.map((product) => {
@@ -216,9 +217,12 @@ export class ProductsService {
   ): Promise<ProductDetailView> {
     const product = await this.findOwned(user, id);
     const branch = await this.branches.resolve(user, branchId);
-    const rows = await this.stocks.findBy({ productId: id });
+    const rows = await this.stocks.findBy({
+      productId: id,
+      ...(user.branchId ? { branchId: user.branchId } : {}),
+    });
     const view = this.toView(user, product, rows, branch.id);
-    const branches = await this.branches.list(opticaOf(user));
+    const branches = await this.branches.list(user);
     return {
       ...view,
       branches: branches.map((item) => ({

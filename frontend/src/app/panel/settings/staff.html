@@ -24,6 +24,9 @@
             <div class="min-w-0 flex-1">
               <p class="truncate font-semibold">{{ member.name }}</p>
               <p class="text-small truncate text-muted">{{ member.email }}</p>
+              <p class="text-small truncate text-muted">
+                {{ t('settings.staff.requestedBranch', { branch: branchName(member.branchId) }) }}
+              </p>
             </div>
             <button type="button" class="btn btn-dark btn-sm" (click)="approve(member)">
               {{ t('settings.staff.approve') }}
@@ -142,15 +145,19 @@
         <p class="field-hint">{{ t('settings.staff.roleHints.' + form.role) }}</p>
       </div>
     }
-    <div>
-      <label class="field-label" for="staff-branch">{{ t('settings.staff.branch') }}</label>
-      <select id="staff-branch" class="field" name="branchId" [(ngModel)]="form.branchId">
-        <option [ngValue]="null">{{ t('settings.staff.allBranches') }}</option>
-        @for (branch of branches(); track branch.id) {
-          <option [ngValue]="branch.id">{{ branch.name }}</option>
-        }
-      </select>
-    </div>
+    @if (needsBranch()) {
+      <div>
+        <label class="field-label" for="staff-branch">{{ t('settings.staff.branch') }}</label>
+        <select id="staff-branch" class="field" name="branchId" [(ngModel)]="form.branchId">
+          <option [ngValue]="null">{{ t('settings.staff.branchChoose') }}</option>
+          @for (branch of activeBranches(); track branch.id) {
+            <option [ngValue]="branch.id">{{ branch.name }}</option>
+          }
+        </select>
+      </div>
+    } @else {
+      <p class="field-hint">{{ t('settings.staff.ownerSeesAll') }}</p>
+    }
     <div>
       <label class="field-label" for="staff-commission">{{ t('settings.staff.commission') }}</label>
       <input
@@ -170,14 +177,7 @@
     <button type="button" class="btn btn-ghost" (click)="editingId.set(null)">
       {{ t('settings.staff.cancel') }}
     </button>
-    <button
-      type="submit"
-      form="staff-form"
-      class="btn btn-dark"
-      [disabled]="
-        saving() || form.name.trim().length < 2 || (editingId() === 0 && !form.email.trim())
-      "
-    >
+    <button type="submit" form="staff-form" class="btn btn-dark" [disabled]="!canSave()">
       {{ t('settings.staff.save') }}
     </button>
   </div>

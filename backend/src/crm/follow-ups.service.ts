@@ -9,6 +9,7 @@ import { Repository } from 'typeorm';
 import type { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
 import { BranchesService } from '../branches/branches.service';
 import type { AuthUser } from '../common/auth';
+import { branchFilter } from '../common/branch-scope';
 import { localDate } from '../common/dates';
 import { opticaOf } from '../common/optica-staff';
 import { Page, pageOf, toPage } from '../common/pagination';
@@ -57,7 +58,11 @@ export class FollowUpsService {
         patientId: query.patientId,
       });
     }
-    if (query.branchId || user.branchId) {
+    if (user.branchId) {
+      builder.andWhere('followUp.branchId = :branchId', {
+        branchId: user.branchId,
+      });
+    } else if (query.branchId) {
       builder.andWhere(
         '(followUp.branchId = :branchId OR followUp.branchId IS NULL)',
         { branchId: branch.id },
@@ -89,7 +94,7 @@ export class FollowUpsService {
 
   async create(user: AuthUser, dto: CreateFollowUpDto) {
     const opticaId = opticaOf(user);
-    const patient = await this.patients.findOwned(opticaId, dto.patientId);
+    const patient = await this.patients.findOwned(user, dto.patientId);
     const branch = await this.branches.resolve(user);
     this.assertNotPast(dto.dueOn, localDate(new Date(), branch.timezone));
     const saved = await this.followUps.save(
@@ -141,12 +146,13 @@ export class FollowUpsService {
     changes: QueryDeepPartialEntity<FollowUp>,
   ) {
     const opticaId = opticaOf(user);
+    const scope = { id, opticaId, ...branchFilter(user) };
     const result = await this.followUps.update(
-      { id, opticaId, status: 'pending' },
+      { ...scope, status: 'pending' },
       changes,
     );
     if (!result.affected) {
-      const exists = await this.followUps.existsBy({ id, opticaId });
+      const exists = await this.followUps.existsBy(scope);
       if (!exists) throw new NotFoundException('Seguimiento no encontrado');
       throw new ConflictException({
         message: 'Este seguimiento ya no está pendiente',

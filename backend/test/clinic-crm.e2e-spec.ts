@@ -55,6 +55,7 @@ describe('Seguimiento de clientes (e2e)', () => {
   const newPatient = (data: Partial<Patient>) =>
     repo(app, Patient).save({
       opticaId: optica.opticaId,
+      branchId: optica.branchId,
       firstName: 'Paciente',
       lastName: '',
       ...data,
@@ -67,6 +68,7 @@ describe('Seguimiento de clientes (e2e)', () => {
   ) =>
     repo(app, FollowUp).save({
       opticaId: optica.opticaId,
+      branchId: optica.branchId,
       patientId,
       type,
       dueOn,
@@ -330,6 +332,7 @@ describe('Seguimiento de clientes (e2e)', () => {
       const make = (firstName: string, birthDate: string, extra = {}) =>
         repo(app, Patient).save({
           opticaId: optica.opticaId,
+          branchId: optica.branchId,
           firstName,
           lastName: 'Cumple',
           phone: '3320000000',
@@ -345,6 +348,7 @@ describe('Seguimiento de clientes (e2e)', () => {
       await make('Baja', '1990-01-01', { active: false });
       await repo(app, Patient).save({
         opticaId: other.opticaId,
+        branchId: other.branchId,
         firstName: 'Ajeno',
         birthDate: '1990-01-02',
       });
@@ -382,6 +386,7 @@ describe('Seguimiento de clientes (e2e)', () => {
     it('el 29 de febrero se celebra el 28 en años no bisiestos y el 29 en bisiestos', async () => {
       await repo(app, Patient).save({
         opticaId: optica.opticaId,
+        branchId: optica.branchId,
         firstName: 'Bisiesta',
         lastName: 'Cumple',
         birthDate: '1996-02-29',
@@ -417,6 +422,7 @@ describe('Seguimiento de clientes (e2e)', () => {
         .expect(201);
       const patient = await repo(app, Patient).save({
         opticaId: optica.opticaId,
+        branchId: optica.branchId,
         firstName: 'Zona',
       });
       await repo(app, FollowUp).save({
@@ -465,6 +471,7 @@ describe('Tablero de inicio (e2e)', () => {
     const today = localDate(new Date(), TZ);
     const patient = await repo(app, Patient).save({
       opticaId,
+      branchId,
       firstName: 'Tablero',
       lastName: 'Paciente',
     });

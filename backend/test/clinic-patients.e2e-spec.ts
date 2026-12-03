@@ -129,6 +129,7 @@ describe('Pacientes y exámenes (e2e)', () => {
     it('busca sin acentos ni mayúsculas, por teléfono y filtra prospectos', async () => {
       await repo(app, Patient).save({
         opticaId: optica.opticaId,
+        branchId: optica.branchId,
         firstName: 'Lucía',
         lastName: 'Prospecto',
         phone: '3399990000',

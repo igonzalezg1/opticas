@@ -7,6 +7,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import type { AuthUser } from '../common/auth';
 import { timezoneOfState } from '../common/mexico';
+import { User } from '../users/user.entity';
 import { Branch } from './branch.entity';
 import { CreateBranchDto, UpdateBranchDto } from './dto/branch.dto';
 
@@ -18,7 +19,19 @@ export class BranchesService {
     @InjectRepository(Branch) private readonly branches: Repository<Branch>,
   ) {}
 
-  list(opticaId: number): Promise<Branch[]> {
+  /** El dueño ve todas las sucursales; el demás personal, solo la suya. */
+  list(user: AuthUser): Promise<Branch[]> {
+    return this.branches.find({
+      where: {
+        opticaId: user.opticaId as number,
+        ...(user.branchId ? { id: user.branchId } : {}),
+      },
+      order: { active: 'DESC', id: 'ASC' },
+    });
+  }
+
+  /** Todas las sucursales de la óptica, para uso interno (zonas horarias, nombres). */
+  ofOptica(opticaId: number): Promise<Branch[]> {
     return this.branches.find({
       where: { opticaId },
       order: { active: 'DESC', id: 'ASC' },
@@ -87,6 +100,16 @@ export class BranchesService {
       if (branch.active && others <= 1) {
         throw new BadRequestException(
           'Tu óptica necesita al menos una sucursal activa',
+        );
+      }
+      const staffed = await this.branches.manager.existsBy(User, {
+        opticaId,
+        branchId: id,
+        active: true,
+      });
+      if (branch.active && staffed) {
+        throw new BadRequestException(
+          'Esta sucursal tiene personal activo. Cámbialo de sucursal o desactívalo antes.',
         );
       }
     }

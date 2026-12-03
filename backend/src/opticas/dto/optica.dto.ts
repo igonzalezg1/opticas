@@ -64,7 +64,7 @@ export class CreateStaffDto {
   @IsIn(OPTICA_ROLES)
   role?: UserRole;
 
-  /** Sucursal donde trabaja; `null` = todas. */
+  /** Sucursal donde trabaja; obligatoria salvo para el dueño, que ve todas. */
   @IsOptional()
   @IsInt()
   branchId?: number | null;

@@ -5,6 +5,7 @@ import {
   HttpCode,
   HttpStatus,
   Post,
+  Query,
   Req,
   Res,
   UseGuards,
@@ -19,6 +20,7 @@ import type { AuthUser } from '../common/auth';
 import { AuthService } from './auth.service';
 import type { AuthResponse, VerifyResponse } from './auth.service';
 import { DeviceTokenDto, EnrollDeviceDto } from './dto/biometric.dto';
+import { JoinInfoQueryDto } from './dto/join-info.dto';
 import { LoginDto } from './dto/login.dto';
 import {
   ForgotPasswordDto,
@@ -55,6 +57,13 @@ export class AuthController {
   @Post('register')
   register(@Body() dto: RegisterDto) {
     return this.auth.register(dto);
+  }
+
+  /** Nombre de la óptica y sus sucursales activas, para elegir una al registrarse con el código. */
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @Get('join-info')
+  joinInfo(@Query() query: JoinInfoQueryDto) {
+    return this.auth.joinInfo(query.code);
   }
 
   /** Confirma el correo con el código; si ya puede entrar, regresa la sesión. */

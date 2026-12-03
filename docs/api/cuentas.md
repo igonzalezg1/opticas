@@ -16,7 +16,7 @@ type Role = 'customer' | 'owner' | 'seller' | 'cashier' | 'optometrist' | 'lab' 
 interface PublicUser {
   id: number; name: string; email: string; role: Role;
   phone: string | null;        // 10 dígitos
-  branchId: number | null;     // null para clientes y administradores
+  branchId: number | null;     // sucursal donde trabaja; null en el dueño (ve todas), clientes y administradores
   optica: { id: number; name: string; slug: string } | null; // null para clientes y administradores
 }
 ```
@@ -52,7 +52,14 @@ Body común: `mode`, `name` (2-80), `email`, `password` (8-72), `acceptTerms: tr
 
 - `mode: 'customer'`: además `phone` obligatorio (10 dígitos; acepta `+52`, espacios y guiones; `400` si no es válido). Crea la cuenta con `role: 'customer'`, sin óptica. `pendingApproval` siempre `false`.
 - `mode: 'create_optica'`: `opticaName` (2-120), `state?`, `city?`. Abre una óptica y queda como su dueño.
-- `mode: 'join_optica'`: `opticaCode` (4-12). Se une como vendedor; el dueño debe aprobarlo (`pendingApproval: true`).
+- `mode: 'join_optica'`: `opticaCode` (4-12) y `branchId` (obligatorio). Se une como vendedor **en esa sucursal**; el dueño debe aprobarlo (`pendingApproval: true`). `branchId` debe ser una sucursal activa de esa óptica; si falta o no lo es: `400` «Elige tu sucursal». `404` si el código no existe. Las sucursales se consultan antes con `GET /auth/join-info`. Quien se une no crea sucursales: solo el dueño las crea.
+
+### GET /auth/join-info
+Público, límite 20/min. Query `code` (4-12; con o sin guion, en mayúsculas o minúsculas). Para pintar el selector de sucursal del registro con código.
+```ts
+{ optica: { name: string }; branches: { id: number; name: string; city: string | null; state: string | null }[] } // solo sucursales activas
+```
+`404` con el mismo mensaje que `POST /auth/register` si el código no existe o la óptica está desactivada.
 
 ### POST /auth/verify-email
 Límite 10/min. Body `{ email: string; code: string /* 6 dígitos */; remember?: boolean }`. Respuesta `200`:
@@ -77,6 +84,22 @@ Límite 10/min. Body `{ email; password; remember?: boolean }`. Respuesta `200` 
 
 ### GET /auth/me
 Con sesión. Regresa `PublicUser`. Con `X-Session`, `403 WRONG_PORTAL` si el rol no corresponde.
+
+## Personal y sucursal
+
+Solo el dueño (`owner`) ve y administra toda la óptica. Todos los demás roles pertenecen a **una sola sucursal** (`PublicUser.branchId`) y solo ven y modifican lo de esa sucursal: pacientes, exámenes, ventas, citas, seguimientos, apartados, contactos del portal, laboratorio, caja, facturas, existencias y archivos. Lo que sea de otra sucursal responde `404` (o `400 «No trabajas en esa sucursal»` si piden otra con `branchId`). No administran plan ni cobros (`/billing`), personal (`/optica/staff`), sucursales (alta y edición) ni traspasos entre sucursales (`POST /inventory/transfers`): `403`.
+
+Rutas del dueño (`/optica/staff`, `/branches` para crear y editar):
+
+| Ruta | Regla |
+| --- | --- |
+| `POST /optica/staff` | `branchId` obligatorio y de una sucursal activa de la óptica salvo que `role` sea `owner`; el dueño siempre queda con `branchId: null` (se ignora el que mande). `400` «Elige la sucursal de esta persona». |
+| `PATCH /optica/staff/:id` | A quien no es dueño no se le puede dejar `branchId: null`. Al pasar a `owner` queda en `null`; al quitarle `owner` hay que mandar `branchId`. Cambiar la sucursal o el rol cierra las sesiones de esa persona. |
+| `GET /optica/staff` | Cada persona trae su `branchId`; una solicitud pendiente muestra la sucursal que eligió al registrarse. |
+| `GET /branches` | El dueño recibe todas; los demás, solo la suya. |
+| `GET /staff-options` | El dueño recibe a todo el personal activo y aprobado; los demás, a su sucursal y a los dueños. |
+
+La solicitud de acceso (`staff.join_request` y su correo al dueño) menciona la sucursal elegida.
 
 ## Cuenta propia
 

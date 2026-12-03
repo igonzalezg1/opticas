@@ -28,7 +28,7 @@ export class BillingController {
   }
 
   /** Plan, prueba, acceso, cuentas usadas, tarjeta y cobros de la óptica. */
-  @OpticaStaff()
+  @OpticaStaff(UserRole.Owner)
   @Get()
   status(@CurrentUser() user: AuthUser) {
     return this.billing.status(opticaOf(user));

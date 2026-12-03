@@ -418,7 +418,7 @@ describe('Inventario (e2e)', () => {
         toBranchId: secondBranchId,
         quantity: 1,
       })
-      .expect(400);
+      .expect(403);
   });
 
   it('productos por resurtir', async () => {

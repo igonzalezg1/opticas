@@ -22,6 +22,7 @@ import {
 import { Branch } from '../branches/branch.entity';
 import { BranchesService } from '../branches/branches.service';
 import type { AuthUser } from '../common/auth';
+import { canSeeBranch } from '../common/branch-scope';
 import { addDays, localDate, localRange } from '../common/dates';
 import { normalizePhone } from '../common/mexico';
 import { opticaOf } from '../common/optica-staff';
@@ -136,15 +137,12 @@ export class AppointmentsService implements OnModuleInit, OnModuleDestroy {
     const endsAt = new Date(
       startsAt.getTime() + (dto.durationMinutes ?? DEFAULT_DURATION) * MINUTE,
     );
-    const optometristId = await this.validOptometrist(
-      opticaId,
-      dto.optometristId,
-    );
+    const optometristId = await this.validOptometrist(user, dto.optometristId);
     let patientId: number | null = null;
     let customerName: string | null = null;
     let customerPhone: string | null = null;
     if (dto.patientId) {
-      patientId = (await this.patients.findOwned(opticaId, dto.patientId)).id;
+      patientId = (await this.patients.findOwned(user, dto.patientId)).id;
     } else {
       customerName = (dto.customerName ?? '').trim();
       customerPhone = normalizePhone(dto.customerPhone);
@@ -160,7 +158,9 @@ export class AppointmentsService implements OnModuleInit, OnModuleDestroy {
         id: dto.reservationId,
         opticaId,
       });
-      if (!reservation) throw new NotFoundException('Apartado no encontrado');
+      if (!reservation || !canSeeBranch(user, reservation.branchId)) {
+        throw new NotFoundException('Apartado no encontrado');
+      }
     }
     if (!dto.force) {
       await this.assertFree(
@@ -196,7 +196,7 @@ export class AppointmentsService implements OnModuleInit, OnModuleDestroy {
 
   async update(user: AuthUser, id: number, dto: UpdateAppointmentDto) {
     const opticaId = opticaOf(user);
-    const appointment = await this.findOwned(opticaId, id);
+    const appointment = await this.findOwned(user, id);
     if (!EDITABLE.includes(appointment.status)) {
       throw new ConflictException({
         message: 'Esta cita ya no se puede modificar',
@@ -214,7 +214,7 @@ export class AppointmentsService implements OnModuleInit, OnModuleDestroy {
     }
     if (dto.durationMinutes !== undefined) scheduleChanged = true;
     if (dto.optometristId !== undefined) {
-      optometristId = await this.validOptometrist(opticaId, dto.optometristId);
+      optometristId = await this.validOptometrist(user, dto.optometristId);
       scheduleChanged = true;
     }
     const endsAt = new Date(
@@ -244,7 +244,7 @@ export class AppointmentsService implements OnModuleInit, OnModuleDestroy {
 
   async setStatus(user: AuthUser, id: number, dto: AppointmentStatusDto) {
     const opticaId = opticaOf(user);
-    const appointment = await this.findOwned(opticaId, id);
+    const appointment = await this.findOwned(user, id);
     if (
       FINAL.includes(appointment.status) &&
       appointment.status !== dto.status
@@ -267,7 +267,7 @@ export class AppointmentsService implements OnModuleInit, OnModuleDestroy {
     const opticaId = opticaOf(user);
     const branch = await this.branches.resolve(user, query.branchId);
     const optometristId = await this.validOptometrist(
-      opticaId,
+      user,
       query.optometristId,
     );
     const duration = query.durationMinutes ?? DEFAULT_DURATION;
@@ -339,7 +339,9 @@ export class AppointmentsService implements OnModuleInit, OnModuleDestroy {
       where: { id, opticaId },
       relations: { patient: true },
     });
-    if (!appointment) throw new NotFoundException('Cita no encontrada');
+    if (!appointment || !canSeeBranch(user, appointment.branchId)) {
+      throw new NotFoundException('Cita no encontrada');
+    }
     if (!EDITABLE.includes(appointment.status)) {
       throw new ConflictException({
         message: 'Solo se recuerdan las citas agendadas o confirmadas',
@@ -491,9 +493,14 @@ export class AppointmentsService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  private async findOwned(opticaId: number, id: number): Promise<Appointment> {
-    const appointment = await this.appointments.findOneBy({ id, opticaId });
-    if (!appointment) throw new NotFoundException('Cita no encontrada');
+  private async findOwned(user: AuthUser, id: number): Promise<Appointment> {
+    const appointment = await this.appointments.findOneBy({
+      id,
+      opticaId: opticaOf(user),
+    });
+    if (!appointment || !canSeeBranch(user, appointment.branchId)) {
+      throw new NotFoundException('Cita no encontrada');
+    }
     return appointment;
   }
 
@@ -556,15 +563,18 @@ export class AppointmentsService implements OnModuleInit, OnModuleDestroy {
   }
 
   private async validOptometrist(
-    opticaId: number,
+    user: AuthUser,
     id: number | null | undefined,
   ): Promise<number | null> {
     if (!id) return null;
-    const member = await this.users.findOneBy({
-      id,
-      opticaId,
-      active: true,
-      role: In([UserRole.Optometrist, UserRole.Owner]),
+    const base = { id, opticaId: opticaOf(user), active: true };
+    const member = await this.users.findOne({
+      where: user.branchId
+        ? [
+            { ...base, role: UserRole.Optometrist, branchId: user.branchId },
+            { ...base, role: UserRole.Owner },
+          ]
+        : { ...base, role: In([UserRole.Optometrist, UserRole.Owner]) },
     });
     if (!member) {
       throw new BadRequestException(

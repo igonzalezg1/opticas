@@ -2,6 +2,7 @@ import {
   Equals,
   IsEmail,
   IsIn,
+  IsInt,
   IsOptional,
   IsString,
   MaxLength,
@@ -49,6 +50,11 @@ export class RegisterDto {
   @MinLength(4, { message: 'Escribe el código de tu óptica' })
   @MaxLength(12)
   opticaCode?: string;
+
+  /** Sucursal donde va a trabajar; debe ser una sucursal activa de esa óptica. */
+  @ValidateIf((dto: RegisterDto) => dto.mode === RegisterMode.JoinOptica)
+  @IsInt({ message: 'Elige tu sucursal' })
+  branchId?: number;
 
   /** Obligatorio para clientes: 10 dígitos. */
   @ValidateIf((dto: RegisterDto) => dto.mode === RegisterMode.Customer)

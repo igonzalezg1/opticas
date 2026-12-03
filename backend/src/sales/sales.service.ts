@@ -14,6 +14,7 @@ import { CashSession } from '../cash/cash-session.entity';
 import type { AuthUser } from '../common/auth';
 import { money, splitTax } from '../common/columns';
 import { addMonths, localDate } from '../common/dates';
+import { canSeeBranch } from '../common/branch-scope';
 import { opticaOf } from '../common/optica-staff';
 import { Page, pageOf, toPage } from '../common/pagination';
 import { FolioService } from '../core/folio.service';
@@ -136,7 +137,7 @@ export class SalesService {
           'RESERVATION_ITEM_MISSING',
         );
       }
-      const clinical = await this.resolveClinical(manager, opticaId, {
+      const clinical = await this.resolveClinical(manager, user, {
         patientId: dto.patientId ?? reservation?.patientId ?? undefined,
         examId: dto.examId,
         prescription: dto.prescription && toPrescription(dto.prescription),
@@ -271,7 +272,7 @@ export class SalesService {
           dto.examId !== undefined ||
           dto.prescription !== undefined
         ) {
-          const clinical = await this.resolveClinical(manager, opticaId, {
+          const clinical = await this.resolveClinical(manager, user, {
             patientId: dto.patientId ?? sale.patientId ?? undefined,
             examId: dto.examId,
             prescription: dto.prescription && toPrescription(dto.prescription),
@@ -783,7 +784,13 @@ export class SalesService {
       opticaId: opticaOf(user),
       active: true,
     });
-    if (!seller || !SELLING_ROLES.includes(seller.role)) {
+    if (
+      !seller ||
+      !SELLING_ROLES.includes(seller.role) ||
+      (user.branchId &&
+        seller.role !== UserRole.Owner &&
+        seller.branchId !== user.branchId)
+    ) {
       throw bad('Ese vendedor no existe en tu óptica.');
     }
     return seller.id;
@@ -791,7 +798,7 @@ export class SalesService {
 
   private async resolveClinical(
     manager: EntityManager,
-    opticaId: number,
+    user: AuthUser,
     input: {
       patientId?: number;
       examId?: number;
@@ -803,13 +810,16 @@ export class SalesService {
     examId: number | null;
     prescription: Prescription | null;
   }> {
+    const opticaId = opticaOf(user);
     let patientId = input.patientId ?? null;
     if (patientId) {
       const patient = await manager.findOneBy(Patient, {
         id: patientId,
         opticaId,
       });
-      if (!patient) throw new NotFoundException('Paciente no encontrado');
+      if (!patient || !canSeeBranch(user, patient.branchId)) {
+        throw new NotFoundException('Paciente no encontrado');
+      }
     }
     let prescription = input.prescription ?? input.keepPrescription ?? null;
     let examId: number | null = null;
@@ -818,7 +828,9 @@ export class SalesService {
         id: input.examId,
         opticaId,
       });
-      if (!exam) throw new NotFoundException('Examen no encontrado');
+      if (!exam || !canSeeBranch(user, exam.branchId)) {
+        throw new NotFoundException('Examen no encontrado');
+      }
       if (patientId && exam.patientId !== patientId) {
         throw bad('El examen es de otro paciente.');
       }

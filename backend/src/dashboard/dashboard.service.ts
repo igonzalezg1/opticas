@@ -56,7 +56,9 @@ export class DashboardService {
         .where('followUp.opticaId = :opticaId', { opticaId })
         .andWhere(`followUp.status = 'pending' AND patient.active = true`)
         .andWhere(
-          '(followUp.branchId = :branchId OR followUp.branchId IS NULL)',
+          user.branchId
+            ? 'followUp.branchId = :branchId'
+            : '(followUp.branchId = :branchId OR followUp.branchId IS NULL)',
           { branchId: branch.id },
         );
     const lowStock = () =>

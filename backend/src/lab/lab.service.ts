@@ -566,7 +566,7 @@ export class LabService {
   }
 
   private async timezones(opticaId: number): Promise<Map<number, string>> {
-    const list = await this.branchService.list(opticaId);
+    const list = await this.branchService.ofOptica(opticaId);
     return new Map(list.map((branch) => [branch.id, branch.timezone]));
   }
 

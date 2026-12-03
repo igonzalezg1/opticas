@@ -16,6 +16,7 @@ import * as bcrypt from 'bcryptjs';
 import { createHash, randomBytes } from 'node:crypto';
 import { createOpticaWithBranch } from '../opticas/optica-setup';
 import { DataSource, IsNull, Repository } from 'typeorm';
+import { Branch } from '../branches/branch.entity';
 import { Optica, normalizeJoinCode } from '../opticas/optica.entity';
 import { LEGAL_VERSION } from '../common/legal';
 import { InboxService } from '../inbox/inbox.service';
@@ -83,6 +84,16 @@ export interface RegisterResponse {
   pendingApproval: boolean;
 }
 
+export interface JoinInfo {
+  optica: { name: string };
+  branches: {
+    id: number;
+    name: string;
+    city: string | null;
+    state: string | null;
+  }[];
+}
+
 /** Al verificar el correo: la sesión, o el aviso de que falta la aprobación. */
 export type VerifyResponse = AuthResponse | { pendingApproval: true };
 
@@ -117,16 +128,9 @@ export class AuthService {
       );
     }
     const joining = dto.mode === RegisterMode.JoinOptica;
-    const joined = joining
-      ? await this.dataSource.getRepository(Optica).findOneBy({
-          joinCode: normalizeJoinCode(dto.opticaCode ?? ''),
-          active: true,
-        })
-      : null;
-    if (joining && !joined) {
-      throw new NotFoundException(
-        'No encontramos una óptica con ese código. Pídeselo de nuevo a tu administrador.',
-      );
+    const joined = joining ? await this.findJoinable(dto.opticaCode) : null;
+    if (joined && !(await this.hasActiveBranch(joined.id, dto.branchId))) {
+      throw new BadRequestException('Elige tu sucursal');
     }
 
     const passwordHash = await bcrypt.hash(dto.password, BCRYPT_ROUNDS);
@@ -147,6 +151,7 @@ export class AuthService {
           passwordHash,
           role: joining ? UserRole.Seller : UserRole.Owner,
           opticaId: optica.id,
+          branchId: joining ? (dto.branchId as number) : null,
           approved: !joining,
           termsAcceptedAt: new Date(),
           termsVersion: LEGAL_VERSION,
@@ -155,6 +160,47 @@ export class AuthService {
     });
     await this.codes.issue(user, AccountCodePurpose.Verify);
     return { email, pendingApproval: joining };
+  }
+
+  /** Lo que se necesita para elegir sucursal al unirse con el código de una óptica. */
+  async joinInfo(code: string): Promise<JoinInfo> {
+    const optica = await this.findJoinable(code);
+    const branches = await this.dataSource.getRepository(Branch).find({
+      where: { opticaId: optica.id, active: true },
+      order: { id: 'ASC' },
+    });
+    return {
+      optica: { name: optica.name },
+      branches: branches.map(({ id, name, city, state }) => ({
+        id,
+        name,
+        city,
+        state,
+      })),
+    };
+  }
+
+  private async findJoinable(code: string | undefined): Promise<Optica> {
+    const optica = await this.dataSource.getRepository(Optica).findOneBy({
+      joinCode: normalizeJoinCode(code ?? ''),
+      active: true,
+    });
+    if (!optica) {
+      throw new NotFoundException(
+        'No encontramos una óptica con ese código. Pídeselo de nuevo a tu administrador.',
+      );
+    }
+    return optica;
+  }
+
+  private async hasActiveBranch(
+    opticaId: number,
+    branchId: number | undefined,
+  ): Promise<boolean> {
+    if (!branchId) return false;
+    return this.dataSource
+      .getRepository(Branch)
+      .existsBy({ id: branchId, opticaId, active: true });
   }
 
   private async registerCustomer(
@@ -360,6 +406,12 @@ export class AuthService {
 
   /** Avisa a los administradores de la óptica que alguien pidió unirse. */
   private async notifyOwners(user: User): Promise<void> {
+    const branch = user.branchId
+      ? await this.dataSource
+          .getRepository(Branch)
+          .findOneBy({ id: user.branchId })
+      : null;
+    const atBranch = branch ? ` en la sucursal ${branch.name}` : '';
     if (user.opticaId) {
       const opticaId = user.opticaId;
       await this.dataSource.transaction((manager) =>
@@ -369,7 +421,7 @@ export class AuthService {
           {
             type: 'staff.join_request',
             title: 'Solicitud para unirse',
-            body: `${user.name} (${user.email}) pidió unirse a tu equipo con el código de la óptica.`,
+            body: `${user.name} (${user.email}) pidió unirse a tu equipo${atBranch} con el código de la óptica.`,
             refType: 'staff',
             refId: user.id,
           },
@@ -390,7 +442,7 @@ export class AuthService {
           text: [
             mailGreeting(admin.name),
             '',
-            `Le informamos que ${user.name} (${user.email}) se registró en ${appName} con el código de ${user.optica?.name ?? 'su óptica'} y solicita unirse a su equipo.`,
+            `Le informamos que ${user.name} (${user.email}) se registró en ${appName} con el código de ${user.optica?.name ?? 'su óptica'} y solicita unirse a su equipo${atBranch}.`,
             '',
             'La cuenta permanecerá sin acceso hasta que usted la apruebe. Para aprobar o rechazar la solicitud, ingrese a la aplicación con su cuenta de administrador.',
           ].join('\n'),

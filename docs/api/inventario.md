@@ -42,14 +42,14 @@ interface ProductView {
   active: boolean;
   images: { id: string; url: string }[]; // la primera es la portada
   stock: StockView;         // de la sucursal resuelta
-  totalQuantity: number;    // suma de todas las sucursales
+  totalQuantity: number;    // suma de todas las sucursales (quien tiene sucursal, solo la suya)
   totalAvailable: number;
   createdAt: string;
   updatedAt: string;
 }
 
 interface ProductDetailView extends ProductView {
-  branches: (StockView & { branchName: string; active: boolean })[]; // todas las sucursales
+  branches: (StockView & { branchName: string; active: boolean })[]; // todas las sucursales (quien tiene sucursal, solo la suya)
 }
 ```
 
@@ -129,7 +129,7 @@ Salida o merma. `{ productId; branchId?; quantity /* >= 1 */; note: string /* ob
 Conteo físico: deja la existencia en `quantity`. `{ productId; branchId?; quantity /* >= 0 */; minQuantity?: number; note?: string }`. `409` si `quantity` queda por debajo de lo apartado.
 
 ### POST /inventory/transfers
-De una sucursal a otra de la misma óptica, en una transacción. `{ productId; fromBranchId; toBranchId; quantity; note?: string }`. Un usuario atado a una sucursal solo puede sacar de la suya (`400`). `400` si las sucursales son la misma o la de destino está desactivada; `409 OUT_OF_STOCK` sin existencias; `404` si una sucursal es de otra óptica.
+Solo el dueño (`403` para el resto). De una sucursal a otra de la misma óptica, en una transacción. `{ productId; fromBranchId; toBranchId; quantity; note?: string }`. `400` si las sucursales son la misma o la de destino está desactivada; `409 OUT_OF_STOCK` sin existencias; `404` si una sucursal es de otra óptica.
 
 ```ts
 interface TransferResult {

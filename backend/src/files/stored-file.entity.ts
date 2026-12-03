@@ -19,6 +19,10 @@ export class StoredFile {
   @Column({ type: 'int' })
   uploadedByUserId: number;
 
+  /** Sucursal de quien lo subió; `null` si lo subió el dueño. */
+  @Column({ type: 'int', nullable: true })
+  branchId: number | null;
+
   @Column({ type: 'varchar', length: 160 })
   name: string;
 

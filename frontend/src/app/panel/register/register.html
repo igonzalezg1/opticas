@@ -136,6 +136,11 @@
         @if (touched() && !valid().optica) {
           <p class="field-error" aria-live="polite">{{ t('auth.register.opticaCodeInvalid') }}</p>
         }
+        @if (joinInfo(); as info) {
+          <p class="field-hint" aria-live="polite">
+            {{ t('auth.register.joinFound', { optica: info.optica.name }) }}
+          </p>
+        }
       } @else {
         <label class="field-label" for="register-optica">
           {{ t('auth.register.opticaName') }} <span class="text-danger-strong">*</span>
@@ -164,6 +169,32 @@
         }
       }
     </div>
+
+    @if (joinInfo(); as info) {
+      <div class="mb-4">
+        <label class="field-label" for="register-branch">
+          {{ t('auth.register.branch') }} <span class="text-danger-strong">*</span>
+        </label>
+        <select
+          id="register-branch"
+          name="branchId"
+          class="field"
+          [ngModel]="branchId()"
+          (ngModelChange)="branchId.set($event === null ? null : +$event)"
+          [attr.aria-invalid]="touched() && !valid().branch"
+        >
+          <option [ngValue]="null">{{ t('auth.register.branchChoose') }}</option>
+          @for (item of info.branches; track item.id) {
+            <option [ngValue]="item.id">
+              {{ item.name }}{{ item.city ? ' · ' + item.city : '' }}
+            </option>
+          }
+        </select>
+        @if (touched() && !valid().branch) {
+          <p class="field-error" aria-live="polite">{{ t('auth.register.branchInvalid') }}</p>
+        }
+      </div>
+    }
 
     @if (!joining()) {
       <div class="mb-4 grid gap-4 sm:grid-cols-2">

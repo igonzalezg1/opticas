@@ -59,7 +59,8 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
           lastSubscriptionNotice = Date.now();
           const message: unknown = error.error?.message;
           toasts.error(typeof message === 'string' ? message : t('core.session.choosePlan'));
-          if (!router.url.startsWith('/panel/billing')) void router.navigateByUrl('/panel/billing');
+          if (auth.user()?.role === 'owner' && !router.url.startsWith('/panel/billing'))
+            void router.navigateByUrl('/panel/billing');
         }
       }
       return throwError(() => error);

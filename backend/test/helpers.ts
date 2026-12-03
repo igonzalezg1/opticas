@@ -109,7 +109,7 @@ export async function registerOptica(
   };
 }
 
-/** Da de alta a alguien del personal con ese rol y regresa su token. */
+/** Da de alta a alguien del personal con ese rol y regresa su token; sin sucursal queda en la primera. */
 export async function addStaff(
   app: INestApplication<App>,
   owner: TestOptica,
@@ -121,7 +121,12 @@ export async function addStaff(
   const created = await http
     .post('/api/optica/staff')
     .set(bearer(owner.token))
-    .send({ name: `Personal ${role}`, email, role, branchId })
+    .send({
+      name: `Personal ${role}`,
+      email,
+      role,
+      branchId: role === UserRole.Owner ? null : (branchId ?? owner.branchId),
+    })
     .expect(201);
   await http
     .post('/api/auth/reset-password')

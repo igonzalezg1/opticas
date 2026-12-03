@@ -10,6 +10,7 @@ import {
   OpticaProfileChanges,
   PlanCatalog,
   PlanKey,
+  JoinInfo,
   RegisterPayload,
   RegisterResponse,
   StaffMember,
@@ -39,6 +40,8 @@ export const api = {
 
   register: (payload: RegisterPayload) =>
     apiClient.post<RegisterResponse>('/auth/register', payload),
+
+  joinInfo: (code: string) => apiClient.get<JoinInfo>('/auth/join-info', { code }),
 
   verifyEmail: (email: string, code: string, remember: boolean) =>
     apiClient.post<SessionVerifyResponse>('/auth/verify-email', { email, code, remember }),

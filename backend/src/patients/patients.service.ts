@@ -9,6 +9,7 @@ import { Brackets, In, MoreThanOrEqual, Not, Repository } from 'typeorm';
 import { Appointment } from '../appointments/appointment.entity';
 import { BranchesService } from '../branches/branches.service';
 import type { AuthUser } from '../common/auth';
+import { branchFilter, canSeeBranch } from '../common/branch-scope';
 import { money } from '../common/columns';
 import { localDate } from '../common/dates';
 import { normalizePhone } from '../common/mexico';
@@ -76,13 +77,16 @@ export class PatientsService {
     private readonly branches: BranchesService,
   ) {}
 
-  async findOwned(opticaId: number, id: number): Promise<Patient> {
+  /** El paciente de la óptica de quien pregunta; quien trabaja en una sucursal solo abre los suyos. */
+  async findOwned(user: AuthUser, id: number): Promise<Patient> {
     const patient = await this.patients.findOneBy({
       id,
-      opticaId,
+      opticaId: opticaOf(user),
       active: true,
     });
-    if (!patient) throw new NotFoundException('Paciente no encontrado');
+    if (!patient || !canSeeBranch(user, patient.branchId)) {
+      throw new NotFoundException('Paciente no encontrado');
+    }
     return patient;
   }
 
@@ -96,6 +100,11 @@ export class PatientsService {
       .createQueryBuilder('patient')
       .where('patient.opticaId = :opticaId', { opticaId: opticaOf(user) })
       .andWhere('patient.active = true');
+    if (user.branchId) {
+      builder.andWhere('patient.branchId = :branchId', {
+        branchId: user.branchId,
+      });
+    }
     if (query.prospects !== undefined) {
       builder.andWhere('patient.isProspect = :prospects', {
         prospects: query.prospects,
@@ -144,7 +153,7 @@ export class PatientsService {
     const today = localDate(new Date(), branch.timezone);
     const phone = this.cleanPhone(dto.phone);
     if (phone && !dto.allowDuplicate) {
-      await this.assertPhoneFree(opticaId, phone);
+      await this.assertPhoneFree(user, phone);
     }
     const patient = this.patients.create({
       opticaId,
@@ -167,14 +176,13 @@ export class PatientsService {
     id: number,
     dto: UpdatePatientDto,
   ): Promise<PatientView> {
-    const opticaId = opticaOf(user);
-    const patient = await this.findOwned(opticaId, id);
+    const patient = await this.findOwned(user, id);
     const today = await this.todayOf(user);
     if (dto.firstName !== undefined) patient.firstName = dto.firstName.trim();
     if (dto.phone !== undefined) {
       const phone = this.cleanPhone(dto.phone);
       if (phone && phone !== patient.phone && !dto.allowDuplicate) {
-        await this.assertPhoneFree(opticaId, phone, id);
+        await this.assertPhoneFree(user, phone, id);
       }
       patient.phone = phone;
     }
@@ -184,8 +192,22 @@ export class PatientsService {
 
   async detail(user: AuthUser, id: number) {
     const opticaId = opticaOf(user);
-    const patient = await this.findOwned(opticaId, id);
+    const patient = await this.findOwned(user, id);
     const today = await this.todayOf(user);
+    const scope = branchFilter(user);
+    const balanceQuery = this.sales
+      .createQueryBuilder('sale')
+      .select('COALESCE(SUM(sale.total - sale.paid), 0)', 'balance')
+      .where('sale.opticaId = :opticaId AND sale.patientId = :id', {
+        opticaId,
+        id,
+      })
+      .andWhere(`sale.status = 'open'`);
+    if (user.branchId) {
+      balanceQuery.andWhere('sale.branchId = :branchId', {
+        branchId: user.branchId,
+      });
+    }
     const [
       lastExam,
       balance,
@@ -195,32 +217,32 @@ export class PatientsService {
       nextAppointment,
     ] = await Promise.all([
       this.exams.findOne({
-        where: { opticaId, patientId: id },
+        where: { opticaId, patientId: id, ...scope },
         order: { examinedAt: 'DESC', id: 'DESC' },
       }),
-      this.sales
-        .createQueryBuilder('sale')
-        .select('COALESCE(SUM(sale.total - sale.paid), 0)', 'balance')
-        .where('sale.opticaId = :opticaId AND sale.patientId = :id', {
-          opticaId,
-          id,
-        })
-        .andWhere(`sale.status = 'open'`)
-        .getRawOne<{ balance: string }>(),
+      balanceQuery.getRawOne<{ balance: string }>(),
       this.sales.countBy({
         opticaId,
         patientId: id,
         status: In(['open', 'paid']),
+        ...scope,
       }),
-      this.followUps.countBy({ opticaId, patientId: id, status: 'pending' }),
+      this.followUps.countBy({
+        opticaId,
+        patientId: id,
+        status: 'pending',
+        ...scope,
+      }),
       this.reservations.countBy({
         opticaId,
         patientId: id,
         status: In(['pending', 'confirmed']),
+        ...scope,
       }),
       this.appointments.findOne({
         where: {
           opticaId,
+          ...scope,
           patientId: id,
           status: In(['scheduled', 'confirmed']),
           startsAt: MoreThanOrEqual(new Date()),
@@ -254,8 +276,8 @@ export class PatientsService {
 
   async timeline(user: AuthUser, id: number): Promise<TimelineItem[]> {
     const opticaId = opticaOf(user);
-    await this.findOwned(opticaId, id);
-    const where = { opticaId, patientId: id };
+    await this.findOwned(user, id);
+    const where = { opticaId, patientId: id, ...branchFilter(user) };
     const take = TIMELINE_SOURCE_LIMIT;
     const [exams, sales, labOrders, reservations, appointments] =
       await Promise.all([
@@ -320,7 +342,7 @@ export class PatientsService {
 
   async remove(user: AuthUser, id: number): Promise<void> {
     const opticaId = opticaOf(user);
-    const patient = await this.findOwned(opticaId, id);
+    const patient = await this.findOwned(user, id);
     patient.active = false;
     await this.patients.save(patient);
     await this.followUps.update(
@@ -343,14 +365,16 @@ export class PatientsService {
     return phone;
   }
 
+  /** Quien trabaja en una sucursal solo choca con los pacientes de la suya. */
   private async assertPhoneFree(
-    opticaId: number,
+    user: AuthUser,
     phone: string,
     exceptId?: number,
   ): Promise<void> {
     const existing = await this.patients.findOne({
       where: {
-        opticaId,
+        opticaId: opticaOf(user),
+        ...branchFilter(user),
         phone,
         active: true,
         ...(exceptId ? { id: Not(exceptId) } : {}),

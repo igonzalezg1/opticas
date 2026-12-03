@@ -9,6 +9,7 @@ import { EntityManager, In, MoreThan, Not, Repository } from 'typeorm';
 import { Branch } from '../branches/branch.entity';
 import { BranchesService } from '../branches/branches.service';
 import type { AuthUser } from '../common/auth';
+import { branchFilter, canSeeBranch } from '../common/branch-scope';
 import { addMonths, localDate } from '../common/dates';
 import { opticaOf } from '../common/optica-staff';
 import { FollowUp } from '../crm/follow-up.entity';
@@ -48,7 +49,7 @@ export class ExamsService {
 
   async create(user: AuthUser, dto: CreateExamDto) {
     const opticaId = opticaOf(user);
-    const patient = await this.patients.findOwned(opticaId, dto.patientId);
+    const patient = await this.patients.findOwned(user, dto.patientId);
     const branch = await this.branches.resolve(user, dto.branchId);
     const optometristId = await this.resolveOptometrist(
       user,
@@ -109,22 +110,22 @@ export class ExamsService {
 
   async listForPatient(user: AuthUser, patientId: number) {
     const opticaId = opticaOf(user);
-    await this.patients.findOwned(opticaId, patientId);
+    await this.patients.findOwned(user, patientId);
     const exams = await this.exams.find({
-      where: { opticaId, patientId },
+      where: { opticaId, patientId, ...branchFilter(user) },
       order: { examinedAt: 'DESC', id: 'DESC' },
     });
     return this.views(exams);
   }
 
   async detail(user: AuthUser, id: number) {
-    const exam = await this.findOwned(opticaOf(user), id);
+    const exam = await this.findOwned(user, id);
     return (await this.views([exam]))[0];
   }
 
   async update(user: AuthUser, id: number, dto: UpdateExamDto) {
     const opticaId = opticaOf(user);
-    const exam = await this.findOwned(opticaId, id);
+    const exam = await this.findOwned(user, id);
     if (dto.optometristId !== undefined) {
       exam.optometristId = await this.resolveOptometrist(
         user,
@@ -189,11 +190,11 @@ export class ExamsService {
 
   async print(user: AuthUser, id: number) {
     const opticaId = opticaOf(user);
-    const exam = await this.findOwned(opticaId, id);
+    const exam = await this.findOwned(user, id);
     const [optica, branch, patient, optometrist] = await Promise.all([
       this.opticas.findOneByOrFail({ id: opticaId }),
       this.branchRepo.findOneByOrFail({ id: exam.branchId, opticaId }),
-      this.patients.findOwned(opticaId, exam.patientId),
+      this.patients.findOwned(user, exam.patientId),
       this.users.findOneBy({ id: exam.optometristId }),
     ]);
     const examDay = localDate(exam.examinedAt, branch.timezone);
@@ -228,9 +229,11 @@ export class ExamsService {
     };
   }
 
-  private async findOwned(opticaId: number, id: number): Promise<Exam> {
-    const exam = await this.exams.findOneBy({ id, opticaId });
-    if (!exam) throw new NotFoundException('Examen no encontrado');
+  private async findOwned(user: AuthUser, id: number): Promise<Exam> {
+    const exam = await this.exams.findOneBy({ id, opticaId: opticaOf(user) });
+    if (!exam || !canSeeBranch(user, exam.branchId)) {
+      throw new NotFoundException('Examen no encontrado');
+    }
     return exam;
   }
 

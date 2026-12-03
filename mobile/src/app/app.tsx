@@ -35,18 +35,23 @@ function navigationTheme(mode: ThemeMode): Theme {
   };
 }
 
-/** Si el API dice que terminó la prueba o el plan, avisa y lleva a elegir uno. */
+/** Si el API dice que terminó la prueba o el plan, avisa y, si es el dueño, lo lleva a elegir uno. */
 function SubscriptionGate() {
   const toasts = useToasts();
+  const isOwner = useAuth().user?.role === 'owner';
   useEffect(() => {
     onSubscriptionRequired((message) => {
       toasts.error(message);
-      if (navigationRef.isReady() && navigationRef.getCurrentRoute()?.name !== 'Billing') {
+      if (
+        isOwner &&
+        navigationRef.isReady() &&
+        navigationRef.getCurrentRoute()?.name !== 'Billing'
+      ) {
         navigationRef.navigate('Billing');
       }
     });
     return () => onSubscriptionRequired(null);
-  }, [toasts]);
+  }, [toasts, isOwner]);
   return null;
 }
 

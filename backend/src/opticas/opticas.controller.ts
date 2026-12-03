@@ -74,7 +74,7 @@ export class OpticaController {
   }
 }
 
-/** Nombres del personal para los selectores (vendedor, optometrista): lo ve todo el personal. */
+/** Nombres del personal para los selectores (vendedor, optometrista): cada quien ve a su sucursal y al dueño. */
 @ApiTags('optica')
 @Controller('staff-options')
 export class StaffOptionsController {
@@ -83,7 +83,7 @@ export class StaffOptionsController {
   @OpticaStaff()
   @Get()
   list(@CurrentUser() user: AuthUser) {
-    return this.opticas.staffOptions(opticaOf(user));
+    return this.opticas.staffOptions(user);
   }
 }
 

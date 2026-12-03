@@ -41,7 +41,7 @@ export class InventoryController {
     return this.inventory.count(user, dto);
   }
 
-  @OpticaStaff(UserRole.Seller)
+  @OpticaStaff(UserRole.Owner)
   @Post('transfers')
   transfer(@CurrentUser() user: AuthUser, @Body() dto: StockTransferDto) {
     return this.inventory.transfer(user, dto);

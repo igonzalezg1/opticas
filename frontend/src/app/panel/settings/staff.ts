@@ -35,6 +35,9 @@ export class StaffPage {
 
   protected readonly staff = signal<StaffMember[]>([]);
   protected readonly branches = signal<Branch[]>([]);
+  protected readonly activeBranches = computed(() =>
+    this.branches().filter((branch) => branch.active),
+  );
   protected readonly optica = signal<Optica | null>(null);
   protected readonly loading = signal(true);
   protected readonly error = signal('');
@@ -60,7 +63,7 @@ export class StaffPage {
         this.api.optica(),
       ]);
       this.staff.set(staff);
-      this.branches.set(branches.filter((branch) => branch.active));
+      this.branches.set(branches);
       this.optica.set(optica);
     } catch (reason) {
       this.error.set(apiErrorMessage(reason));
@@ -73,6 +76,20 @@ export class StaffPage {
     return id
       ? (this.branches().find((branch) => branch.id === id)?.name ?? '')
       : t('settings.staff.allBranches');
+  }
+
+  protected needsBranch(): boolean {
+    return this.form.role !== 'owner';
+  }
+
+  protected canSave(): boolean {
+    const creating = this.editingId() === 0;
+    return (
+      !this.saving() &&
+      this.form.name.trim().length >= 2 &&
+      (!creating || !!this.form.email.trim()) &&
+      (!this.needsBranch() || !!this.form.branchId)
+    );
   }
 
   protected open(member?: StaffMember): void {
@@ -96,7 +113,8 @@ export class StaffPage {
     this.formError.set('');
     const changes = {
       name: this.form.name.trim(),
-      branchId: this.form.branchId ? Number(this.form.branchId) : null,
+      branchId:
+        this.form.role !== 'owner' && this.form.branchId ? Number(this.form.branchId) : null,
       commissionRate: Number(this.form.commissionRate) || 0,
     };
     try {

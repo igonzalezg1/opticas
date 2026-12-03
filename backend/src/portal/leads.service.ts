@@ -7,6 +7,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
 import { Branch } from '../branches/branch.entity';
 import type { AuthUser } from '../common/auth';
+import { branchFilter } from '../common/branch-scope';
 import { localDate } from '../common/dates';
 import { normalizePhone } from '../common/mexico';
 import { opticaOf } from '../common/optica-staff';
@@ -80,7 +81,7 @@ export class LeadsService {
       const lead = await manager.save(
         manager.create(Lead, {
           opticaId: optica.id,
-          branchId: dto.branchId ? branch.id : null,
+          branchId: branch.id,
           productId: dto.productId ?? null,
           name: dto.name.trim(),
           phone,
@@ -177,6 +178,7 @@ export class LeadsService {
     const [rows, total] = await this.leads.findAndCount({
       where: {
         opticaId: opticaOf(user),
+        ...branchFilter(user),
         ...(query.status ? { status: query.status } : {}),
       },
       order: { createdAt: 'DESC', id: 'DESC' },
@@ -191,7 +193,11 @@ export class LeadsService {
     id: number,
     dto: UpdateLeadDto,
   ): Promise<LeadView> {
-    const lead = await this.leads.findOneBy({ id, opticaId: opticaOf(user) });
+    const lead = await this.leads.findOneBy({
+      id,
+      opticaId: opticaOf(user),
+      ...branchFilter(user),
+    });
     if (!lead) throw new NotFoundException('Contacto no encontrado');
     lead.status = dto.status;
     await this.leads.save(lead);

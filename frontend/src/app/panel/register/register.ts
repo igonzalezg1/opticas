@@ -1,8 +1,15 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  signal,
+} from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { t } from '../../core/i18n/i18n';
-import { RegisterMode, MexicoState } from '../../core/models/models';
+import { JoinInfo, RegisterMode, MexicoState } from '../../core/models/models';
 import { Api } from '../../core/services/api';
 import { apiErrorMessage } from '../../core/utils/format';
 import { ErrorNote } from '../../shared/components/error-note/error-note';
@@ -39,6 +46,9 @@ export class RegisterPage {
   protected readonly state = signal('');
   protected readonly city = signal('');
   protected readonly states = signal<MexicoState[]>([]);
+  protected readonly joinInfo = signal<JoinInfo | null>(null);
+  protected readonly branchId = signal<number | null>(null);
+  protected readonly lookingUp = signal(false);
   protected readonly accepted = signal(false);
   protected readonly touched = signal(false);
   protected readonly loading = signal(false);
@@ -53,11 +63,36 @@ export class RegisterPage {
     optica: this.joining()
       ? this.opticaCode().replace(/[^0-9a-z]/gi, '').length >= 4
       : this.opticaName().trim().length >= 2,
+    branch: !this.joining() || this.branchId() !== null,
     // Con estado y ciudad la gente puede encontrar la óptica en el portal desde el primer día.
     place: this.joining() || (!!this.state() && this.city().trim().length >= 2),
   }));
 
   constructor() {
+    effect((onCleanup) => {
+      const code = this.opticaCode().trim();
+      const joining = this.joining();
+      this.joinInfo.set(null);
+      this.branchId.set(null);
+      if (!joining || code.replace(/[^0-9a-z]/gi, '').length < 8) return;
+      let cancelled = false;
+      onCleanup(() => (cancelled = true));
+      this.lookingUp.set(true);
+      this.api
+        .joinInfo(code)
+        .then((info) => {
+          if (cancelled) return;
+          this.joinInfo.set(info);
+          if (info.branches.length === 1) this.branchId.set(info.branches[0].id);
+          this.error.set('');
+        })
+        .catch((reason: unknown) => {
+          if (!cancelled) this.error.set(apiErrorMessage(reason));
+        })
+        .finally(() => {
+          if (!cancelled) this.lookingUp.set(false);
+        });
+    });
     this.api
       .states()
       .then((states) => this.states.set(states))
@@ -77,7 +112,7 @@ export class RegisterPage {
         password: this.password(),
         acceptTerms: true,
         ...(this.joining()
-          ? { opticaCode: this.opticaCode().trim() }
+          ? { opticaCode: this.opticaCode().trim(), branchId: this.branchId() as number }
           : {
               opticaName: this.opticaName().trim(),
               state: this.state(),

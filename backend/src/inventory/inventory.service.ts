@@ -194,7 +194,7 @@ export class InventoryService {
   ): Promise<Page<MovementView>> {
     const opticaId = opticaOf(user);
     const branch = await this.branches.resolve(user, query.branchId);
-    const scopedBranchId = query.branchId ?? user.branchId;
+    const scopedBranchId = user.branchId ?? query.branchId;
     const { limit, skip } = pageOf(query);
     const builder = this.movements
       .createQueryBuilder('m')

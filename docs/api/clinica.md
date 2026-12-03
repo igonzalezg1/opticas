@@ -2,7 +2,8 @@
 
 Todas las rutas llevan el prefijo `/api`, piden sesión (`Authorization: Bearer`) y son del personal de
 una óptica. «Todo el personal» = dueño, optometrista, vendedor, caja y laboratorio. Un id de otra
-óptica siempre responde 404. Fechas y horas viajan en UTC (ISO 8601); los días locales son `YYYY-MM-DD`.
+óptica siempre responde 404. Quien trabaja en una sucursal (todos menos el dueño) solo ve y modifica lo de la suya;
+lo de otra sucursal también responde 404 (ver [`cuentas.md`](cuentas.md)). El dueño ve todas. Fechas y horas viajan en UTC (ISO 8601); los días locales son `YYYY-MM-DD`.
 
 Errores: `{ statusCode, message, code?, ...extras }`. Los `code` de abajo son los que el cliente debe
 distinguir; una validación fallida (propiedad desconocida, tipo incorrecto) es 400 sin `code`.
@@ -40,6 +41,11 @@ interface Patient {
 }
 ```
 
+Cada paciente pertenece a una sola sucursal (`branchId`, la de alta): quien tiene sucursal solo lo lista, lo abre, lo edita y lo usa en
+exámenes, ventas, citas, seguimientos y apartados si es de la suya; en su detalle, línea de tiempo y resumen solo cuenta lo de su sucursal.
+Los prospectos del portal nacen en la sucursal donde apartaron o dejaron sus datos; si la misma persona llega a otra sucursal se
+crea otro prospecto allí. Un paciente sin sucursal (`null`, solo de datos antiguos) lo ve únicamente el dueño.
+
 ### `GET /patients`
 Todo el personal. Solo pacientes activos, por nombre.
 Query: `q?` (nombre completo, correo o teléfono; sin acentos ni mayúsculas; el teléfono solo si `q` parece número),
@@ -53,7 +59,7 @@ Body: `firstName` (obligatorio), `lastName?`, `phone?`, `email?`, `birthDate?` (
 `branchId?` (sucursal de alta; omisión la del usuario o la primera activa).
 - El teléfono se normaliza a 10 dígitos (acepta `+52`, espacios, guiones). Si no es válido: 400.
 - `acceptPrivacy: true` llena `privacyAcceptedAt` (si ya tenía fecha, la conserva).
-- Errores: 409 `PHONE_TAKEN` `{ patientId }` si ya hay un paciente activo con ese teléfono en la óptica, salvo `allowDuplicate: true`.
+- Errores: 409 `PHONE_TAKEN` `{ patientId }` si ya hay un paciente activo con ese teléfono en la óptica (quien tiene sucursal, solo en la suya), salvo `allowDuplicate: true`.
 
 ### `PATCH /patients/:id`
 Todo el personal. Mismo body que el alta, todo opcional y sin `branchId`. `history` se mezcla con la existente;
@@ -232,7 +238,7 @@ Los avisos de algo que ya existe (`warranty`, `reservation`, `pickup`) salen sie
 ### `GET /follow-ups`
 Todo el personal. Query: `status?` (`pending` | `done` | `dismissed` | `all`; omisión `pending`),
 `type?`, `due?` (`today` | `overdue` | `upcoming` | `all`; omisión: con `status` pendiente, vencidos y de hoy; con otro, todos),
-`branchId?` (muestra los de esa sucursal y los sin sucursal), `patientId?`, `page?`, `limit?`. «Hoy» es el de la sucursal resuelta.
+`branchId?` (muestra los de esa sucursal y los sin sucursal; quien tiene sucursal solo ve los de la suya), `patientId?`, `page?`, `limit?`. «Hoy» es el de la sucursal resuelta.
 Orden por fecha. Respuesta: `Page<FollowUp>`. Los de pacientes dados de baja no salen.
 
 ### `POST /follow-ups`

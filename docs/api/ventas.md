@@ -231,7 +231,7 @@ Body `{ name: string; data: string }`: `data` es el archivo en base64, con o sin
 `201 { id: string; name: string; mime: string; size: number }` (`size` en bytes ya normalizado). Errores `400`: `FILE_TYPE_NOT_ALLOWED`, `FILE_TOO_LARGE`, archivo vacío o ilegible.
 
 ### `GET /files/:id`
-Regresa el archivo binario (no JSON) con su `Content-Type`, `Content-Disposition: inline; filename=…` y `Cache-Control: private, no-store`. `404` si no existe o es de otra óptica; `401` sin sesión y `403` con sesión de cliente. La respuesta binaria sale tal cual aunque la petición vaya cifrada (`X-Payload-Key`); los errores sí salen cifrados.
+Regresa el archivo binario (no JSON) con su `Content-Type`, `Content-Disposition: inline; filename=…` y `Cache-Control: private, no-store`. `404` si no existe, es de otra óptica o (para quien trabaja en una sucursal) no lo subió su sucursal ni está ligado a una venta de ella; `401` sin sesión y `403` con sesión de cliente. La respuesta binaria sale tal cual aunque la petición vaya cifrada (`X-Payload-Key`); los errores sí salen cifrados.
 
 Para mostrarlo: pide el archivo con la sesión (la etiqueta `<img>` o un `<iframe>` apuntando a la URL no mandan el encabezado ni el cifrado), conviértelo a un `blob:` y úsalo en `<img>` o `<iframe>`; el proxy prohíbe embeber `/api/*` en marcos (`frame-ancestors 'none'`).
 
