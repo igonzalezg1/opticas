@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { AppointmentsModule } from '../appointments/appointments.module';
+import { SettingsModule } from '../settings/settings.module';
 import { LeadsService } from './leads.service';
 import { PortalReservationsController } from './portal.controller';
 import { PublicCatalogService } from './public-catalog.service';
@@ -13,7 +14,7 @@ import {
 import { ReservationsService } from './reservations.service';
 
 @Module({
-  imports: [AppointmentsModule],
+  imports: [AppointmentsModule, SettingsModule],
   controllers: [
     PublicController,
     PortalReservationsController,

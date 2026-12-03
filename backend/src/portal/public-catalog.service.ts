@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository, SelectQueryBuilder } from 'typeorm';
+import { hasAccessSql } from '../billing/access.sql';
 import { Branch } from '../branches/branch.entity';
 import { MEXICO_STATES } from '../common/mexico';
 import { Page, pageOf, toPage } from '../common/pagination';
@@ -9,6 +10,7 @@ import { Product } from '../inventory/product.entity';
 import { Stock } from '../inventory/stock.entity';
 import { imageUrl } from '../media/media.service';
 import { Optica } from '../opticas/optica.entity';
+import { SettingsService } from '../settings/settings.service';
 import {
   GlobalCatalogQueryDto,
   OpticaCatalogQueryDto,
@@ -117,17 +119,32 @@ export class PublicCatalogService {
     @InjectRepository(Branch) private readonly branches: Repository<Branch>,
     @InjectRepository(Product) private readonly products: Repository<Product>,
     @InjectRepository(Stock) private readonly stocks: Repository<Stock>,
+    private readonly settings: SettingsService,
   ) {}
 
-  private visibleOpticas(): SelectQueryBuilder<Optica> {
+  /** Con el cobro prendido, la óptica sin prueba ni plan vigente sale del portal. */
+  private async paidUp(): Promise<string> {
+    return (await this.settings.billingEnabled()) ? hasAccessSql('o') : 'TRUE';
+  }
+
+  private async visibleOpticas(): Promise<SelectQueryBuilder<Optica>> {
     return this.opticas
       .createQueryBuilder('o')
       .where('o.active = true AND o.published = true')
-      .andWhere(ELIGIBLE_BRANCH);
+      .andWhere(ELIGIBLE_BRANCH)
+      .andWhere(await this.paidUp());
+  }
+
+  async isVisible(opticaId: number): Promise<boolean> {
+    return (await this.visibleOpticas())
+      .andWhere('o.id = :opticaId', { opticaId })
+      .getExists();
   }
 
   async findVisibleOptica(slug: string): Promise<Optica> {
-    const optica = await this.visibleOpticas()
+    const optica = await (
+      await this.visibleOpticas()
+    )
       .andWhere('o.slug = :slug', { slug })
       .getOne();
     if (!optica) throw new NotFoundException('Óptica no encontrada');
@@ -176,7 +193,7 @@ export class PublicCatalogService {
 
   async directory(query: OpticaDirectoryQueryDto): Promise<Page<PublicOptica>> {
     const { limit, skip } = pageOf(query);
-    const builder = this.visibleOpticas();
+    const builder = await this.visibleOpticas();
     if (query.state || query.city) {
       const conditions = ['xb."opticaId" = o.id', 'xb.active = true'];
       if (query.state) conditions.push('xb.state = :state');
@@ -221,6 +238,7 @@ export class PublicCatalogService {
       ])
       .where('b.active = true AND o.active = true AND o.published = true')
       .andWhere('b.state IS NOT NULL')
+      .andWhere(await this.paidUp())
       .getRawMany<{ state: string; city: string | null; opticaId: number }>();
     return MEXICO_STATES.flatMap((state) => {
       const own = rows.filter((row) => row.state === state.code);
@@ -270,13 +288,14 @@ export class PublicCatalogService {
       .sort((a, b) => a.localeCompare(b, 'es'));
   }
 
-  private visibleProducts(): SelectQueryBuilder<Product> {
+  private async visibleProducts(): Promise<SelectQueryBuilder<Product>> {
     return this.products
       .createQueryBuilder('p')
       .innerJoin(Optica, 'o', 'o.id = p.opticaId')
       .where('p.active = true AND p.published = true')
       .andWhere('o.active = true AND o.published = true')
-      .andWhere(ELIGIBLE_BRANCH);
+      .andWhere(ELIGIBLE_BRANCH)
+      .andWhere(await this.paidUp());
   }
 
   private filterProducts(
@@ -386,9 +405,10 @@ export class PublicCatalogService {
     query: OpticaCatalogQueryDto,
   ): Promise<Page<PublicProduct>> {
     const optica = await this.findVisibleOptica(slug);
-    const builder = this.visibleProducts().andWhere('p.opticaId = :opticaId', {
-      opticaId: optica.id,
-    });
+    const builder = (await this.visibleProducts()).andWhere(
+      'p.opticaId = :opticaId',
+      { opticaId: optica.id },
+    );
     this.filterProducts(builder, query);
     if (query.branchId) {
       builder.andWhere(
@@ -400,7 +420,7 @@ export class PublicCatalogService {
   }
 
   async search(query: GlobalCatalogQueryDto): Promise<Page<PublicProduct>> {
-    const builder = this.visibleProducts();
+    const builder = await this.visibleProducts();
     this.filterProducts(builder, query);
     if (query.state || query.city) {
       const conditions = ['gb."opticaId" = p."opticaId"', 'gb.active = true'];
@@ -415,7 +435,9 @@ export class PublicCatalogService {
   }
 
   async product(id: number): Promise<PublicProduct> {
-    const product = await this.visibleProducts()
+    const product = await (
+      await this.visibleProducts()
+    )
       .andWhere('p.id = :id', { id })
       .getOne();
     if (!product) throw new NotFoundException('Producto no encontrado');

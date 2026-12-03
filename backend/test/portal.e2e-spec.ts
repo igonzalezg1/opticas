@@ -1,6 +1,7 @@
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import type { App } from 'supertest/types';
+import { OpticaSubscription } from '../src/billing/optica-subscription.entity';
 import { FollowUp } from '../src/crm/follow-up.entity';
 import { Stock, StockMovement } from '../src/inventory/stock.entity';
 import { StockService } from '../src/inventory/stock.service';
@@ -10,6 +11,7 @@ import { Lead } from '../src/portal/lead.entity';
 import { Reservation } from '../src/portal/reservation.entity';
 import { ReservationsService } from '../src/portal/reservations.service';
 import { Branch } from '../src/branches/branch.entity';
+import { SettingsService } from '../src/settings/settings.service';
 import {
   addStaff,
   bearer,
@@ -228,6 +230,44 @@ describe('Portal público y apartados (e2e)', () => {
         { active: true },
       );
       await http().get(`/api/public/opticas/${rival.slug}`).expect(200);
+    });
+
+    it('una óptica con la prueba vencida sale del portal y no se le puede apartar', async () => {
+      const found = await http()
+        .get('/api/public/products?q=Norteño')
+        .expect(200);
+      const productId = asList(found.body.items)[0].id as number;
+      const customer = await newCustomer();
+      const subscriptions = repo(app, OpticaSubscription);
+      await subscriptions.save({
+        opticaId: rival.opticaId,
+        trialEndsAt: new Date(Date.now() - 60_000),
+      });
+
+      await http().get(`/api/public/opticas/${rival.slug}`).expect(404);
+      await http().get(`/api/public/products/${productId}`).expect(404);
+      const directory = await http().get('/api/public/opticas').expect(200);
+      expect(
+        asList(directory.body.items).map((item) => item.slug as string),
+      ).not.toContain(rival.slug);
+      const locations = await http().get('/api/public/locations').expect(200);
+      expect(
+        asList(locations.body).map((item) => item.state as string),
+      ).not.toContain('NLE');
+      await reserve(customer, productId, rival.branchId).expect(404);
+
+      const settings = app.get(SettingsService);
+      await settings.setBilling(false, 'pruebas');
+      await http().get(`/api/public/opticas/${rival.slug}`).expect(200);
+      await settings.setBilling(true, 'pruebas');
+      await http().get(`/api/public/opticas/${rival.slug}`).expect(404);
+
+      await subscriptions.save({
+        opticaId: rival.opticaId,
+        trialEndsAt: new Date(Date.now() + 86_400_000),
+      });
+      await http().get(`/api/public/opticas/${rival.slug}`).expect(200);
+      await http().get(`/api/public/products/${productId}`).expect(200);
     });
 
     it('directorio, ubicaciones y perfil sin datos privados', async () => {

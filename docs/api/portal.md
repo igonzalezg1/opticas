@@ -54,6 +54,8 @@ interface PublicProduct {
 
 ## Directorio y catálogo
 
+Solo salen las ópticas activas, publicadas, con al menos una sucursal activa y con prueba o plan vigente. Con el cobro prendido, la óptica cuya prueba o plan terminó desaparece de todas las rutas `/public/*` (`404` en su perfil y sus productos) y no se le puede apartar ni dejar contacto; vuelve a salir en cuanto contrata. Los apartados que ya tenía siguen visibles para sus clientes.
+
 ### GET /public/opticas
 Query: `q` (nombre de la óptica o ciudad de una sucursal), `state` (código de estado), `city`, `page`, `limit`. Respuesta `Page<PublicOptica>`, por nombre.
 

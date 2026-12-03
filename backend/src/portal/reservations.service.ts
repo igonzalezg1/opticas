@@ -58,7 +58,11 @@ import {
   Reservation,
   ReservationStatus,
 } from './reservation.entity';
-import { publicBranch, PublicBranch } from './public-catalog.service';
+import {
+  publicBranch,
+  PublicBranch,
+  PublicCatalogService,
+} from './public-catalog.service';
 
 const CODE_ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
 const EXPIRE_BATCH = 200;
@@ -207,6 +211,7 @@ export class ReservationsService implements OnModuleInit, OnModuleDestroy {
     private readonly inbox: InboxService,
     private readonly files: FilesService,
     private readonly tickets: RealtimeTicketsService,
+    private readonly catalog: PublicCatalogService,
   ) {}
 
   onModuleInit() {
@@ -643,7 +648,7 @@ export class ReservationsService implements OnModuleInit, OnModuleDestroy {
             published: true,
           })
         : null;
-      if (!product || !optica) {
+      if (!product || !optica || !(await this.catalog.isVisible(optica.id))) {
         throw new NotFoundException('Producto no encontrado');
       }
       const branch = await manager.findOneBy(Branch, {
