@@ -79,14 +79,19 @@ const termsSections: LegalSection[] = [
     ],
   },
   {
-    title: '8. Datos personales de pacientes y clientes',
+    title: '8. Datos personales de pacientes y clientes (acuerdo de encargo)',
     paragraphs: [
-      'Respecto de los datos de sus pacientes y clientes, incluidos los datos de graduación y salud visual, que la ley considera sensibles, la Óptica es la responsable del tratamiento y Nítido actúa como encargado: los trata únicamente para prestarle el Servicio y siguiendo sus instrucciones.',
-      'Corresponde a la Óptica poner a disposición de sus pacientes y clientes su propio aviso de privacidad, obtener el consentimiento que exige la Ley Federal de Protección de Datos Personales en Posesión de los Particulares (expreso y por escrito cuando se trate de datos sensibles), atender las solicitudes de acceso, rectificación, cancelación y oposición, y limitar el acceso de su personal a lo que cada quien necesita.',
+      'Respecto de los datos de sus pacientes y clientes, incluidos los datos de graduación y salud visual, que la ley considera sensibles, la Óptica es la responsable del tratamiento y Nítido actúa como encargado. Esta sección es el acuerdo de encargo entre la Óptica y Nítido para efectos de la Ley Federal de Protección de Datos Personales en Posesión de los Particulares, y aplica mientras Nítido conserve datos de la Óptica.',
+      'Nítido trata esos datos únicamente para prestarle el Servicio a la Óptica y conforme a sus instrucciones, que son estos Términos y lo que la Óptica hace y configura dentro del Sistema. No los usa para fines propios, no los vende, no los transfiere a terceros y no los comparte con otras Ópticas, salvo que la Óptica lo instruya o que una autoridad competente lo ordene; en ese último caso avisará antes a la Óptica, si la ley lo permite.',
+      'Nítido guarda confidencialidad sobre esos datos, también después de terminada la relación. Solo tiene acceso el personal que lo necesita para operar el Servicio y dar soporte, obligado a la misma confidencialidad, y no consulta los datos de pacientes salvo para atender una solicitud de soporte de la Óptica, corregir una falla o cumplir una obligación legal.',
+      'Nítido aplica medidas de seguridad administrativas, técnicas y físicas para proteger esos datos, entre ellas: conexiones cifradas, cifrado adicional de la información que viaja entre el Sistema y sus aplicaciones, contraseñas guardadas de forma no legible, separación de los datos de cada Óptica, acceso por cuenta y por rol, y respaldos diarios.',
+      'La Óptica autoriza a Nítido a apoyarse en proveedores, por ejemplo de alojamiento, respaldo, correo y mensajería, que tratan los datos por cuenta de Nítido, solo para prestar el Servicio y con obligaciones de confidencialidad y seguridad. Algunos pueden estar fuera de México. Nítido responde frente a la Óptica por lo que esos proveedores hagan con los datos, y entrega la lista vigente a la Óptica que la pida a {{ email }}.',
+      'Corresponde a la Óptica poner a disposición de sus pacientes y clientes su propio aviso de privacidad, obtener el consentimiento que exige la ley (expreso y por escrito cuando se trate de datos sensibles), atender las solicitudes de acceso, rectificación, cancelación y oposición, y limitar el acceso de su personal a lo que cada quien necesita. Si un paciente o cliente dirige su solicitud a Nítido, Nítido la remitirá a la Óptica y la apoyará, dentro de lo que el Sistema permite, para atenderla.',
+      'Nítido publica en su sitio una plantilla de aviso de privacidad para pacientes. Es un apoyo, no asesoría legal: a la Óptica le corresponde completarla, adaptarla a su operación y revisarla con su asesor.',
       'Si la Óptica registra datos de menores de edad o de personas que no pueden decidir por sí mismas, le corresponde obtener el consentimiento de su padre, madre o tutor.',
       'La Óptica declara que tiene derecho a tratar todos los datos que captura o importa al Sistema, incluidas las listas de pacientes y clientes que traiga de otros sistemas.',
-      'La Óptica autoriza a Nítido a apoyarse en proveedores, por ejemplo de alojamiento, respaldo, correo y mensajería, que tratan los datos por cuenta de Nítido y con obligaciones de confidencialidad.',
-      'Si Nítido detecta una vulneración de seguridad que afecte de forma significativa los datos de una Óptica, le avisará sin demora injustificada con la información que tenga. Avisar a los pacientes y clientes afectados corresponde a la Óptica, como responsable.',
+      'Si Nítido detecta una vulneración de seguridad que afecte de forma significativa los datos de una Óptica, le avisará sin demora injustificada al correo de su cuenta, con lo que sepa en ese momento: qué pasó, qué datos resultaron afectados y qué medidas se tomaron. Avisar a los pacientes y clientes afectados corresponde a la Óptica, como responsable.',
+      'Al terminar la relación, la Óptica puede pedir a {{ email }} una copia de sus datos en un formato de uso común, y Nítido se la entregará dentro de los 30 días naturales siguientes. Nítido conserva los datos, sin usarlos para nada más, por lo menos 90 días naturales después de terminada la suscripción. Pasado ese plazo puede eliminarlos, y antes de hacerlo avisará a la Óptica al correo de su cuenta con al menos 30 días naturales de anticipación. La Óptica puede pedir que se eliminen antes. Lo que quede en respaldos se elimina conforme al ciclo normal de esos respaldos, y Nítido puede conservar bloqueado lo que la ley le obligue a guardar.',
       'Nítido puede generar y usar información estadística y agregada sobre el uso del Servicio, que no identifica a ninguna persona ni a ninguna Óptica, para operar y mejorar el Servicio.',
       'Los datos de contacto que deja un Cliente al apartar se comparten con la Óptica a la que le apartó, que los usa bajo su propia responsabilidad.',
       'El tratamiento de los datos de las cuentas de la plataforma se explica en el Aviso de Privacidad de Nítido.',
@@ -190,7 +195,7 @@ const termsSections: LegalSection[] = [
     paragraphs: [
       'Puedes dejar de usar el Servicio en cualquier momento. La Óptica puede cancelar la renovación de su suscripción desde el Sistema, y cualquier usuario puede pedir el cierre de su cuenta escribiendo a {{ email }}.',
       'Podemos suspender o cancelar tu cuenta, o limitar el Servicio, si incumples estos Términos, si hay adeudos, si detectamos fraude o un riesgo para otros usuarios o para el Servicio, o si una autoridad lo ordena. Cuando sea razonable, te avisaremos antes y te daremos oportunidad de corregir.',
-      'Antes de cancelar, a la Óptica le corresponde descargar o copiar la información que necesite conservar. Al terminar la suscripción, la cuenta de la Óptica queda en modo de solo lectura. La información se conserva por el tiempo necesario para cumplir obligaciones legales y atender reclamaciones, y después puede eliminarse; la Óptica puede pedir antes su eliminación, salvo aquello que debamos conservar por ley.',
+      'Al terminar la suscripción, la cuenta de la Óptica queda en modo de solo lectura: puede seguir consultando su información, pero no capturar. La entrega de una copia de sus datos, el tiempo que se conservan y su eliminación se rigen por la sección 8. Conservar los expedientes, recetas y comprobantes por los plazos que marca la ley sigue siendo obligación de la Óptica, por lo que le conviene pedir su copia antes de dejar el Servicio.',
       'Las secciones que por su naturaleza deben seguir vigentes, como propiedad intelectual, límites de responsabilidad, indemnización y ley aplicable, sobreviven a la terminación.',
     ],
   },
@@ -250,6 +255,7 @@ const privacySections: LegalSection[] = [
       'Datos de la cuenta: contraseña (guardada de forma cifrada, no legible), la óptica a la que perteneces y tu rol, si eres parte del personal de una, y la fecha y versión de los Términos y del Aviso que aceptaste.',
       'De quienes usan el Portal: los productos que apartas, la sucursal elegida, tus citas para recoger y los mensajes que intercambias con la óptica en el chat del apartado.',
       'El estado y la ciudad que eliges al buscar ópticas. No pedimos la ubicación exacta de tu dispositivo.',
+      'Probador virtual: usa la cámara de tu dispositivo para dibujar los lentes sobre tu cara. La imagen se procesa en tu propio dispositivo: no se envía a Nítido ni a la óptica, no se guarda y no se usa para identificarte.',
       'Datos de facturación de quien contrata un plan: nombre o razón social, RFC, régimen fiscal, código postal y uso del comprobante, cuando pides factura.',
       'Datos de pago: los captura y procesa directamente el proveedor de pagos. Nosotros solo recibimos una referencia del cobro, el tipo de tarjeta y sus últimos cuatro dígitos; no vemos ni guardamos el número completo ni el código de seguridad.',
       'Datos técnicos y de uso: dirección IP, tipo de dispositivo y navegador, fechas y horas de acceso, y registros de las acciones hechas en la cuenta, para seguridad y soporte.',
@@ -350,16 +356,100 @@ const privacySections: LegalSection[] = [
   },
 ];
 
+const patientNoticeSections: LegalSection[] = [
+  {
+    title: 'Cómo usar esta plantilla',
+    paragraphs: [
+      'Esta plantilla es un apoyo para las ópticas que usan Nítido. Copia el texto, sustituye lo que está entre corchetes con los datos de tu óptica, quita lo que no aplique y agrega lo que falte. Nítido no presta asesoría legal: revísala con tu asesor antes de usarla.',
+      'Dale a conocer el aviso a cada paciente antes de capturar sus datos: impreso en el mostrador, en tu sitio o por mensaje. La graduación y la salud visual son datos sensibles, y para tratarlos la ley pide consentimiento expreso y por escrito, con firma autógrafa, firma electrónica u otro mecanismo de autenticación. Conserva la hoja firmada. Marcar en el Sistema que el paciente aceptó el aviso deja registro de la fecha, pero no sustituye su firma.',
+      'Si el paciente es menor de edad o no puede decidir por sí mismo, firma su padre, madre o tutor.',
+    ],
+  },
+  {
+    title: 'Aviso de privacidad de [NOMBRE DE LA ÓPTICA]',
+    paragraphs: [
+      '[NOMBRE O RAZÓN SOCIAL DE LA ÓPTICA], con domicilio en [DOMICILIO COMPLETO], es responsable del tratamiento de tus datos personales. Para cualquier asunto de privacidad puedes escribir a [CORREO] o llamar al [TELÉFONO].',
+    ],
+  },
+  {
+    title: '1. Qué datos recabamos',
+    paragraphs: ['Para atenderte recabamos:'],
+    items: [
+      'Datos de identificación y contacto: nombre, fecha de nacimiento, teléfono, correo electrónico y domicilio.',
+      'Datos fiscales, si pides factura: nombre o razón social, RFC, régimen fiscal, código postal y uso del comprobante.',
+      'Tu historial de compras, apartados, pagos y trabajos de laboratorio.',
+      'Datos personales sensibles: antecedentes de salud relacionados con tu vista (por ejemplo diabetes o hipertensión), los resultados de tu examen de la vista, tu graduación y tus recetas.',
+    ],
+    closing:
+      'Si nos das datos de otra persona, por ejemplo de un familiar, declaras que tienes su autorización.',
+  },
+  {
+    title: '2. Para qué los usamos',
+    paragraphs: ['Finalidades primarias, necesarias para atenderte:'],
+    items: [
+      'Hacer tu examen de la vista, determinar tu graduación y llevar tu historial.',
+      'Elaborar, ajustar y entregar tus lentes, lo que incluye mandar tu graduación al laboratorio que los fabrica.',
+      'Registrar tus compras, apartados, pagos, garantías y devoluciones, y emitir tus comprobantes.',
+      'Agendar tus citas y avisarte cuando tu trabajo esté listo.',
+      'Cumplir las obligaciones legales y sanitarias que nos aplican.',
+    ],
+    closing:
+      'Finalidades secundarias, que no son necesarias para atenderte: enviarte recordatorios de revisión, promociones y felicitaciones por WhatsApp, teléfono o correo. Si no quieres que usemos tus datos para esto, dínoslo al firmar o después por cualquiera de nuestros medios de contacto; negarte no afecta tu atención. [ ] No autorizo el uso de mis datos para las finalidades secundarias.',
+  },
+  {
+    title: '3. Con quién los compartimos',
+    paragraphs: [
+      'Compartimos tu graduación y los datos necesarios de tu pedido con el laboratorio óptico que fabrica tus lentes, y usamos proveedores de tecnología que guardan y procesan la información por nuestra cuenta, entre ellos Nítido, el sistema con el que administramos la óptica. Todos están obligados a guardar confidencialidad y a usar los datos solo para darnos ese servicio.',
+      'Fuera de lo anterior, no transferimos tus datos a terceros sin tu consentimiento, salvo en los casos que la ley permite, como los requerimientos de una autoridad competente.',
+    ],
+  },
+  {
+    title: '4. Tus derechos ARCO',
+    paragraphs: [
+      'Puedes acceder a tus datos, rectificarlos si son inexactos, pedir su cancelación u oponerte a su tratamiento. También puedes revocar tu consentimiento y limitar el uso o la divulgación de tus datos.',
+      'Para hacerlo, presenta tu solicitud en [CORREO] o en nuestro domicilio, con tu nombre completo, una copia de tu identificación oficial (o el documento que acredite a tu representante), el derecho que quieres ejercer y los datos a los que se refiere. Te responderemos en un máximo de 20 días hábiles y, si procede, la haremos efectiva en los 15 días hábiles siguientes. El trámite es gratuito.',
+      'Hay datos que no podemos eliminar de inmediato porque la ley nos obliga a conservarlos, como los fiscales y los de tu expediente. Para dejar de recibir publicidad también puedes inscribirte en el Registro Público para Evitar Publicidad de la Profeco.',
+    ],
+  },
+  {
+    title: '5. Cuánto tiempo los conservamos',
+    paragraphs: [
+      'Conservamos tus datos mientras seas nuestro paciente y, después, por [PLAZO, por ejemplo 5 años desde tu última visita] o por el tiempo que la ley exija. Al vencer ese plazo los eliminamos.',
+    ],
+  },
+  {
+    title: '6. Cambios a este aviso',
+    paragraphs: [
+      'Podemos actualizar este aviso. La versión vigente estará disponible en [LUGAR: mostrador, sitio web o red social de la óptica].',
+      'Si consideras que tu derecho a la protección de datos personales fue vulnerado, puedes acudir ante la Secretaría Anticorrupción y Buen Gobierno.',
+      'Última actualización: [FECHA].',
+    ],
+  },
+  {
+    title: '7. Consentimiento',
+    paragraphs: [
+      'Leí este aviso de privacidad y otorgo mi consentimiento expreso para que [NOMBRE DE LA ÓPTICA] trate mis datos personales, incluidos los datos sensibles de mi salud visual, para las finalidades señaladas.',
+      'Nombre y firma del titular (o de su padre, madre o tutor): ______________________________',
+      'Fecha: ____________________',
+    ],
+  },
+];
+
 export const legal = {
   eyebrow: 'Legal',
   terms: {
     title: 'Términos y Condiciones',
-    updated: 'Última actualización: 3 de diciembre de 2026.',
+    updated: 'Última actualización: 4 de diciembre de 2026.',
     sections: termsSections,
   },
   privacy: {
     title: 'Aviso de Privacidad',
-    updated: 'Última actualización: 3 de diciembre de 2026.',
+    updated: 'Última actualización: 4 de diciembre de 2026.',
     sections: privacySections,
+  },
+  patientNotice: {
+    title: 'Plantilla de aviso de privacidad para pacientes',
+    updated: 'Plantilla para ópticas. Última actualización: 4 de diciembre de 2026.',
+    sections: patientNoticeSections,
   },
 };

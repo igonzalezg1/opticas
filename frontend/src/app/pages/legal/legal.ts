@@ -33,7 +33,7 @@ import { es } from '../../i18n/es';
   `,
 })
 export class LegalDocument {
-  readonly doc = input.required<'terms' | 'privacy'>();
+  readonly doc = input.required<'terms' | 'privacy' | 'patientNotice'>();
   protected readonly t = t;
   protected readonly sections = computed(() =>
     es.legal[this.doc()].sections.map((section, index) => {
@@ -64,3 +64,11 @@ export class TermsPage {}
   template: `<app-legal-document doc="privacy" />`,
 })
 export class PrivacyPage {}
+
+@Component({
+  selector: 'app-patient-notice',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [LegalDocument],
+  template: `<app-legal-document doc="patientNotice" />`,
+})
+export class PatientNoticePage {}

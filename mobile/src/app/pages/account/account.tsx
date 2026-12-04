@@ -211,6 +211,13 @@ export function AccountPage() {
             >
               {t('account.privacy')}
             </AppText>
+            <AppText
+              style={styles.link}
+              accessibilityRole="link"
+              onPress={() => openLegalPage('patient-notice')}
+            >
+              {t('account.patientNotice')}
+            </AppText>
           </View>
 
           <Button

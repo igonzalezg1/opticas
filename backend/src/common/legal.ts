@@ -3,4 +3,4 @@
  * Privacidad. Se guarda con cada aceptación para saber qué texto aceptó cada
  * quien; al cambiar los textos hay que subirla (también en la web y la app).
  */
-export const LEGAL_VERSION = '2026-12-03';
+export const LEGAL_VERSION = '2026-12-04';

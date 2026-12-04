@@ -41,6 +41,6 @@ export function apiErrorBody<T = Record<string, unknown>>(error: unknown): T | n
 }
 
 /** Los textos legales viven en la web; la app los abre en el navegador. */
-export function openLegalPage(page: 'terms' | 'privacy'): void {
+export function openLegalPage(page: 'terms' | 'privacy' | 'patient-notice'): void {
   Linking.openURL(`${environment.webUrl}/${page}`).catch(() => undefined);
 }

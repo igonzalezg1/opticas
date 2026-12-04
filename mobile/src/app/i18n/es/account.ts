@@ -26,6 +26,7 @@ export const account = {
   },
   terms: 'Términos y Condiciones',
   privacy: 'Aviso de Privacidad',
+  patientNotice: 'Plantilla de aviso de privacidad para tus pacientes',
   logout: 'Cerrar sesión',
   toast: {
     saved: 'Guardamos tus datos.',

@@ -132,7 +132,7 @@ export const patients = {
     privacyAccepted: 'Aceptó el aviso de privacidad el {{ date }}.',
     acceptPrivacy: 'Aceptó el aviso de privacidad',
     acceptPrivacyHint:
-      'Su graduación y su salud visual son datos sensibles. Léele el aviso antes de guardar.',
+      'Su graduación y su salud visual son datos sensibles. Dale a conocer el aviso de tu óptica y conserva su firma; la plantilla está en Mi cuenta.',
     marketingConsent: 'Acepta recibir mensajes',
     marketingConsentHint: 'Recordatorios de revisión, promociones y felicitaciones por WhatsApp.',
     history: {

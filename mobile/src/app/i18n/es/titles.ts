@@ -8,6 +8,7 @@ export const titles = {
   forOpticas: 'Nítido para ópticas · El sistema completo para tu óptica',
   terms: 'Términos y Condiciones · Nítido',
   privacy: 'Aviso de Privacidad · Nítido',
+  patientNotice: 'Plantilla de aviso de privacidad para pacientes · Nítido',
   login: 'Iniciar sesión · Nítido',
   register: 'Crear cuenta · Nítido',
   verifyEmail: 'Verifica tu correo · Nítido',

@@ -67,6 +67,11 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/legal/legal').then((m) => m.PrivacyPage),
       },
       {
+        path: 'patient-notice',
+        title: 'patientNotice',
+        loadComponent: () => import('./pages/legal/legal').then((m) => m.PatientNoticePage),
+      },
+      {
         path: '**',
         title: 'notFound',
         loadComponent: () => import('./pages/not-found/not-found').then((m) => m.NotFoundPage),
