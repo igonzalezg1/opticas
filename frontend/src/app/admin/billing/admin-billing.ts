@@ -1,15 +1,17 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import { t } from '../../core/i18n/i18n';
-import { BillingSwitch } from '../../core/models/admin';
+import { t, tCount } from '../../core/i18n/i18n';
+import { AdminBilling, SyncedPlan } from '../../core/models/admin';
 import { AdminApi } from '../../core/services/admin-api';
 import { Toasts } from '../../core/services/toast';
+import { money } from '../../core/utils/billing';
 import { apiErrorMessage } from '../../core/utils/format';
 import { ErrorNote } from '../../shared/components/error-note/error-note';
+import { Icon } from '../../shared/components/icon/icon';
 import { Modal } from '../../shared/components/modal/modal';
 
 @Component({
   selector: 'app-admin-billing',
-  imports: [ErrorNote, Modal],
+  imports: [ErrorNote, Icon, Modal],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './admin-billing.html',
 })
@@ -18,12 +20,17 @@ export class AdminBillingPage {
   private readonly toasts = inject(Toasts);
   protected readonly t = t;
 
-  protected readonly state = signal<BillingSwitch | null>(null);
+  protected readonly state = signal<AdminBilling | null>(null);
   protected readonly loading = signal(true);
   protected readonly error = signal('');
   protected readonly busy = signal(false);
   protected readonly confirming = signal(false);
   protected readonly dialogError = signal('');
+  protected readonly syncing = signal(false);
+  protected readonly plans = signal<SyncedPlan[] | null>(null);
+
+  protected readonly money = money;
+  protected readonly webhook = `${location.origin}/api/webhooks/conekta`;
 
   constructor() {
     void this.load();
@@ -62,7 +69,35 @@ export class AdminBillingPage {
     }
   }
 
-  protected changedText(state: BillingSwitch): string {
+  protected async syncPlans(): Promise<void> {
+    if (this.syncing()) return;
+    this.syncing.set(true);
+    try {
+      const plans = await this.api.syncPlans();
+      this.plans.set(plans);
+      const created = plans.filter((plan) => plan.created).length;
+      this.toasts.success(
+        created
+          ? tCount('admin.billing.conekta.syncedNew', created)
+          : t('admin.billing.conekta.syncedNone'),
+      );
+    } catch (reason) {
+      this.toasts.error(apiErrorMessage(reason));
+    } finally {
+      this.syncing.set(false);
+    }
+  }
+
+  protected async copyWebhook(): Promise<void> {
+    try {
+      await navigator.clipboard.writeText(this.webhook);
+      this.toasts.success(t('admin.billing.conekta.copied'));
+    } catch {
+      this.toasts.error(t('admin.billing.conekta.copyFailed'));
+    }
+  }
+
+  protected changedText(state: AdminBilling): string {
     if (!state.changedAt) return t('admin.billing.neverChanged');
     const when = new Intl.DateTimeFormat('es-MX', {
       day: 'numeric',

@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { t, tCount } from '../../core/i18n/i18n';
 import { AdminOptica } from '../../core/models/admin';
+import { SubscriptionStatus } from '../../core/models/models';
 import { AdminApi } from '../../core/services/admin-api';
 import { Paged } from '../../core/services/paged';
 import { Toasts } from '../../core/services/toast';
@@ -36,6 +37,15 @@ export class AdminOpticasPage {
 
   protected readonly list = new Paged<AdminOptica>();
   protected readonly search = signal('');
+  protected readonly state = signal<SubscriptionStatus | 'inactive' | ''>('');
+  protected readonly states: (SubscriptionStatus | 'inactive')[] = [
+    'trialing',
+    'active',
+    'past_due',
+    'canceled',
+    'expired',
+    'inactive',
+  ];
   protected readonly busyId = signal<number | null>(null);
   protected readonly deactivating = signal<AdminOptica | null>(null);
 
@@ -49,11 +59,18 @@ export class AdminOpticasPage {
   constructor() {
     effect(() => {
       const q = this.search() || undefined;
-      void this.list.load((page) => this.api.opticas({ q, page, limit: 20 }));
+      const state = this.state() || undefined;
+      void this.list.load((page) => this.api.opticas({ q, state, page, limit: 20 }));
     });
   }
 
   private readonly applySearch = debounce((value: string) => this.search.set(value.trim()), 300);
+
+  protected onState(event: Event): void {
+    this.state.set(
+      (event.target as HTMLSelectElement).value as SubscriptionStatus | 'inactive' | '',
+    );
+  }
 
   protected onSearch(event: Event): void {
     this.applySearch((event.target as HTMLInputElement).value);

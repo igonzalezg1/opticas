@@ -461,5 +461,188 @@ describe('Consola del administrador de la plataforma (e2e)', () => {
           .enabled,
       ).toBe(true);
     });
+
+    it('dice qué le falta a Conekta y no crea planes sin llave privada', async () => {
+      const state = await http()
+        .get('/api/admin/billing')
+        .set(admin)
+        .expect(200);
+      expect(state.body.conekta).toEqual({
+        privateKey: false,
+        publicKey: true,
+        simulated: true,
+      });
+      await http()
+        .post('/api/admin/billing/sync-plans')
+        .set(bearer(norte.token))
+        .expect(403);
+      await http().post('/api/admin/billing/sync-plans').set(admin).expect(503);
+    });
+  });
+
+  describe('negocio', () => {
+    const DAY = 86_400_000;
+
+    it('da una cortesía a quien no paga, pero no a quien tiene suscripción', async () => {
+      const gift = await registerOptica(
+        app,
+        'Óptica Cortesía',
+        'dueno@cortesia.mx',
+      );
+      const until = new Date(Date.now() + 60 * DAY).toISOString();
+      const granted = await http()
+        .patch(`/api/admin/opticas/${gift.opticaId}/subscription`)
+        .set(admin)
+        .send({ trialEndsAt: until, plan: 'red' })
+        .expect(200);
+      expect(granted.body.subscription).toMatchObject({
+        state: 'trialing',
+        plan: 'red',
+        accessUntil: until,
+      });
+      expect(granted.body).toMatchObject({
+        ownerEmail: 'dueno@cortesia.mx',
+        paid: 0,
+        charges: [],
+      });
+      await http()
+        .patch(`/api/admin/opticas/${gift.opticaId}/subscription`)
+        .set(admin)
+        .send({})
+        .expect(400);
+      await http()
+        .patch(`/api/admin/opticas/${gift.opticaId}/subscription`)
+        .set(bearer(gift.token))
+        .send({ plan: 'red' })
+        .expect(403);
+      await http()
+        .patch(`/api/admin/opticas/${sur.opticaId}/subscription`)
+        .set(admin)
+        .send({ plan: 'basico' })
+        .expect(409);
+      await http()
+        .patch('/api/admin/opticas/999999/subscription')
+        .set(admin)
+        .send({ plan: 'red' })
+        .expect(404);
+    });
+
+    it('una suscripción pagada aparece en pagos, en el resumen y avisa al administrador', async () => {
+      await repo(app, OpticaSubscription).update(
+        { opticaId: norte.opticaId },
+        { trialEndsAt: new Date(Date.now() - DAY) },
+      );
+      const expired = await http()
+        .get('/api/admin/opticas?state=expired')
+        .set(admin)
+        .expect(200);
+      expect((expired.body.items as { id: number }[]).map((o) => o.id)).toEqual(
+        [norte.opticaId],
+      );
+
+      await http()
+        .post('/api/billing/subscribe')
+        .set(bearer(norte.token))
+        .send({ plan: 'optica', interval: 'month', tokenId: 'tok_test_4242' })
+        .expect(200);
+
+      const charges = await http()
+        .get(`/api/admin/charges?opticaId=${norte.opticaId}`)
+        .set(admin)
+        .expect(200);
+      expect(charges.body).toMatchObject({ total: 1, amount: 299 });
+      expect(charges.body.items[0]).toMatchObject({
+        opticaName: 'Óptica Norte',
+        plan: 'optica',
+        amount: 299,
+      });
+      await http()
+        .get('/api/admin/charges')
+        .set(bearer(norte.token))
+        .expect(403);
+
+      const summary = await http()
+        .get('/api/admin/summary')
+        .set(admin)
+        .expect(200);
+      expect(summary.body.business).toMatchObject({
+        billingEnabled: true,
+        mrr: 898,
+        revenue: { month: 299, total: 299 },
+      });
+      expect(summary.body.business.subscriptions.active).toBe(2);
+      expect(summary.body.business.months).toHaveLength(12);
+      expect(summary.body.business.recentCharges).toHaveLength(1);
+
+      const inbox = await http()
+        .get('/api/notifications')
+        .set(admin)
+        .expect(200);
+      const notice = (
+        inbox.body.items as { type: string; body: string }[]
+      ).find((item) => item.type === 'optica.subscribed');
+      expect(notice).toMatchObject({
+        refType: 'optica',
+        refId: norte.opticaId,
+      });
+      expect(notice?.body).toContain('Óptica Norte');
+
+      const canceled = await http()
+        .post(`/api/admin/opticas/${norte.opticaId}/subscription/cancel`)
+        .set(admin)
+        .expect(200);
+      expect(canceled.body.subscription.state).toBe('canceled');
+    });
+
+    it('administra las cuentas del personal', async () => {
+      const list = await http()
+        .get(`/api/admin/accounts?opticaId=${norte.opticaId}`)
+        .set(admin)
+        .expect(200);
+      expect(list.body.total).toBe(2);
+      const account = (list.body.items as { id: number; email: string }[]).find(
+        (item) => item.email === 'vende@norte.mx',
+      )!;
+      expect(account).toMatchObject({
+        role: 'seller',
+        active: true,
+        optica: { id: norte.opticaId, name: 'Óptica Norte' },
+      });
+      const customers = await http()
+        .get('/api/admin/accounts?q=ana@consola.mx')
+        .set(admin)
+        .expect(200);
+      expect(customers.body.total).toBe(0);
+
+      const off = await http()
+        .patch(`/api/admin/accounts/${account.id}`)
+        .set(admin)
+        .send({ active: false })
+        .expect(200);
+      expect(off.body.active).toBe(false);
+      await http().get('/api/branches').set(bearer(seller.token)).expect(401);
+      await http()
+        .post(`/api/admin/accounts/${account.id}/password-reset`)
+        .set(admin)
+        .expect(400);
+      await http()
+        .patch(`/api/admin/accounts/${account.id}`)
+        .set(admin)
+        .send({ active: true })
+        .expect(200);
+      await http()
+        .post(`/api/admin/accounts/${account.id}/sign-out`)
+        .set(admin)
+        .expect(204);
+      await http()
+        .patch(`/api/admin/accounts/${ana.userId}`)
+        .set(admin)
+        .send({ active: false })
+        .expect(404);
+      await http()
+        .get('/api/admin/accounts')
+        .set(bearer(norte.token))
+        .expect(403);
+    });
   });
 });

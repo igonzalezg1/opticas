@@ -11,6 +11,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
+import { InboxService } from '../inbox/inbox.service';
 import { Optica } from '../opticas/optica.entity';
 import { CacheService } from '../cache/cache.service';
 import { CATALOG_SCOPE } from '../portal/public-catalog.cache';
@@ -137,6 +138,7 @@ export class BillingService {
     private readonly config: ConfigService,
     private readonly settings: SettingsService,
     private readonly cache: CacheService,
+    private readonly inbox: InboxService,
   ) {}
 
   async catalog() {
@@ -391,7 +393,30 @@ export class BillingService {
     } catch (err) {
       throw this.paymentError(err);
     }
+    await this.notifySubscribed(optica, actor.email, dto);
     return this.status(opticaId);
+  }
+
+  /** Un aviso que no sale no debe tumbar una contratación ya cobrada. */
+  private async notifySubscribed(
+    optica: Optica,
+    email: string,
+    dto: SubscribeDto,
+  ): Promise<void> {
+    try {
+      await this.data.transaction((manager) =>
+        this.inbox.notifyAdmins(manager, {
+          type: 'optica.subscribed',
+          mail: true,
+          title: 'Óptica suscrita',
+          body: `${optica.name} contrató el plan ${PLANS[dto.plan].name} ${dto.interval === 'year' ? 'anual' : 'mensual'} (${email}).`,
+          refType: 'optica',
+          refId: optica.id,
+        }),
+      );
+    } catch (err) {
+      this.logger.warn(`No se pudo avisar de la suscripción: ${String(err)}`);
+    }
   }
 
   /**

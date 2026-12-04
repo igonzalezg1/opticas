@@ -53,7 +53,9 @@ export const titles = {
   admin: 'Resumen · Administración de Nítido',
   adminOpticas: 'Ópticas · Administración de Nítido',
   adminOptica: 'Óptica · Administración de Nítido',
+  adminAccounts: 'Usuarios · Administración de Nítido',
   adminCustomers: 'Clientes · Administración de Nítido',
+  adminPayments: 'Pagos · Administración de Nítido',
   adminBilling: 'Cobro · Administración de Nítido',
   notFound: 'Página no encontrada · Nítido',
 };

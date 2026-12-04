@@ -18,8 +18,10 @@ interface AdminSection {
 const SECTIONS: AdminSection[] = [
   { path: '/admin', label: 'summary', icon: 'chart-bar', exact: true },
   { path: '/admin/opticas', label: 'opticas', icon: 'building-storefront', exact: false },
+  { path: '/admin/accounts', label: 'accounts', icon: 'user-group', exact: false },
   { path: '/admin/customers', label: 'customers', icon: 'users', exact: false },
-  { path: '/admin/billing', label: 'billing', icon: 'credit-card', exact: false },
+  { path: '/admin/payments', label: 'payments', icon: 'banknotes', exact: false },
+  { path: '/admin/billing', label: 'billing', icon: 'bolt', exact: false },
 ];
 
 /** Armazón de la consola de la plataforma: barra lateral oscura, distinta a la del sistema de una óptica. */

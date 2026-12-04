@@ -26,6 +26,23 @@
         (input)="onSearch($event)"
       />
     </div>
+    <div class="mr-auto">
+      <label class="sr-only" for="ao-state">{{ t('admin.opticas.stateFilter') }}</label>
+      <select id="ao-state" class="field" (change)="onState($event)">
+        <option value="">{{ t('admin.opticas.allStates') }}</option>
+        @for (option of states; track option) {
+          <option [value]="option">
+            {{
+              t(
+                option === 'inactive'
+                  ? 'admin.opticas.state.inactive'
+                  : 'admin.opticas.subscription.' + option
+              )
+            }}
+          </option>
+        }
+      </select>
+    </div>
     @if (!list.loading()) {
       <p class="text-small text-muted tabular-nums">
         {{ tCount('admin.opticas.count', list.total()) }}

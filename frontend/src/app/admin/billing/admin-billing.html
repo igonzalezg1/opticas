@@ -10,37 +10,151 @@
   }
 
   @if (loading()) {
-    <div class="skeleton mt-8 h-56 rounded-2xl"></div>
+    <div class="mt-8 grid gap-4 lg:grid-cols-2">
+      <div class="skeleton h-56 rounded-2xl"></div>
+      <div class="skeleton h-56 rounded-2xl"></div>
+    </div>
   } @else if (state(); as current) {
-    <section class="card mt-8 max-w-[720px] p-6 sm:p-8" aria-labelledby="ab-state">
-      <div class="flex flex-wrap items-center gap-3">
-        <span class="badge" [class]="current.enabled ? 'badge-dark' : 'badge-neutral'">
-          {{ t(current.enabled ? 'admin.billing.on' : 'admin.billing.off') }}
-        </span>
-      </div>
-      <h2 id="ab-state" class="h-app-2 mt-4">
-        {{ t(current.enabled ? 'admin.billing.onTitle' : 'admin.billing.offTitle') }}
-      </h2>
-      <p class="mt-2 max-w-[560px] text-[16px] text-muted">
-        {{ t(current.enabled ? 'admin.billing.onText' : 'admin.billing.offText') }}
-      </p>
+    <div class="mt-8 grid items-start gap-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
+      <section class="card p-6 sm:p-8" aria-labelledby="ab-state">
+        <div class="flex flex-wrap items-center gap-3">
+          <span class="badge" [class]="current.enabled ? 'badge-dark' : 'badge-neutral'">
+            {{ t(current.enabled ? 'admin.billing.on' : 'admin.billing.off') }}
+          </span>
+        </div>
+        <h2 id="ab-state" class="h-app-2 mt-4">
+          {{ t(current.enabled ? 'admin.billing.onTitle' : 'admin.billing.offTitle') }}
+        </h2>
+        <p class="mt-2 max-w-[560px] text-[16px] text-muted">
+          {{ t(current.enabled ? 'admin.billing.onText' : 'admin.billing.offText') }}
+        </p>
 
-      <div class="mt-6">
-        <button
-          type="button"
-          class="btn"
-          [class]="current.enabled ? 'btn-secondary' : 'btn-dark'"
-          (click)="openConfirm()"
-        >
-          {{ t(current.enabled ? 'admin.billing.turnOff' : 'admin.billing.turnOn') }}
-        </button>
-      </div>
+        <div class="mt-6">
+          <button
+            type="button"
+            class="btn"
+            [class]="current.enabled ? 'btn-secondary' : 'btn-dark'"
+            (click)="openConfirm()"
+          >
+            {{ t(current.enabled ? 'admin.billing.turnOff' : 'admin.billing.turnOn') }}
+          </button>
+        </div>
 
-      <p class="text-small mt-6 border-t border-line pt-4 text-muted">
-        {{ changedText(current) }}
-      </p>
-      <p class="text-small mt-1 text-subtle">{{ t('admin.billing.delay') }}</p>
-    </section>
+        <p class="text-small mt-6 border-t border-line pt-4 text-muted">
+          {{ changedText(current) }}
+        </p>
+        <p class="text-small mt-1 text-subtle">{{ t('admin.billing.delay') }}</p>
+      </section>
+
+      <section class="card flex flex-col gap-4 p-6 sm:p-8" aria-labelledby="ab-conekta">
+        <div>
+          <p class="over-label">{{ t('admin.billing.conekta.eyebrow') }}</p>
+          <h2 id="ab-conekta" class="h-app-3">{{ t('admin.billing.conekta.title') }}</h2>
+        </div>
+        @if (current.conekta.simulated) {
+          <p class="note note-info">
+            <app-icon name="information-circle" class="size-5" />
+            <span>{{ t('admin.billing.conekta.simulated') }}</span>
+          </p>
+        }
+        <ul class="flex flex-col gap-3 text-[15px]">
+          <li class="flex items-start gap-2.5">
+            <app-icon
+              [name]="current.conekta.privateKey ? 'check-circle' : 'exclamation-circle'"
+              class="mt-0.5 size-5"
+              [class]="current.conekta.privateKey ? 'text-success-strong' : 'text-danger-strong'"
+            />
+            <span>
+              <span class="font-semibold">{{ t('admin.billing.conekta.privateKey') }}</span>
+              <span class="text-small block text-muted">
+                {{
+                  t(
+                    current.conekta.privateKey
+                      ? 'admin.billing.conekta.privateKeyReady'
+                      : 'admin.billing.conekta.privateKeyMissing'
+                  )
+                }}
+              </span>
+            </span>
+          </li>
+          <li class="flex items-start gap-2.5">
+            <app-icon
+              [name]="current.conekta.publicKey ? 'check-circle' : 'exclamation-circle'"
+              class="mt-0.5 size-5"
+              [class]="current.conekta.publicKey ? 'text-success-strong' : 'text-danger-strong'"
+            />
+            <span>
+              <span class="font-semibold">{{ t('admin.billing.conekta.publicKey') }}</span>
+              <span class="text-small block text-muted">
+                {{
+                  t(
+                    current.conekta.publicKey
+                      ? 'admin.billing.conekta.publicKeyReady'
+                      : 'admin.billing.conekta.publicKeyMissing'
+                  )
+                }}
+              </span>
+            </span>
+          </li>
+          <li class="flex items-start gap-2.5">
+            <app-icon name="credit-card" class="mt-0.5 size-5 text-subtle" />
+            <span class="min-w-0 flex-1">
+              <span class="font-semibold">{{ t('admin.billing.conekta.plans') }}</span>
+              <span class="text-small block text-muted">
+                {{ t('admin.billing.conekta.plansText') }}
+              </span>
+              <button
+                type="button"
+                class="btn btn-sm btn-secondary mt-2"
+                [disabled]="syncing() || !current.conekta.privateKey"
+                (click)="syncPlans()"
+              >
+                <app-icon name="arrow-path" class="size-4" />
+                {{ t(syncing() ? 'admin.billing.conekta.syncing' : 'admin.billing.conekta.sync') }}
+              </button>
+              @if (plans(); as list) {
+                <ul class="text-small mt-2 flex flex-col gap-1">
+                  @for (plan of list; track plan.id) {
+                    <li class="flex gap-2">
+                      <span class="min-w-0 flex-1 truncate font-mono text-[12px]">{{
+                        plan.id
+                      }}</span>
+                      <span>{{ money(plan.price) }}</span>
+                      <span class="w-[72px] text-right text-muted">
+                        {{
+                          t(
+                            plan.created
+                              ? 'admin.billing.conekta.created'
+                              : 'admin.billing.conekta.existed'
+                          )
+                        }}
+                      </span>
+                    </li>
+                  }
+                </ul>
+              }
+            </span>
+          </li>
+          <li class="flex items-start gap-2.5">
+            <app-icon name="link" class="mt-0.5 size-5 text-subtle" />
+            <span class="min-w-0 flex-1">
+              <span class="font-semibold">{{ t('admin.billing.conekta.webhook') }}</span>
+              <span class="text-small block text-muted">
+                {{ t('admin.billing.conekta.webhookText') }}
+              </span>
+              <span class="mt-2 flex items-center gap-2">
+                <code class="min-w-0 flex-1 truncate rounded-lg bg-surface px-2.5 py-2 text-[12px]">
+                  {{ webhook }}
+                </code>
+                <button type="button" class="btn btn-sm btn-ghost" (click)="copyWebhook()">
+                  {{ t('admin.billing.conekta.copy') }}
+                </button>
+              </span>
+            </span>
+          </li>
+        </ul>
+      </section>
+    </div>
   }
 </div>
 

@@ -81,7 +81,10 @@
         </button>
       </div>
     </div>
-    <nav class="grid grid-cols-4 gap-1 px-3 pt-2 pb-2" [attr.aria-label]="t('admin.nav.label')">
+    <nav
+      class="grid grid-cols-3 gap-1 px-3 pt-2 pb-2 sm:grid-cols-6"
+      [attr.aria-label]="t('admin.nav.label')"
+    >
       @for (section of sections; track section.path) {
         <a
           [routerLink]="section.path"

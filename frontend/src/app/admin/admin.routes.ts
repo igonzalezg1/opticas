@@ -31,6 +31,16 @@ export const adminRoutes: Routes = [
           import('./opticas/admin-optica-detail').then((m) => m.AdminOpticaDetailPage),
       },
       {
+        path: 'accounts',
+        title: 'adminAccounts',
+        loadComponent: () => import('./accounts/admin-accounts').then((m) => m.AdminAccountsPage),
+      },
+      {
+        path: 'payments',
+        title: 'adminPayments',
+        loadComponent: () => import('./payments/admin-payments').then((m) => m.AdminPaymentsPage),
+      },
+      {
         path: 'customers',
         title: 'adminCustomers',
         loadComponent: () =>

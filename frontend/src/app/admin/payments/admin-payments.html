@@ -1,0 +1,175 @@
+<div class="page-in mx-auto w-full max-w-[1200px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+  <div class="max-w-[640px]">
+    <h1 class="page-title">{{ t('admin.payments.title') }}</h1>
+    <p class="mt-1 text-muted">{{ t('admin.payments.lead') }}</p>
+  </div>
+
+  @if (opticaId()) {
+    <p class="note note-info mt-6 items-center">
+      <app-icon name="funnel" class="size-5" />
+      <span class="min-w-0 flex-1">
+        {{ t('admin.payments.filteredBy', { name: opticaName() || '#' + opticaId() }) }}
+      </span>
+      <a routerLink="/admin/payments" class="font-semibold underline">
+        {{ t('admin.payments.clearOptica') }}
+      </a>
+    </p>
+  }
+
+  <div class="mt-6 flex flex-wrap items-end gap-3">
+    <div class="relative w-full sm:max-w-[360px]">
+      <label class="sr-only" for="ap-search">{{ t('common.search') }}</label>
+      <app-icon
+        name="magnifying-glass"
+        class="pointer-events-none absolute top-1/2 left-3.5 size-5 -translate-y-1/2 text-subtle"
+      />
+      <input
+        id="ap-search"
+        class="field pl-11"
+        type="search"
+        maxlength="80"
+        [placeholder]="t('admin.payments.search')"
+        (input)="onSearch($event)"
+      />
+    </div>
+    <div>
+      <label class="field-label" for="ap-from">{{ t('admin.payments.from') }}</label>
+      <input
+        id="ap-from"
+        type="date"
+        class="field"
+        [max]="to()"
+        [ngModel]="from()"
+        (ngModelChange)="from.set($event)"
+      />
+    </div>
+    <div>
+      <label class="field-label" for="ap-to">{{ t('admin.payments.to') }}</label>
+      <input
+        id="ap-to"
+        type="date"
+        class="field"
+        [min]="from()"
+        [ngModel]="to()"
+        (ngModelChange)="to.set($event)"
+      />
+    </div>
+    @if (from() || to()) {
+      <button type="button" class="btn btn-ghost" (click)="clearDates()">
+        {{ t('admin.payments.clear') }}
+      </button>
+    }
+    @if (!list.loading()) {
+      <p class="ml-auto font-semibold tabular-nums">
+        {{ tCount('admin.payments.total', list.total(), { amount: money(amount()) }) }}
+      </p>
+    }
+  </div>
+
+  <app-error-note class="mt-4" [message]="list.error()" />
+
+  @if (list.loading()) {
+    <div class="mt-6 space-y-2">
+      @for (n of [1, 2, 3, 4, 5]; track n) {
+        <div class="skeleton h-14 rounded-xl"></div>
+      }
+    </div>
+  } @else if (list.items().length === 0 && !list.error()) {
+    <div class="card mt-6 p-8">
+      <h2 class="h-app-3">{{ t('admin.payments.empty') }}</h2>
+      <p class="mt-2 max-w-[520px] text-muted">{{ t('admin.payments.emptyText') }}</p>
+    </div>
+  } @else {
+    <div class="card mt-6 hidden overflow-x-auto md:block">
+      <table class="w-full text-left text-[14px]">
+        <thead>
+          <tr class="border-b border-line">
+            <th scope="col" class="over-label px-4 py-3 font-semibold">
+              {{ t('admin.payments.columns.date') }}
+            </th>
+            <th scope="col" class="over-label px-3 py-3 font-semibold">
+              {{ t('admin.payments.columns.optica') }}
+            </th>
+            <th scope="col" class="over-label px-3 py-3 font-semibold">
+              {{ t('admin.payments.columns.concept') }}
+            </th>
+            <th scope="col" class="over-label px-3 py-3 font-semibold">
+              {{ t('admin.payments.columns.card') }}
+            </th>
+            <th scope="col" class="over-label px-3 py-3 font-semibold">
+              {{ t('admin.payments.columns.order') }}
+            </th>
+            <th scope="col" class="over-label px-4 py-3 text-right font-semibold">
+              {{ t('admin.payments.columns.amount') }}
+            </th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-line">
+          @for (charge of list.items(); track charge.id) {
+            <tr class="transition-colors hover:bg-surface">
+              <td class="px-4 py-3 whitespace-nowrap text-muted">
+                {{ adminDateTime(charge.createdAt) }}
+              </td>
+              <td class="max-w-[240px] px-3 py-3">
+                <a
+                  [routerLink]="['/admin/opticas', charge.opticaId]"
+                  class="link block truncate font-semibold"
+                >
+                  {{ charge.opticaName }}
+                </a>
+              </td>
+              <td class="px-3 py-3">{{ charge.description }}</td>
+              <td class="px-3 py-3 whitespace-nowrap">
+                @if (charge.cardLast4) {
+                  •••• {{ charge.cardLast4 }}
+                } @else {
+                  <span class="text-subtle">{{ t('admin.payments.noCard') }}</span>
+                }
+              </td>
+              <td class="px-3 py-3 font-mono text-[12px] text-muted">{{ charge.orderId }}</td>
+              <td class="px-4 py-3 text-right font-bold tabular-nums">
+                {{ money(charge.amount) }}
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <ul class="mt-6 space-y-3 md:hidden">
+      @for (charge of list.items(); track charge.id) {
+        <li class="card p-4">
+          <div class="flex items-start justify-between gap-3">
+            <div class="min-w-0">
+              <a
+                [routerLink]="['/admin/opticas', charge.opticaId]"
+                class="link block truncate font-semibold"
+              >
+                {{ charge.opticaName }}
+              </a>
+              <p class="text-small truncate text-muted">{{ charge.description }}</p>
+              <p class="text-small text-muted">{{ adminDateTime(charge.createdAt) }}</p>
+            </div>
+            <span class="shrink-0 font-bold tabular-nums">{{ money(charge.amount) }}</span>
+          </div>
+        </li>
+      }
+    </ul>
+
+    @if (!list.done()) {
+      <div class="mt-6 flex justify-center">
+        <button
+          type="button"
+          class="btn btn-secondary"
+          [disabled]="list.loadingMore()"
+          (click)="list.loadMore()"
+        >
+          @if (list.loadingMore()) {
+            <span class="spinner"></span>
+          }
+          {{ t('common.seeMore') }}
+        </button>
+      </div>
+    }
+  }
+</div>

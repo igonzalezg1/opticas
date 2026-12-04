@@ -1,0 +1,278 @@
+<div class="page-in mx-auto w-full max-w-[1200px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+  <div class="max-w-[640px]">
+    <h1 class="page-title">{{ t('admin.accounts.title') }}</h1>
+    <p class="mt-1 text-muted">{{ t('admin.accounts.lead') }}</p>
+  </div>
+
+  @if (opticaId()) {
+    <p class="note note-info mt-6 items-center">
+      <app-icon name="funnel" class="size-5" />
+      <span class="min-w-0 flex-1">
+        {{ t('admin.accounts.filteredBy', { name: opticaName() || '#' + opticaId() }) }}
+      </span>
+      <a routerLink="/admin/accounts" class="font-semibold underline">
+        {{ t('admin.accounts.clearOptica') }}
+      </a>
+    </p>
+  }
+
+  <div class="mt-6 flex flex-wrap items-center gap-3">
+    <div class="relative w-full sm:max-w-[360px]">
+      <label class="sr-only" for="aa-search">{{ t('common.search') }}</label>
+      <app-icon
+        name="magnifying-glass"
+        class="pointer-events-none absolute top-1/2 left-3.5 size-5 -translate-y-1/2 text-subtle"
+      />
+      <input
+        id="aa-search"
+        class="field pl-11"
+        type="search"
+        maxlength="80"
+        [placeholder]="t('admin.accounts.search')"
+        (input)="onSearch($event)"
+      />
+    </div>
+    <div>
+      <label class="sr-only" for="aa-role">{{ t('admin.accounts.roleFilter') }}</label>
+      <select id="aa-role" class="field" (change)="onRole($event)">
+        <option value="">{{ t('admin.accounts.allRoles') }}</option>
+        @for (role of roles; track role) {
+          <option [value]="role">{{ t('nav.panel.roles.' + role) }}</option>
+        }
+      </select>
+    </div>
+    <div
+      class="flex flex-wrap gap-2"
+      role="group"
+      [attr.aria-label]="t('admin.accounts.statusFilter')"
+    >
+      @for (filter of statusFilters; track filter) {
+        <button
+          type="button"
+          class="chip"
+          [attr.aria-pressed]="status() === filter"
+          (click)="status.set(filter)"
+        >
+          {{ t('admin.accounts.filters.' + filter) }}
+        </button>
+      }
+    </div>
+    @if (!list.loading()) {
+      <p class="text-small ml-auto text-muted tabular-nums">
+        {{ tCount('admin.accounts.count', list.total()) }}
+      </p>
+    }
+  </div>
+
+  <app-error-note class="mt-4" [message]="list.error()" />
+
+  @if (list.loading()) {
+    <div class="mt-6 space-y-2">
+      @for (n of [1, 2, 3, 4, 5]; track n) {
+        <div class="skeleton h-14 rounded-xl"></div>
+      }
+    </div>
+  } @else if (list.items().length === 0 && !list.error()) {
+    <div class="card mt-6 p-8">
+      <h2 class="h-app-3">{{ t('admin.accounts.empty') }}</h2>
+      <p class="mt-2 max-w-[520px] text-muted">{{ t('admin.accounts.emptyText') }}</p>
+    </div>
+  } @else {
+    <div class="card mt-6 hidden overflow-x-auto md:block">
+      <table class="w-full text-left text-[14px]">
+        <thead>
+          <tr class="border-b border-line">
+            <th scope="col" class="over-label px-4 py-3 font-semibold">
+              {{ t('admin.accounts.columns.account') }}
+            </th>
+            <th scope="col" class="over-label px-3 py-3 font-semibold">
+              {{ t('admin.accounts.columns.optica') }}
+            </th>
+            <th scope="col" class="over-label px-3 py-3 font-semibold">
+              {{ t('admin.accounts.columns.role') }}
+            </th>
+            <th scope="col" class="over-label px-3 py-3 font-semibold">
+              {{ t('admin.accounts.columns.status') }}
+            </th>
+            <th scope="col" class="over-label px-3 py-3 font-semibold">
+              {{ t('admin.accounts.columns.createdAt') }}
+            </th>
+            <th scope="col" class="over-label px-4 py-3 text-right font-semibold">
+              {{ t('admin.accounts.columns.actions') }}
+            </th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-line">
+          @for (item of list.items(); track item.id) {
+            <tr class="transition-colors hover:bg-surface" [class.opacity-60]="!item.active">
+              <td class="max-w-[280px] px-4 py-3">
+                <span class="block truncate font-semibold">{{ item.name }}</span>
+                <span class="text-small block truncate text-muted">{{ item.email }}</span>
+              </td>
+              <td class="max-w-[220px] px-3 py-3">
+                @if (item.optica; as optica) {
+                  <a [routerLink]="['/admin/opticas', optica.id]" class="link block truncate">
+                    {{ optica.name }}
+                  </a>
+                } @else {
+                  <span class="text-subtle">{{ t('admin.accounts.noOptica') }}</span>
+                }
+              </td>
+              <td class="px-3 py-3 whitespace-nowrap">{{ t('nav.panel.roles.' + item.role) }}</td>
+              <td class="px-3 py-3 whitespace-nowrap">
+                <span class="badge" [class]="accountStatus(item).badge">
+                  {{ t('admin.accounts.status.' + accountStatus(item).key) }}
+                </span>
+              </td>
+              <td class="px-3 py-3 whitespace-nowrap text-muted">
+                {{ adminDate(item.createdAt) }}
+              </td>
+              <td class="px-4 py-3 text-right">
+                <button type="button" class="link text-[14px]" (click)="open(item)">
+                  {{ t('admin.accounts.manage') }}
+                </button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <ul class="mt-6 space-y-3 md:hidden">
+      @for (item of list.items(); track item.id) {
+        <li class="card p-4" [class.opacity-70]="!item.active">
+          <div class="flex items-start justify-between gap-3">
+            <div class="min-w-0">
+              <p class="truncate font-semibold">{{ item.name }}</p>
+              <p class="text-small truncate text-muted">{{ item.email }}</p>
+              <p class="text-small truncate text-muted">
+                {{ t('nav.panel.roles.' + item.role) }} ·
+                {{ item.optica?.name ?? t('admin.accounts.noOptica') }}
+              </p>
+            </div>
+            <span class="badge shrink-0" [class]="accountStatus(item).badge">
+              {{ t('admin.accounts.status.' + accountStatus(item).key) }}
+            </span>
+          </div>
+          <div class="mt-3 flex items-center justify-between border-t border-line pt-3">
+            <span class="text-small text-muted">{{ adminDate(item.createdAt) }}</span>
+            <button type="button" class="link text-[14px]" (click)="open(item)">
+              {{ t('admin.accounts.manage') }}
+            </button>
+          </div>
+        </li>
+      }
+    </ul>
+
+    @if (!list.done()) {
+      <div class="mt-6 flex justify-center">
+        <button
+          type="button"
+          class="btn btn-secondary"
+          [disabled]="list.loadingMore()"
+          (click)="list.loadMore()"
+        >
+          @if (list.loadingMore()) {
+            <span class="spinner"></span>
+          }
+          {{ t('common.seeMore') }}
+        </button>
+      </div>
+    }
+  }
+</div>
+
+<app-modal
+  size="sm"
+  [open]="!!selected()"
+  [title]="selected()?.name ?? ''"
+  [subtitle]="selected()?.email ?? ''"
+  (closed)="selected.set(null)"
+>
+  @if (selected(); as account) {
+    <div class="flex flex-wrap items-center gap-2">
+      <span class="badge" [class]="accountStatus(account).badge">
+        {{ t('admin.accounts.status.' + accountStatus(account).key) }}
+      </span>
+      <span class="text-small text-muted">{{ t('nav.panel.roles.' + account.role) }}</span>
+    </div>
+    <dl class="mt-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-[15px]">
+      <dt class="text-muted">{{ t('admin.accounts.sheet.optica') }}</dt>
+      <dd class="truncate font-semibold">
+        {{ account.optica?.name ?? t('admin.accounts.noOptica') }}
+      </dd>
+      <dt class="text-muted">{{ t('admin.accounts.sheet.phone') }}</dt>
+      <dd class="font-semibold">
+        {{ account.phone ? formatPhone(account.phone) : t('admin.accounts.sheet.noPhone') }}
+      </dd>
+      <dt class="text-muted">{{ t('admin.accounts.sheet.createdAt') }}</dt>
+      <dd class="font-semibold">{{ adminDate(account.createdAt) }}</dd>
+    </dl>
+
+    <div class="mt-5 flex flex-col gap-2 border-t border-line pt-4">
+      @if (account.active && !account.emailVerified) {
+        <button
+          type="button"
+          class="btn btn-secondary justify-start"
+          [disabled]="busy()"
+          (click)="update({ emailVerified: true }, t('admin.accounts.done.verified'))"
+        >
+          <app-icon name="check-badge" class="size-5" />
+          {{ t('admin.accounts.sheet.verify') }}
+        </button>
+      }
+      @if (account.active && !account.approved) {
+        <button
+          type="button"
+          class="btn btn-secondary justify-start"
+          [disabled]="busy()"
+          (click)="update({ approved: true }, t('admin.accounts.done.approved'))"
+        >
+          <app-icon name="check-circle" class="size-5" />
+          {{ t('admin.accounts.sheet.approve') }}
+        </button>
+      }
+      @if (account.active) {
+        <button
+          type="button"
+          class="btn btn-secondary justify-start"
+          [disabled]="busy()"
+          (click)="sendReset()"
+        >
+          <app-icon name="envelope" class="size-5" />
+          {{ t('admin.accounts.sheet.reset') }}
+        </button>
+        <button
+          type="button"
+          class="btn btn-secondary justify-start"
+          [disabled]="busy()"
+          (click)="signOut()"
+        >
+          <app-icon name="arrow-right-start-on-rectangle" class="size-5" />
+          {{ t('admin.accounts.sheet.signOut') }}
+        </button>
+        <button
+          type="button"
+          class="btn btn-danger justify-start"
+          [disabled]="busy()"
+          (click)="update({ active: false }, t('admin.accounts.done.deactivated'))"
+        >
+          <app-icon name="no-symbol" class="size-5" />
+          {{ t('admin.accounts.sheet.deactivate') }}
+        </button>
+        <p class="text-small text-muted">{{ t('admin.accounts.sheet.deactivateHint') }}</p>
+      } @else {
+        <button
+          type="button"
+          class="btn btn-dark justify-start"
+          [disabled]="busy()"
+          (click)="update({ active: true }, t('admin.accounts.done.activated'))"
+        >
+          <app-icon name="check-circle" class="size-5" />
+          {{ t('admin.accounts.sheet.activate') }}
+        </button>
+      }
+    </div>
+    <app-error-note class="mt-4" [message]="sheetError()" />
+  }
+</app-modal>

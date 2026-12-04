@@ -16,8 +16,216 @@
       <div class="skeleton h-48 rounded-2xl"></div>
     </div>
   } @else if (summary(); as data) {
+    @let business = data.business;
+    @if (!business.billingEnabled) {
+      <a
+        routerLink="/admin/billing"
+        class="note note-info mt-8 items-center rounded-2xl transition-opacity duration-150 hover:opacity-80"
+      >
+        <app-icon name="gift" class="size-5" />
+        <span class="min-w-0 flex-1">
+          <span class="block font-semibold">{{ t('admin.summary.billingOff') }}</span>
+          <span class="mt-0.5 block text-[13px] font-medium text-fg">
+            {{ t('admin.summary.billingOffText') }}
+          </span>
+        </span>
+        <app-icon name="chevron-right" class="size-[18px]" />
+      </a>
+    }
+
+    <dl
+      class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"
+      [class]="business.billingEnabled ? 'mt-8' : 'mt-4'"
+    >
+      @for (stat of stats(); track stat.label) {
+        <div class="card p-5">
+          <dt class="flex items-center gap-2 text-[14px] font-semibold text-muted">
+            <app-icon [name]="stat.icon" class="size-5 text-brand-fg" />
+            {{ stat.label }}
+          </dt>
+          <dd class="mt-3 text-[32px] leading-none font-extrabold tracking-[-0.02em] tabular-nums">
+            {{ stat.value }}
+          </dd>
+          <dd class="text-small mt-2 text-muted">{{ stat.hint }}</dd>
+        </div>
+      }
+    </dl>
+
+    @if (business.pendingAccounts > 0) {
+      <p class="note note-warning mt-4 items-center">
+        <app-icon name="exclamation-triangle" class="size-5" />
+        <span class="min-w-0 flex-1">
+          {{ tCount('admin.summary.pendingAccounts', business.pendingAccounts) }}
+        </span>
+        <a
+          routerLink="/admin/accounts"
+          [queryParams]="{ status: 'pending' }"
+          class="font-semibold underline"
+        >
+          {{ t('admin.summary.pendingAccountsLink') }}
+        </a>
+      </p>
+    }
+
+    @if (business.mail.failing > 0) {
+      <p class="note note-danger mt-4">
+        <app-icon name="envelope" class="size-5" />
+        <span class="min-w-0 flex-1">
+          <span class="block font-semibold">
+            {{ tCount('admin.summary.mailFailing', business.mail.failing) }}
+          </span>
+          @if (business.mail.lastError) {
+            <span class="mt-0.5 block text-[13px] break-words">
+              {{ t('admin.summary.mailLastError', { error: business.mail.lastError }) }}
+            </span>
+          }
+        </span>
+      </p>
+    }
+
+    <div class="mt-4 grid gap-4 lg:grid-cols-2">
+      <section class="card p-6" aria-labelledby="as-revenue">
+        <h2 id="as-revenue" class="h-app-3">{{ t('admin.summary.revenueByMonth') }}</h2>
+        <p class="text-small mb-4 text-muted">{{ t('admin.summary.revenueByMonthLead') }}</p>
+        <app-stacked-bars
+          [parts]="chartParts"
+          [columns]="revenueColumns()"
+          [height]="160"
+          [ariaLabel]="t('admin.summary.revenueByMonth')"
+        />
+      </section>
+      <section class="card p-6" aria-labelledby="as-new">
+        <h2 id="as-new" class="h-app-3">{{ t('admin.summary.opticasByMonth') }}</h2>
+        <p class="text-small mb-4 text-muted">{{ t('admin.summary.opticasByMonthLead') }}</p>
+        <app-stacked-bars
+          [parts]="chartParts"
+          [columns]="opticaColumns()"
+          [height]="160"
+          [ariaLabel]="t('admin.summary.opticasByMonth')"
+        />
+      </section>
+    </div>
+
+    <div class="mt-4 grid items-start gap-4 lg:grid-cols-3">
+      <section class="card" aria-labelledby="as-trials">
+        <h2 id="as-trials" class="h-app-3 px-5 pt-5 pb-2">{{ t('admin.summary.trialsEnding') }}</h2>
+        @if (business.trialsEnding.length) {
+          <ul class="divide-y divide-line">
+            @for (optica of business.trialsEnding; track optica.id) {
+              <li>
+                <a
+                  [routerLink]="['/admin/opticas', optica.id]"
+                  class="flex items-center gap-3 px-5 py-3 transition-colors hover:bg-surface"
+                >
+                  <span class="min-w-0 flex-1">
+                    <span class="block truncate font-semibold">{{ optica.name }}</span>
+                    <span class="text-small block truncate text-muted">
+                      {{ optica.ownerEmail ?? t('admin.summary.noOwner') }}
+                    </span>
+                  </span>
+                  <span class="badge badge-warning shrink-0">
+                    {{ endsIn(optica.subscription.accessUntil) }}
+                  </span>
+                </a>
+              </li>
+            }
+          </ul>
+        } @else {
+          <p class="px-5 pb-5 text-[15px] text-muted">{{ t('admin.summary.trialsEndingEmpty') }}</p>
+        }
+      </section>
+
+      <section class="card" aria-labelledby="as-pastdue">
+        <h2 id="as-pastdue" class="h-app-3 px-5 pt-5 pb-2">{{ t('admin.summary.pastDue') }}</h2>
+        @if (business.pastDue.length) {
+          <ul class="divide-y divide-line">
+            @for (optica of business.pastDue; track optica.id) {
+              <li>
+                <a
+                  [routerLink]="['/admin/opticas', optica.id]"
+                  class="flex items-center gap-3 px-5 py-3 transition-colors hover:bg-surface"
+                >
+                  <span class="min-w-0 flex-1">
+                    <span class="block truncate font-semibold">{{ optica.name }}</span>
+                    <span class="text-small block truncate text-muted">
+                      {{ subscriptionLine(optica.subscription) }}
+                    </span>
+                  </span>
+                  <app-icon name="chevron-right" class="size-4 text-subtle" />
+                </a>
+              </li>
+            }
+          </ul>
+        } @else {
+          <p class="px-5 pb-5 text-[15px] text-muted">{{ t('admin.summary.pastDueEmpty') }}</p>
+        }
+      </section>
+
+      <section class="card" aria-labelledby="as-charges">
+        <div class="flex items-center px-5 pt-5 pb-2">
+          <h2 id="as-charges" class="h-app-3 flex-1">{{ t('admin.summary.recentCharges') }}</h2>
+          <a routerLink="/admin/payments" class="link text-sm">{{ t('admin.summary.seeAll') }}</a>
+        </div>
+        @if (business.recentCharges.length) {
+          <ul class="divide-y divide-line">
+            @for (charge of business.recentCharges; track charge.id) {
+              <li class="flex items-center gap-3 px-5 py-3">
+                <span class="min-w-0 flex-1">
+                  <span class="block truncate font-semibold">{{ charge.opticaName }}</span>
+                  <span class="text-small block truncate text-muted">
+                    {{ charge.description }} · {{ adminDate(charge.createdAt) }}
+                  </span>
+                </span>
+                <span class="font-bold tabular-nums">{{ money(charge.amount) }}</span>
+              </li>
+            }
+          </ul>
+        } @else {
+          <p class="px-5 pb-5 text-[15px] text-muted">
+            {{ t('admin.summary.recentChargesEmpty') }}
+          </p>
+        }
+      </section>
+    </div>
+
+    <section class="card mt-4 overflow-hidden" aria-labelledby="as-recent">
+      <div class="flex items-center px-5 pt-5 pb-2">
+        <h2 id="as-recent" class="h-app-3 flex-1">{{ t('admin.summary.recentOpticas') }}</h2>
+        <a routerLink="/admin/opticas" class="link text-sm">
+          {{ t('admin.summary.seeAllOpticas') }}
+        </a>
+      </div>
+      <ul class="divide-y divide-line">
+        @for (optica of business.recentOpticas; track optica.id) {
+          <li>
+            <a
+              [routerLink]="['/admin/opticas', optica.id]"
+              class="flex items-center gap-3 px-5 py-3 transition-colors hover:bg-surface"
+            >
+              <span class="min-w-0 flex-1">
+                <span class="block truncate font-semibold">{{ optica.name }}</span>
+                <span class="text-small block truncate text-muted">
+                  {{ optica.ownerEmail ?? t('admin.summary.noOwner') }} ·
+                  {{ t('admin.summary.joined', { date: adminDate(optica.createdAt) }) }}
+                </span>
+              </span>
+              <span class="text-small hidden text-muted sm:block">
+                {{ subscriptionLine(optica.subscription) }}
+              </span>
+              <app-icon name="chevron-right" class="size-4 text-subtle" />
+            </a>
+          </li>
+        } @empty {
+          <li class="px-5 pb-5 text-[15px] text-muted">
+            {{ t('admin.summary.recentOpticasEmpty') }}
+          </li>
+        }
+      </ul>
+    </section>
+
+    <h2 class="h-app-3 mt-10">{{ t('admin.summary.usage') }}</h2>
     <section
-      class="card mt-8 grid gap-8 p-6 sm:p-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]"
+      class="card mt-3 grid gap-8 p-6 sm:p-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]"
       aria-labelledby="as-opticas"
     >
       <div>

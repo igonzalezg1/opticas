@@ -83,6 +83,7 @@ Todas llevan `refType: 'reservation'` y `refId` = id del apartado; las pantallas
 | `type` | Cuándo | `refType` / `refId` | Pantalla |
 | --- | --- | --- | --- |
 | `optica.new` | Una óptica nueva se registró y su dueño confirmó el correo | `optica` / id de la óptica | Detalle de la óptica en la consola |
+| `optica.subscribed` | Una óptica contrató un plan con tarjeta | `optica` / id de la óptica | Detalle de la óptica en la consola |
 
 ## Correo
 
@@ -94,7 +95,7 @@ Por ahora ningún aviso sale por WhatsApp ni SMS: todo lo que el sistema manda s
 | --- | --- |
 | Personal | `reservation.new`, `reservation.message`, `reservation.cancelled`, `appointment.scheduled`, `appointment.rescheduled`, `appointment.cancelled`, `lead.new` |
 | Cliente del portal | `reservation.confirmed`, `reservation.rejected`, `reservation.extended`, `reservation.expiring`, `reservation.message` |
-| Administrador | `optica.new` |
+| Administrador | `optica.new`, `optica.subscribed` |
 
 Solo en la campanita, sin correo: `reservation.expired`, `stock.low`, `lab.new`, `lab.ready` y `appointment.reminder` (el recordatorio ya sale como correo al paciente). `staff.join_request` tiene su propio correo al dueño.
 

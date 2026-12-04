@@ -98,6 +98,99 @@
       </div>
     </dl>
 
+    <section class="card mt-6 p-6" aria-labelledby="ad-subscription">
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <div class="min-w-0">
+          <h2 id="ad-subscription" class="over-label">{{ t('admin.optica.subscription') }}</h2>
+          <p class="h-app-3 mt-1">{{ subscriptionLine(item.subscription) }}</p>
+        </div>
+        <span class="badge" [class]="subscriptionTone(item.subscription.state)">
+          {{ t('admin.opticas.subscription.' + item.subscription.state) }}
+        </span>
+      </div>
+      <dl class="mt-4 grid gap-x-6 gap-y-3 text-[15px] sm:grid-cols-2 lg:grid-cols-3">
+        <div>
+          <dt class="text-small text-muted">{{ t('admin.optica.owner') }}</dt>
+          <dd class="truncate font-semibold">
+            {{ item.ownerName ?? t('admin.optica.noOwner') }}
+          </dd>
+          @if (item.ownerEmail) {
+            <dd class="text-small truncate text-muted">{{ item.ownerEmail }}</dd>
+          }
+        </div>
+        <div>
+          <dt class="text-small text-muted">{{ t('admin.optica.plan') }}</dt>
+          <dd class="font-semibold">
+            {{ t('admin.opticas.plans.' + item.subscription.plan) }}
+            {{ t('admin.subscription.interval.' + item.subscription.interval) }}
+          </dd>
+        </div>
+        <div>
+          <dt class="text-small text-muted">{{ t('admin.optica.trialEnds') }}</dt>
+          <dd class="font-semibold">
+            {{
+              item.subscription.trialEndsAt
+                ? adminDate(item.subscription.trialEndsAt)
+                : t('admin.optica.none')
+            }}
+          </dd>
+        </div>
+        <div>
+          <dt class="text-small text-muted">{{ t('admin.optica.paidUntil') }}</dt>
+          <dd class="font-semibold">
+            {{
+              item.subscription.paidUntil
+                ? adminDate(item.subscription.paidUntil)
+                : t('admin.optica.none')
+            }}
+          </dd>
+        </div>
+        <div>
+          <dt class="text-small text-muted">{{ t('admin.optica.card') }}</dt>
+          <dd class="font-semibold">
+            {{
+              item.subscription.cardLast4
+                ? (item.subscription.cardBrand ?? t('admin.optica.cardFallback')) +
+                  ' •••• ' +
+                  item.subscription.cardLast4
+                : t('admin.optica.noCard')
+            }}
+          </dd>
+        </div>
+        <div>
+          <dt class="text-small text-muted">{{ t('admin.optica.totalPaid') }}</dt>
+          <dd class="font-semibold tabular-nums">{{ money(item.paid) }}</dd>
+        </div>
+      </dl>
+      @if (charging()) {
+        <p class="text-small mt-4 text-muted">{{ t('admin.optica.chargingNote') }}</p>
+      }
+      <div class="mt-4 flex flex-wrap gap-2 border-t border-line pt-4">
+        @if (canGrant()) {
+          <button type="button" class="btn btn-sm btn-secondary" (click)="openGrant()">
+            <app-icon name="gift" class="size-4" />
+            {{ t('admin.optica.grant') }}
+          </button>
+        }
+        @if (item.subscription.inConekta) {
+          <button
+            type="button"
+            class="btn btn-sm btn-secondary"
+            [disabled]="busy()"
+            (click)="refresh()"
+          >
+            <app-icon name="arrow-path" class="size-4" />
+            {{ t('admin.optica.refresh') }}
+          </button>
+        }
+        @if (charging()) {
+          <button type="button" class="btn btn-sm btn-danger" (click)="openCancel()">
+            {{ t('admin.optica.cancel') }}
+          </button>
+        }
+      </div>
+    </section>
+
     <div class="mt-8 grid gap-6 lg:grid-cols-2">
       <section aria-labelledby="ad-branches">
         <h2 id="ad-branches" class="h-app-3">{{ t('admin.optica.branches') }}</h2>
@@ -121,7 +214,16 @@
       </section>
 
       <section aria-labelledby="ad-staff">
-        <h2 id="ad-staff" class="h-app-3">{{ t('admin.optica.staff') }}</h2>
+        <div class="flex items-center justify-between gap-3">
+          <h2 id="ad-staff" class="h-app-3">{{ t('admin.optica.staff') }}</h2>
+          <a
+            routerLink="/admin/accounts"
+            [queryParams]="{ opticaId: item.id, opticaName: item.name }"
+            class="link text-sm"
+          >
+            {{ t('admin.optica.seeAccounts') }}
+          </a>
+        </div>
         @if (item.staff.length === 0) {
           <p class="mt-3 text-muted">{{ t('admin.optica.noStaff') }}</p>
         } @else {
@@ -136,8 +238,10 @@
                   <span class="text-small text-muted">{{
                     t('nav.panel.roles.' + member.role)
                   }}</span>
-                  @if (!member.active) {
-                    <span class="badge badge-neutral">{{ t('admin.optica.staffInactive') }}</span>
+                  @if (accountStatus(member).key !== 'active') {
+                    <span class="badge" [class]="accountStatus(member).badge">
+                      {{ t('admin.accounts.status.' + accountStatus(member).key) }}
+                    </span>
                   }
                 </div>
               </li>
@@ -146,8 +250,120 @@
         }
       </section>
     </div>
+
+    <section class="mt-8" aria-labelledby="ad-charges">
+      <div class="flex items-center justify-between gap-3">
+        <h2 id="ad-charges" class="h-app-3">{{ t('admin.optica.charges') }}</h2>
+        @if (item.charges.length) {
+          <a
+            routerLink="/admin/payments"
+            [queryParams]="{ opticaId: item.id, opticaName: item.name }"
+            class="link text-sm"
+          >
+            {{ t('admin.summary.seeAll') }}
+          </a>
+        }
+      </div>
+      @if (item.charges.length === 0) {
+        <p class="mt-3 text-muted">{{ t('admin.optica.noCharges') }}</p>
+      } @else {
+        <ul class="card mt-3 divide-y divide-line">
+          @for (charge of item.charges; track charge.id) {
+            <li class="flex items-center justify-between gap-3 px-4 py-3">
+              <div class="min-w-0">
+                <p class="truncate font-semibold">{{ charge.description }}</p>
+                <p class="text-small truncate text-muted">
+                  {{ adminDate(charge.createdAt) }}
+                  @if (charge.cardLast4) {
+                    · •••• {{ charge.cardLast4 }}
+                  }
+                </p>
+              </div>
+              <span class="shrink-0 font-bold tabular-nums">{{ money(charge.amount) }}</span>
+            </li>
+          }
+        </ul>
+      }
+    </section>
   }
 </div>
+
+<app-modal
+  size="sm"
+  [open]="dialog() === 'grant'"
+  [title]="t('admin.optica.grantDialog.title', { name: optica()?.name ?? '' })"
+  [subtitle]="t('admin.optica.grantDialog.text')"
+  (closed)="dialog.set(null)"
+>
+  <label class="field-label" for="ad-grant-until">{{ t('admin.optica.grantDialog.until') }}</label>
+  <input
+    id="ad-grant-until"
+    type="date"
+    class="field"
+    [min]="today"
+    [ngModel]="grantUntil()"
+    (ngModelChange)="grantUntil.set($event)"
+  />
+  <p class="field-hint">{{ t('admin.optica.grantDialog.untilHint') }}</p>
+  <div class="mt-2 flex flex-wrap gap-2">
+    @for (step of grantSteps; track step.key) {
+      <button type="button" class="chip" (click)="addDays(step.days)">
+        {{ t('admin.optica.grantDialog.add.' + step.key) }}
+      </button>
+    }
+  </div>
+  <label class="field-label mt-4" for="ad-grant-plan">{{
+    t('admin.optica.grantDialog.plan')
+  }}</label>
+  <select
+    id="ad-grant-plan"
+    class="field"
+    [ngModel]="grantPlan()"
+    (ngModelChange)="grantPlan.set($event)"
+  >
+    @for (plan of planKeys; track plan) {
+      <option [value]="plan">{{ t('admin.opticas.plans.' + plan) }}</option>
+    }
+  </select>
+  <app-error-note class="mt-4" [message]="dialogError()" />
+  <div modal-footer class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+    <button type="button" class="btn btn-secondary" (click)="dialog.set(null)">
+      {{ t('common.cancel') }}
+    </button>
+    <button
+      type="button"
+      class="btn btn-dark"
+      [disabled]="busy() || !grantUntil()"
+      (click)="grant()"
+    >
+      @if (busy()) {
+        <span class="spinner"></span>
+      }
+      {{ t('admin.optica.grantDialog.confirm') }}
+    </button>
+  </div>
+</app-modal>
+
+<app-modal
+  size="sm"
+  [open]="dialog() === 'cancel'"
+  [title]="t('admin.optica.cancelDialog.title', { name: optica()?.name ?? '' })"
+  [subtitle]="t('admin.optica.cancelDialog.text')"
+  (closed)="dialog.set(null)"
+>
+  <app-error-note [message]="dialogError()" />
+  <div modal-footer class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+    <button type="button" class="btn btn-secondary" (click)="dialog.set(null)">
+      {{ t('common.cancel') }}
+    </button>
+    <button type="button" class="btn btn-danger" [disabled]="busy()" (click)="cancelSubscription()">
+      @if (busy()) {
+        <span class="spinner"></span>
+      }
+      {{ t('admin.optica.cancelDialog.confirm') }}
+    </button>
+  </div>
+</app-modal>
 
 <app-modal
   size="sm"
