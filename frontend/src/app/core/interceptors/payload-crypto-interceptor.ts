@@ -5,8 +5,13 @@ import {
   HttpResponse,
 } from '@angular/common/http';
 import { environment } from '../../../environments/environment';
-import { catchError, map, throwError } from 'rxjs';
-import { createPayloadSession, PAYLOAD_HEADER } from '../utils/payload-crypto';
+import { catchError, concatMap, from, map, of, switchMap, throwError } from 'rxjs';
+import {
+  createPayloadSession,
+  PAYLOAD_ACCEPT,
+  PAYLOAD_ACCEPT_HEADER,
+  PAYLOAD_HEADER,
+} from '../utils/payload-crypto';
 
 /**
  * Cifra query params (→ `?_q=...`) y body (→ `{ _p }`), y descifra la respuesta de cada llamada
@@ -33,25 +38,28 @@ export const payloadCryptoInterceptor: HttpInterceptorFn = (req, next) => {
       ? new HttpParams().set('_q', session.seal(query))
       : new HttpParams(),
     body: plainBody ? req.body : { _p: session.seal(req.body) },
-    setHeaders: { [PAYLOAD_HEADER]: session.publicKey },
+    setHeaders: {
+      [PAYLOAD_HEADER]: session.publicKey,
+      ...(PAYLOAD_ACCEPT ? { [PAYLOAD_ACCEPT_HEADER]: PAYLOAD_ACCEPT } : {}),
+    },
   });
 
   return next(encrypted).pipe(
-    map((event) =>
-      event instanceof HttpResponse ? event.clone({ body: session.open(event.body) }) : event,
+    concatMap((event) =>
+      event instanceof HttpResponse
+        ? from(session.open(event.body)).pipe(map((body) => event.clone({ body })))
+        : of(event),
     ),
     catchError((err: unknown) => {
       if (!(err instanceof HttpErrorResponse)) return throwError(() => err);
       const { headers, status, statusText, url } = err;
-      return throwError(
-        () =>
-          new HttpErrorResponse({
-            error: session.open(err.error),
-            headers,
-            status,
-            statusText,
-            url: url ?? undefined,
-          }),
+      return from(session.open(err.error)).pipe(
+        switchMap((error) =>
+          throwError(
+            () =>
+              new HttpErrorResponse({ error, headers, status, statusText, url: url ?? undefined }),
+          ),
+        ),
       );
     }),
   );

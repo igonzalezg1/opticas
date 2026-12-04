@@ -1,5 +1,12 @@
 import { generateKeyPairSync } from 'crypto';
 import type { NextFunction, Request, Response } from 'express';
+import { brotliDecompressSync, inflateRawSync } from 'zlib';
+import {
+  derivePayloadKey,
+  importPrivateKey,
+  open,
+  openBytes,
+} from './payload-crypto';
 import { payloadEncryption } from './payload-encryption.middleware';
 
 const privateKey = generateKeyPairSync('x25519')
@@ -47,5 +54,64 @@ describe('payloadEncryption', () => {
     });
     expect(next).toHaveBeenCalled();
     expect(res.status).not.toHaveBeenCalled();
+  });
+
+  describe('compresión antes de cifrar', () => {
+    const clientKey = generateKeyPairSync('x25519')
+      .publicKey.export({ format: 'der', type: 'spki' })
+      .subarray(-32)
+      .toString('base64url');
+    const key = derivePayloadKey(importPrivateKey(privateKey), clientKey);
+    const big = {
+      items: Array.from({ length: 200 }, (_, id) => ({
+        id,
+        name: `Armazón de acetato ${id}`,
+        status: 'active',
+      })),
+    };
+    const respond = (payload: unknown, accept?: string) => {
+      const sent = jest.fn();
+      const res = { status: jest.fn(), json: sent };
+      payloadEncryption({ privateKey, required: true })(
+        {
+          path: '/api/products',
+          originalUrl: '/api/products',
+          headers: {
+            'x-payload-key': clientKey,
+            ...(accept ? { 'x-payload-accept': accept } : {}),
+          },
+        } as unknown as Request,
+        res as unknown as Response,
+        jest.fn(),
+      );
+      (res.json as (body: unknown) => void)(payload);
+      return (sent.mock.calls as [{ _p: string; _z?: string }][])[0][0];
+    };
+
+    it.each([
+      ['br', 'br', brotliDecompressSync],
+      ['deflate', 'deflate', inflateRawSync],
+      ['deflate, br', 'br', brotliDecompressSync],
+    ])('con %s responde %s y se abre igual', (accept, encoding, inflate) => {
+      const body = respond(big, accept);
+      expect(body._z).toBe(encoding);
+      const plain = inflate(openBytes(key, body._p, `mc-res:${encoding}`));
+      expect(JSON.parse(plain.toString('utf8'))).toEqual(big);
+      expect(body._p.length).toBeLessThan(respond(big)._p.length / 3);
+    });
+
+    it('sin la cabecera, o con una compresión desconocida, responde como antes', () => {
+      for (const accept of [undefined, 'zstd']) {
+        const body = respond(big, accept);
+        expect(body._z).toBeUndefined();
+        expect(JSON.parse(open(key, body._p, 'mc-res'))).toEqual(big);
+      }
+    });
+
+    it('no comprime las respuestas chicas', () => {
+      const body = respond({ ok: true }, 'br');
+      expect(body._z).toBeUndefined();
+      expect(JSON.parse(open(key, body._p, 'mc-res'))).toEqual({ ok: true });
+    });
   });
 });

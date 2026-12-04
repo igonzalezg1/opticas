@@ -83,6 +83,11 @@ Voz directa, sin emojis, sin cifras inventadas.
   reales. Un id numérico a la vista cae en no encontrado, así que una dirección armada como texto
   (para `navigateByUrl` o para abrir la web desde la app) pasa por `sealUrl`. Es solo para no
   exponerlos: los permisos los decide el API.
+- Compresión: las respuestas del API van cifradas, así que se comprimen antes de cifrarse
+  (`backend/src/common/crypto/payload-compression.ts`) según lo que el cliente pida en
+  `X-Payload-Accept`: la app pide Brotli (paquete `brotli`) y la web lo que el navegador abra
+  solo (Brotli o deflate). Los archivos de la web salen de la imagen ya comprimidos con Brotli
+  (`deploy/precompress.mjs`).
 - Textos en `i18n/es/*.ts`, idénticos en los dos lados. Solo español de México.
 - La referencia del API está en `docs/api/`. Al cambiar una ruta, actualízala.
 - Mientras `SIMULATED_SERVICES=true`, cobros y timbrado son simulados

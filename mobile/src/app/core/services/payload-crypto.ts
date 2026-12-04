@@ -8,8 +8,25 @@ import { sha256 } from '@noble/hashes/sha2.js';
  * Cifrado de payloads (v1), idéntico al del backend (common/crypto/payload-crypto.ts):
  * par X25519 efímero por petición + HKDF-SHA256 → AES-256-GCM. Sellado = base64url(iv[12] || ciphertext || tag).
  * Requiere crypto.getRandomValues (react-native-get-random-values, importado en index.js).
+ * Las respuestas grandes llegan comprimidas con Brotli antes de cifrarse (`{ _p, _z }`).
  */
 export const PAYLOAD_HEADER = 'X-Payload-Key';
+
+type Decompress = (bytes: Uint8Array) => Uint8Array;
+
+// El descompresor arma su diccionario al cargarse; si algo falla ahí, la app sigue sin compresión.
+const brotli: Decompress | null = (() => {
+  try {
+    return (require('brotli/decompress') as { decompress: Decompress }).decompress;
+  } catch {
+    return null;
+  }
+})();
+
+/** Le dice al API qué compresión sabe abrir la app. */
+export const PAYLOAD_ACCEPT_HEADERS: Record<string, string> = brotli
+  ? { 'X-Payload-Accept': 'br' }
+  : {};
 const AAD_REQUEST = utf8ToBytes('mc-req');
 const AAD_RESPONSE = utf8ToBytes('mc-res');
 const PAYLOAD_INFO = utf8ToBytes('nitido-payload-v1');
@@ -95,12 +112,19 @@ export function createPayloadSession(serverPublicKey: string): PayloadSession {
       );
     },
     open: (body) => {
-      const sealed = (body as { _p?: unknown } | null)?._p;
+      const { _p: sealed, _z: encoding } = (body ?? {}) as { _p?: unknown; _z?: unknown };
       if (typeof sealed !== 'string') return body;
       const data = fromB64url(sealed);
-      return JSON.parse(
-        bytesToUtf8(gcm(key, data.subarray(0, 12), AAD_RESPONSE).decrypt(data.subarray(12)))
+      if (encoding === undefined) {
+        return JSON.parse(
+          bytesToUtf8(gcm(key, data.subarray(0, 12), AAD_RESPONSE).decrypt(data.subarray(12)))
+        );
+      }
+      if (encoding !== 'br' || !brotli) throw new Error('Compresión de payload desconocida');
+      const packed = gcm(key, data.subarray(0, 12), utf8ToBytes('mc-res:br')).decrypt(
+        data.subarray(12)
       );
+      return JSON.parse(bytesToUtf8(brotli(packed)));
     },
   };
 }

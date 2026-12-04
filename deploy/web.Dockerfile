@@ -17,6 +17,8 @@ ARG LEGAL_EMAIL
 ARG LEGAL_JURISDICTION
 ENV NG_APP_LEGAL_NAME=$LEGAL_NAME NG_APP_LEGAL_ADDRESS=$LEGAL_ADDRESS NG_APP_LEGAL_EMAIL=$LEGAL_EMAIL NG_APP_LEGAL_JURISDICTION=$LEGAL_JURISDICTION
 RUN npm run build
+COPY deploy/precompress.mjs /tmp/precompress.mjs
+RUN node /tmp/precompress.mjs dist/frontend/browser
 
 FROM caddy:2-alpine
 COPY deploy/Caddyfile /etc/caddy/Caddyfile

@@ -2,7 +2,7 @@ import { environment } from '../../../environments/environment';
 import { API_URL } from '../utils/api-url';
 import { ApiError } from './api-error';
 import { notifySubscriptionRequired } from './subscription-gate';
-import { createPayloadSession, PAYLOAD_HEADER } from './payload-crypto';
+import { createPayloadSession, PAYLOAD_ACCEPT_HEADERS, PAYLOAD_HEADER } from './payload-crypto';
 import { bytesToBase64 } from '../utils/base64';
 import { session } from './session';
 
@@ -35,6 +35,7 @@ export async function request<T>(
   const headers: Record<string, string> = {
     Accept: 'application/json',
     [PAYLOAD_HEADER]: payload.publicKey,
+    ...PAYLOAD_ACCEPT_HEADERS,
   };
   if (token) headers.Authorization = `Bearer ${token}`;
   // En un FormData el `Content-Type` lo pone fetch, con su separador.
@@ -84,7 +85,10 @@ export interface BinaryFile {
 export async function requestFile(path: string): Promise<BinaryFile> {
   const token = session.token;
   const payload = createPayloadSession(environment.payloadPublicKey);
-  const headers: Record<string, string> = { [PAYLOAD_HEADER]: payload.publicKey };
+  const headers: Record<string, string> = {
+    [PAYLOAD_HEADER]: payload.publicKey,
+    ...PAYLOAD_ACCEPT_HEADERS,
+  };
   if (token) headers.Authorization = `Bearer ${token}`;
   let response: Response;
   try {

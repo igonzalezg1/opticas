@@ -1,6 +1,11 @@
 import { Logger } from '@nestjs/common';
 import type { NextFunction, Request, Response } from 'express';
 import {
+  ACCEPT_HEADER,
+  acceptedEncoding,
+  compress,
+} from './payload-compression';
+import {
   AAD_REQUEST,
   AAD_RESPONSE,
   derivePayloadKey,
@@ -84,10 +89,18 @@ export function payloadEncryption({ privateKey, required }: Options) {
     }
 
     const json = res.json.bind(res);
-    res.json = (payload: unknown) =>
-      payload === undefined
-        ? json(payload)
-        : json({ _p: seal(key, JSON.stringify(payload), AAD_RESPONSE) });
+    const encoding = acceptedEncoding(req.headers[ACCEPT_HEADER]);
+    res.json = (payload: unknown) => {
+      if (payload === undefined) return json(payload);
+      const text = JSON.stringify(payload);
+      const packed = encoding ? compress(text, encoding) : null;
+      return packed
+        ? json({
+            _p: seal(key, packed, `${AAD_RESPONSE}:${encoding}`),
+            _z: encoding,
+          })
+        : json({ _p: seal(key, text, AAD_RESPONSE) });
+    };
     next();
   };
 }

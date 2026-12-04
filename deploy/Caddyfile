@@ -56,6 +56,10 @@
 		header @page Cache-Control no-cache
 
 		try_files {path} /index.html
-		file_server
+		# La imagen trae cada archivo ya comprimido con Brotli al máximo (deploy/precompress.mjs);
+		# a quien no acepta Brotli lo atiende el `encode` del sitio.
+		file_server {
+			precompressed br
+		}
 	}
 }

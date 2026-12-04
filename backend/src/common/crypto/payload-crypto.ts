@@ -14,6 +14,8 @@ import {
  *  - El cliente genera un par X25519 efímero por petición y manda su pública en el header X-Payload-Key.
  *  - Llave AES-256-GCM = HKDF-SHA256(X25519(efímera, servidor), salt = pública efímera, info = PAYLOAD_INFO).
  *  - Cada mensaje sellado es base64url(iv[12] || ciphertext || tag[16]); el AAD distingue petición de respuesta.
+ *  - Si el cliente manda X-Payload-Accept (`br`, `deflate`), la respuesta se comprime antes de cifrarse:
+ *    llega como `{ _p, _z }` y su AAD es `mc-res:<_z>`, así nadie puede cambiar `_z` en el camino.
  */
 export const PAYLOAD_HEADER = 'x-payload-key';
 export const AAD_REQUEST = 'mc-req';
@@ -60,16 +62,30 @@ export const derivePayloadKey = (
   );
 };
 
-export const seal = (key: Buffer, plaintext: string, aad: string): string => {
+export const seal = (
+  key: Buffer,
+  plaintext: string | Buffer,
+  aad: string,
+): string => {
   const iv = randomBytes(12);
   const cipher = createCipheriv('aes-256-gcm', key, iv).setAAD(
     Buffer.from(aad),
   );
-  const ct = Buffer.concat([cipher.update(plaintext, 'utf8'), cipher.final()]);
+  const ct = Buffer.concat([
+    cipher.update(
+      typeof plaintext === 'string'
+        ? Buffer.from(plaintext, 'utf8')
+        : plaintext,
+    ),
+    cipher.final(),
+  ]);
   return Buffer.concat([iv, ct, cipher.getAuthTag()]).toString('base64url');
 };
 
-export const open = (key: Buffer, sealed: string, aad: string): string => {
+export const open = (key: Buffer, sealed: string, aad: string): string =>
+  openBytes(key, sealed, aad).toString('utf8');
+
+export const openBytes = (key: Buffer, sealed: string, aad: string): Buffer => {
   const data = Buffer.from(sealed, 'base64url');
   if (data.length < 28) throw new Error('payload cifrado inválido');
   const decipher = createDecipheriv(
@@ -81,5 +97,5 @@ export const open = (key: Buffer, sealed: string, aad: string): string => {
   return Buffer.concat([
     decipher.update(data.subarray(12, data.length - 16)),
     decipher.final(),
-  ]).toString('utf8');
+  ]);
 };
