@@ -34,6 +34,21 @@ export const account = {
     preparing: 'Preparando…',
     started: 'Tu copia se está descargando.',
   },
+  delete: {
+    title: 'Eliminar mi cuenta',
+    open: 'Eliminar mi cuenta',
+    staffWarning:
+      'Tu acceso se cierra y borramos tu correo y tu teléfono. Tu nombre se conserva en los exámenes, ventas y registros que hiciste, porque son parte del expediente de la óptica. No se puede deshacer.',
+    ownerWarning:
+      'Eres el único dueño: al eliminar tu cuenta se cierra la óptica completa. Tu personal pierde el acceso, se cancela la renovación del plan, la óptica sale del portal y borramos todos sus datos en un máximo de 30 días naturales. Descarga antes tu copia de datos; después ya no podrás. No se puede deshacer.',
+    customerWarning:
+      'Borramos tu cuenta y tus datos de acceso. Las ópticas conservan los datos de contacto de los apartados que ya hiciste. No se puede deshacer.',
+    password: 'Escribe tu contraseña para confirmar',
+    confirm: 'Eliminar definitivamente',
+    deleting: 'Eliminando…',
+    cancel: 'Cancelar',
+    done: 'Tu cuenta fue eliminada.',
+  },
   logout: 'Cerrar sesión',
   toast: {
     saved: 'Guardamos tus datos.',

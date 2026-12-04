@@ -28,6 +28,7 @@ import { ReportsModule } from './reports/reports.module';
 import { MailModule } from './mail/mail.module';
 import { BillingModule } from './billing/billing.module';
 import { UsersModule } from './users/users.module';
+import { AccountDeletionModule } from './account-deletion/account-deletion.module';
 import { ExportModule } from './export/export.module';
 import { FilesModule } from './files/files.module';
 import { InboxModule } from './inbox/inbox.module';
@@ -74,6 +75,7 @@ import { RealtimeModule } from './realtime/realtime.module';
     ReportsModule,
     BillingModule,
     ExportModule,
+    AccountDeletionModule,
     AdminModule,
   ],
   controllers: [HealthController],

@@ -30,6 +30,9 @@ export class CustomerAuth extends SessionAuth {
   readonly resetPassword = (email: string, code: string, password: string) =>
     this.client.post<null>('/auth/reset-password', { email, code, password });
 
+  readonly deleteAccount = (password: string) =>
+    this.client.post<{ closedOptica: boolean }>('/users/me/delete', { password });
+
   async updateProfile(changes: {
     name?: string;
     phone?: string | null;

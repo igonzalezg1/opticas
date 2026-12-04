@@ -143,5 +143,12 @@
         {{ t('customer.profile.logout') }}
       </button>
     </section>
+
+    <app-delete-account
+      class="mt-8"
+      [warning]="t('account.delete.customerWarning')"
+      [request]="deleteAccount"
+      (deleted)="accountDeleted()"
+    />
   </div>
 </div>

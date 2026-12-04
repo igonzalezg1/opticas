@@ -161,3 +161,15 @@ la sesión se cerró o la cuenta ya no es la del dueño.
 
 Para agregar una tabla a la copia: `backend/src/export/export-tables.ts`.
 
+
+## Eliminar la cuenta
+
+`POST /users/me/delete` con `{ "password": "…" }` (sesión de cualquier tipo, menos el administrador de la plataforma). Responde `{ "closedOptica": boolean }`. Contraseña incorrecta: `400` con `code: "WRONG_PASSWORD"`. Límite: 5 por hora.
+
+| Quién | Qué pasa |
+| --- | --- |
+| Cliente del portal | La cuenta se borra. Sus apartados quedan con `customer.userId = null` y los datos de contacto que dejó. |
+| Personal | La cuenta queda inactiva, sin correo ni teléfono y sin sesiones ni Face ID. El nombre se conserva porque firma exámenes, ventas y consentimientos. |
+| Único dueño | Lo anterior y además se cancela la renovación, la óptica queda inactiva con `closedAt` y todo su personal pierde la sesión. Se avisa por correo a los administradores de la plataforma, que borran los datos en 30 días naturales. |
+
+Si hay otro dueño activo, el dueño que se va cuenta como personal y la óptica sigue abierta.

@@ -8,6 +8,7 @@ import { t } from '../../core/i18n/i18n';
 import { Toasts } from '../../core/services/toast';
 import { apiErrorMessage } from '../../core/utils/format';
 import { Avatar } from '../../shared/components/avatar/avatar';
+import { DeleteAccount } from '../../shared/components/delete-account/delete-account';
 import { ErrorNote } from '../../shared/components/error-note/error-note';
 import { Icon } from '../../shared/components/icon/icon';
 import { ThemeToggle } from '../../shared/components/theme-toggle/theme-toggle';
@@ -16,7 +17,7 @@ import { ZelunkoSeal } from '../../shared/components/zelunko-seal/zelunko-seal';
 /** "Más" de la app: la cuenta, la óptica (y su código para invitar) y cerrar sesión. */
 @Component({
   selector: 'app-account',
-  imports: [RouterLink, Avatar, ErrorNote, Icon, ThemeToggle, ZelunkoSeal],
+  imports: [RouterLink, Avatar, DeleteAccount, ErrorNote, Icon, ThemeToggle, ZelunkoSeal],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './account.html',
 })
@@ -31,6 +32,11 @@ export class AccountPage {
   protected readonly user = computed(() => this.auth.user()!);
   protected readonly role = computed(() => t(`nav.panel.roles.${this.user().role}`));
   protected readonly isOwner = computed(() => this.user().role === 'owner');
+  // Otro dueño puede existir; el API decide si la óptica se cierra y el aviso cubre el peor caso.
+  protected readonly deleteWarning = computed(() =>
+    t(this.isOwner() ? 'account.delete.ownerWarning' : 'account.delete.staffWarning'),
+  );
+  protected readonly deleteAccount = (password: string) => this.api.deleteAccount(password);
 
   protected readonly optica = signal<Optica | null>(null);
   protected readonly name = signal(this.user().name);
@@ -116,6 +122,11 @@ export class AccountPage {
     } finally {
       this.exporting.set(false);
     }
+  }
+
+  protected accountDeleted(): void {
+    this.auth.logout();
+    this.toasts.info(t('account.delete.done'));
   }
 
   protected logout(): void {

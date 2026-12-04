@@ -16,11 +16,12 @@ import { Toasts } from '../../../core/services/toast';
 import { apiErrorCode, apiErrorMessage } from '../../../core/utils/format';
 import { normalizePhone } from '../../../core/utils/mexico';
 import { safeCustomerReturnUrl } from '../../../core/utils/portal';
+import { DeleteAccount } from '../../../shared/components/delete-account/delete-account';
 import { ErrorNote } from '../../../shared/components/error-note/error-note';
 
 @Component({
   selector: 'app-account-profile',
-  imports: [FormsModule, RouterLink, ErrorNote],
+  imports: [FormsModule, RouterLink, DeleteAccount, ErrorNote],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './profile.html',
 })
@@ -107,6 +108,13 @@ export class AccountProfilePage implements OnInit {
           : apiErrorMessage(reason),
       );
     }
+  }
+
+  protected readonly deleteAccount = (password: string) => this.auth.deleteAccount(password);
+
+  protected accountDeleted(): void {
+    this.auth.logout();
+    this.toasts.info(t('account.delete.done'));
   }
 
   protected logout(): void {

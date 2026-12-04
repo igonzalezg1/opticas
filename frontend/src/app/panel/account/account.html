@@ -143,6 +143,13 @@
         <app-icon name="arrow-right-start-on-rectangle" class="size-5" />
         {{ t('account.logout') }}
       </button>
+
+      <app-delete-account
+        class="mt-6"
+        [warning]="deleteWarning()"
+        [request]="deleteAccount"
+        (deleted)="accountDeleted()"
+      />
     </div>
   </div>
 

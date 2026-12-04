@@ -38,6 +38,10 @@ export class Optica {
   @Column({ default: true })
   active: boolean;
 
+  /** Cuándo la cerró su dueño al eliminar su cuenta; sus datos se borran después. */
+  @Column({ type: 'timestamptz', nullable: true })
+  closedAt: Date | null;
+
   /** Lo que el público lee en el perfil de la óptica. */
   @Column({ type: 'text', nullable: true })
   description: string | null;

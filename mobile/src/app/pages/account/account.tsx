@@ -16,6 +16,7 @@ import { AppText } from '../../shared/components/app-text/app-text';
 import { Avatar } from '../../shared/components/avatar/avatar';
 import { Button } from '../../shared/components/button/button';
 import { Card } from '../../shared/components/card/card';
+import { DeleteAccount } from '../../shared/components/delete-account/delete-account';
 import { ErrorNote } from '../../shared/components/error-note/error-note';
 import { Icon } from '../../shared/components/icon/icon';
 import { PageHeader } from '../../shared/components/page-header/page-header';
@@ -262,6 +263,15 @@ export function AccountPage() {
             onPress={() => {
               auth.logout();
               toasts.info(t('account.toast.loggedOut'));
+            }}
+          />
+          <DeleteAccount
+            style={styles.card}
+            warning={t(isOwner ? 'account.delete.ownerWarning' : 'account.delete.staffWarning')}
+            request={api.deleteAccount}
+            onDeleted={() => {
+              auth.logout();
+              toasts.info(t('account.delete.done'));
             }}
           />
           <ZelunkoSeal color={colors.muted} style={styles.seal} />

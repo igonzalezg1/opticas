@@ -67,6 +67,10 @@ export const api = {
   /** Boleto para bajar la copia de datos de la óptica (`/export/download?ticket=`). Solo el dueño. */
   requestExport: () => apiClient.post<{ ticket: string; expiresIn: number }>('/export', {}),
 
+  /** Elimina la cuenta propia; si era el único dueño, cierra la óptica. */
+  deleteAccount: (password: string) =>
+    apiClient.post<{ closedOptica: boolean }>('/users/me/delete', { password }),
+
   states: () => apiClient.get<MexicoState[]>('/catalogs/states'),
   postalCode: (postalCode: string) =>
     apiClient.get<PostalCodeInfo>(`/catalogs/postal-codes/${postalCode}`),

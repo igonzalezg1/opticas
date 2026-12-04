@@ -66,6 +66,10 @@ export class Api {
   readonly requestExport = () =>
     this.client.post<{ ticket: string; expiresIn: number }>('/export', {});
 
+  /** Elimina la cuenta propia; si era el único dueño, cierra la óptica. */
+  readonly deleteAccount = (password: string) =>
+    this.client.post<{ closedOptica: boolean }>('/users/me/delete', { password });
+
   readonly states = () => this.client.get<MexicoState[]>('/catalogs/states');
   readonly postalCode = (postalCode: string) =>
     this.client.get<PostalCodeInfo>(`/catalogs/postal-codes/${postalCode}`);
