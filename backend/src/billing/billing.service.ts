@@ -12,6 +12,8 @@ import { ConfigService } from '@nestjs/config';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { Optica } from '../opticas/optica.entity';
+import { CacheService } from '../cache/cache.service';
+import { CATALOG_SCOPE } from '../portal/public-catalog.cache';
 import { SettingsService } from '../settings/settings.service';
 import { User } from '../users/user.entity';
 import { BillingCharge } from './billing-charge.entity';
@@ -134,6 +136,7 @@ export class BillingService {
     @Inject(CONEKTA_CLIENT) private readonly conekta: ConektaClient | null,
     private readonly config: ConfigService,
     private readonly settings: SettingsService,
+    private readonly cache: CacheService,
   ) {}
 
   async catalog() {
@@ -587,6 +590,7 @@ export class BillingService {
       [until],
     );
     this.accessCache.clear();
+    await this.cache.invalidate(CATALOG_SCOPE);
   }
 
   /** Cortesía desde la consola: mover el fin de la prueba o el plan de quien no paga. */

@@ -25,6 +25,8 @@ x-api: &api
     DB_POOL_SIZE: ${DB_POOL_SIZE:-20}
     # El esquema lo aplica `prepare` con migraciones; las instancias no lo tocan.
     DB_SYNCHRONIZE: "false"
+    # Caché del portal público. Si Redis se cae, el API sigue y consulta directo a la base.
+    REDIS_URL: redis://redis:6379
     JWT_SECRET: ${JWT_SECRET:?Falta JWT_SECRET en deploy/.env}
     JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-12h}
     JWT_REMEMBER_EXPIRES_IN: ${JWT_REMEMBER_EXPIRES_IN:-30d}
@@ -88,6 +90,29 @@ services:
       timeout: 3s
       retries: 10
 
+  # Solo caché: sin disco y con tope de memoria. No tiene puertos ni está en la red `zelunko`,
+  # así que solo lo alcanzan los contenedores de Nítido.
+  redis:
+    image: redis:8-alpine
+    restart: always
+    logging: *logging
+    command:
+      - redis-server
+      - --save
+      - ""
+      - --appendonly
+      - "no"
+      - --maxmemory
+      - ${REDIS_MAXMEMORY:-128mb}
+      # Solo se desaloja lo que vence; las generaciones del caché no vencen y deben quedarse.
+      - --maxmemory-policy
+      - volatile-lru
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
   # Corre una vez por despliegue: aplica migraciones y crea el administrador si hay ADMIN_*.
   prepare:
     <<: *api
@@ -114,6 +139,8 @@ services:
     depends_on:
       prepare:
         condition: service_completed_successfully
+      redis:
+        condition: service_started
 
   web:
     image: nitido-web

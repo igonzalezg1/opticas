@@ -88,6 +88,8 @@ la app y `/api/invoices` responde 404. Se enciende con `INVOICING_ENABLED=true` 
 | Ver registros del API | `docker compose logs -f api` |
 | Actualizar a la última versión | `git pull && docker compose up -d --build` |
 | Cambiar el número de instancias | edita `API_REPLICAS` en `.env` y `docker compose up -d` |
+| Ver el caché (Redis) | `docker compose exec redis redis-cli info stats \| grep keyspace` |
+| Vaciar el caché | `docker compose exec redis redis-cli flushall` |
 | Respaldar ahora | `docker compose exec db pg_dump -U nitido nitido \| gzip > respaldo.sql.gz` |
 | Apagar todo | `docker compose down` (los datos quedan en el volumen `db-data`) |
 

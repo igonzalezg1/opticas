@@ -8,6 +8,7 @@ import { AuthModule } from './auth/auth.module';
 import { MediaModule } from './media/media.module';
 import { OpticasModule } from './opticas/opticas.module';
 import { BranchesModule } from './branches/branches.module';
+import { CacheModule } from './cache/cache.module';
 import { CoreModule } from './core/core.module';
 import { databaseOptions } from './config/database';
 import { validateEnv } from './config/env.validation';
@@ -47,6 +48,7 @@ import { RealtimeModule } from './realtime/realtime.module';
         },
       ],
     }),
+    CacheModule,
     CoreModule,
     RealtimeModule,
     InboxModule,

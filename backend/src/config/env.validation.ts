@@ -79,6 +79,10 @@ export function validateEnv(env: Env): Env {
     );
   }
 
+  if (isSet(env.REDIS_URL) && !/^rediss?:\/\//.test(env.REDIS_URL)) {
+    problems.push('REDIS_URL debe empezar con redis:// o rediss://');
+  }
+
   for (const name of [
     'SWAGGER_ENABLED',
     'PAYLOAD_ENCRYPTION_REQUIRED',

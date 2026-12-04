@@ -88,6 +88,10 @@ Voz directa, sin emojis, sin cifras inventadas.
   `X-Payload-Accept`: la app pide Brotli (paquete `brotli`) y la web lo que el navegador abra
   solo (Brotli o deflate). Los archivos de la web salen de la imagen ya comprimidos con Brotli
   (`deploy/precompress.mjs`).
+- Caché: Redis (`backend/src/cache`, opcional con `REDIS_URL`) guarda solo el portal público
+  (`portal/public-catalog.cache.ts`) y se vacía solo al guardar una entidad de su lista
+  `SOURCES`. Si una ruta pública nueva depende de otra entidad, agrégala ahí; una escritura con
+  SQL directo debe llamar a `invalidate`. No se cachean sesiones ni datos de pacientes.
 - Textos en `i18n/es/*.ts`, idénticos en los dos lados. Solo español de México.
 - La referencia del API está en `docs/api/`. Al cambiar una ruta, actualízala.
 - Mientras `SIMULATED_SERVICES=true`, cobros y timbrado son simulados
