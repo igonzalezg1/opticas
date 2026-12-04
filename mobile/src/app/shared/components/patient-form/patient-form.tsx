@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 import { useT } from '../../../core/i18n/use-t';
-import { Patient } from '../../../core/models/clinic';
+import { Patient, PatientConsent } from '../../../core/models/clinic';
 import { MexicoState } from '../../../core/models/models';
 import { api } from '../../../core/services/api';
+import { useAuth } from '../../../core/services/auth';
 import { clinicApi } from '../../../core/services/clinic-api';
 import { deviceToday } from '../../../core/utils/calendar';
 import { INVOICING_ENABLED } from '../../../core/utils/features';
@@ -18,6 +20,7 @@ import { Button } from '../button/button';
 import { Checkbox } from '../checkbox/checkbox';
 import { ErrorNote } from '../error-note/error-note';
 import { Select } from '../select/select';
+import { SignaturePad } from '../signature-pad/signature-pad';
 import { TextField } from '../text-field/text-field';
 import {
   emptyPatientForm,
@@ -38,6 +41,8 @@ interface Props {
   onCancel: () => void;
   /** Abre al paciente que ya tiene el teléfono (error `PHONE_TAKEN`). */
   onOpenPatient: (patientId: number) => void;
+  /** Avisa a la pantalla para que su scroll no se mueva mientras el paciente firma. */
+  onSigning?: (signing: boolean) => void;
 }
 
 /**
@@ -50,8 +55,12 @@ export function PatientForm({
   onSaved,
   onCancel,
   onOpenPatient,
+  onSigning,
 }: Props) {
   const t = useT();
+  const optica = useAuth().user?.optica?.name ?? '';
+  const [consent, setConsent] = useState<PatientConsent | null>(null);
+  const [consentOpen, setConsentOpen] = useState(false);
   const [form, setForm] = useState<PatientFormState>(() =>
     patient ? patientFormFrom(patient) : emptyPatientForm()
   );
@@ -106,10 +115,11 @@ export function PatientForm({
     if (Object.keys(found).length) return;
     setSaving(true);
     try {
-      const payload = patientFormPayload(form, mode, patient, allowDuplicate);
+      const payload = patientFormPayload(form, mode, patient, allowDuplicate, optica);
       const saved = patient
         ? await clinicApi.updatePatient(patient.id, payload)
         : await clinicApi.createPatient(payload);
+      setForm((current) => ({ ...current, signature: null, signedBy: '', acceptPrivacy: false }));
       onSaved(saved);
     } catch (reason) {
       if (apiErrorCode(reason) === 'PHONE_TAKEN') {
@@ -123,6 +133,21 @@ export function PatientForm({
   };
 
   const privacyDate = patient?.privacyAcceptedAt ?? null;
+  const signedDate = patient?.privacySignedAt ?? null;
+
+  const toggleConsent = async () => {
+    if (consentOpen) {
+      setConsentOpen(false);
+      return;
+    }
+    if (!patient) return;
+    try {
+      if (!consent) setConsent(await clinicApi.patientConsent(patient.id));
+      setConsentOpen(true);
+    } catch (reason) {
+      setError(apiErrorMessage(reason));
+    }
+  };
 
   return (
     <View style={styles.form}>
@@ -340,21 +365,93 @@ export function PatientForm({
           </Section>
 
           <Section title={t('patients.form.sections.consent')}>
-            {privacyDate ? (
-              <View style={styles.accepted}>
-                <AppText style={styles.acceptedText}>
-                  {t('patients.form.privacyAccepted', {
-                    date: calendarDate(privacyDate.slice(0, 10)),
-                  })}
-                </AppText>
-              </View>
+            {signedDate ? (
+              <>
+                <View style={styles.accepted}>
+                  <AppText style={styles.acceptedText}>
+                    {t('patients.form.privacySigned', {
+                      date: calendarDate(signedDate.slice(0, 10)),
+                    })}
+                  </AppText>
+                  <AppText
+                    weight="semibold"
+                    style={styles.acceptedLink}
+                    accessibilityRole="button"
+                    onPress={toggleConsent}
+                  >
+                    {t(consentOpen ? 'patients.form.hideSignature' : 'patients.form.viewSignature')}
+                  </AppText>
+                </View>
+                {consentOpen && consent ? (
+                  <View style={styles.consent}>
+                    <AppText style={styles.consentText}>{consent.text}</AppText>
+                    <View
+                      style={styles.paper}
+                      accessibilityRole="image"
+                      accessibilityLabel={t('patients.form.signatureTitle')}
+                    >
+                      <Svg
+                        width="100%"
+                        height="100%"
+                        viewBox={`0 0 ${consent.signatureWidth} ${consent.signatureHeight}`}
+                      >
+                        <Path
+                          d={consent.signature}
+                          stroke="#15102B"
+                          strokeWidth={2.4}
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          fill="none"
+                        />
+                      </Svg>
+                    </View>
+                    {consent.signedBy ? (
+                      <AppText>
+                        {t('patients.form.privacySignedBy', { name: consent.signedBy })}
+                      </AppText>
+                    ) : null}
+                  </View>
+                ) : null}
+              </>
             ) : (
-              <Checkbox
-                label={t('patients.form.acceptPrivacy')}
-                hint={t('patients.form.acceptPrivacyHint')}
-                checked={form.acceptPrivacy}
-                onChange={(value) => set('acceptPrivacy', value)}
-              />
+              <>
+                {privacyDate ? (
+                  <View style={styles.accepted}>
+                    <AppText style={styles.acceptedText}>
+                      {t('patients.form.privacyAccepted', {
+                        date: calendarDate(privacyDate.slice(0, 10)),
+                      })}
+                    </AppText>
+                  </View>
+                ) : null}
+                <AppText weight="semibold">{t('patients.form.signatureTitle')}</AppText>
+                <AppText style={styles.muted}>{t('patients.form.signatureHint')}</AppText>
+                <View style={styles.consent}>
+                  <AppText style={styles.consentText}>
+                    {t('patients.form.consentText', { optica })}
+                  </AppText>
+                </View>
+                <SignaturePad
+                  value={form.signature}
+                  onChange={(signature) => set('signature', signature)}
+                  onDrawingChange={onSigning}
+                />
+                <TextField
+                  label={t('patients.form.signedBy')}
+                  maxLength={120}
+                  autoCorrect={false}
+                  value={form.signedBy}
+                  onChangeText={(value) => set('signedBy', value)}
+                />
+                {privacyDate ? null : (
+                  <Checkbox
+                    label={t('patients.form.acceptPrivacy')}
+                    hint={t('patients.form.acceptPrivacyHint')}
+                    checked={form.acceptPrivacy}
+                    onChange={(value) => set('acceptPrivacy', value)}
+                  />
+                )}
+              </>
             )}
             <Checkbox
               label={t('patients.form.marketingConsent')}
@@ -463,8 +560,23 @@ const styles = themed(() =>
       padding: 14,
     },
     takenActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-    accepted: { borderRadius: radius.md, backgroundColor: colors.successSoft, padding: 14 },
+    accepted: {
+      gap: 8,
+      borderRadius: radius.md,
+      backgroundColor: colors.successSoft,
+      padding: 14,
+    },
     acceptedText: { color: colors.successText },
+    acceptedLink: { color: colors.successText, textDecorationLine: 'underline' },
+    consent: {
+      gap: 12,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: 14,
+    },
+    consentText: { color: colors.muted },
+    paper: { height: 140, borderRadius: radius.md, backgroundColor: '#FFFFFF' },
     actions: { gap: 8 },
   })
 );

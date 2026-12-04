@@ -123,6 +123,22 @@
         }}</a>
       </div>
 
+      @if (isOwner()) {
+        <div class="card mt-6 p-5">
+          <h2 class="h-app-3">{{ t('account.export.title') }}</h2>
+          <p class="mt-1 text-[15px] text-muted">{{ t('account.export.hint') }}</p>
+          <button
+            type="button"
+            class="btn btn-secondary mt-4 w-full"
+            [disabled]="exporting()"
+            (click)="exportData()"
+          >
+            <app-icon name="arrow-down-tray" class="size-5" />
+            {{ exporting() ? t('account.export.preparing') : t('account.export.download') }}
+          </button>
+        </div>
+      }
+
       <button type="button" class="btn btn-secondary mt-6 w-full" (click)="logout()">
         <app-icon name="arrow-right-start-on-rectangle" class="size-5" />
         {{ t('account.logout') }}

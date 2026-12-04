@@ -1,7 +1,7 @@
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
+import { Linking, Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { environment } from '../../../environments/environment';
 import { useT } from '../../core/i18n/use-t';
@@ -10,6 +10,7 @@ import { api } from '../../core/services/api';
 import { useAuth } from '../../core/services/auth';
 import { RootStackParamList } from '../../core/services/navigation';
 import { useToasts } from '../../core/services/toast';
+import { API_URL } from '../../core/utils/api-url';
 import { apiErrorMessage, openLegalPage } from '../../core/utils/format';
 import { AppText } from '../../shared/components/app-text/app-text';
 import { Avatar } from '../../shared/components/avatar/avatar';
@@ -38,6 +39,7 @@ export function AccountPage() {
   const [phone, setPhone] = useState(user.phone ?? '');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [exporting, setExporting] = useState(false);
 
   // Solo el dueño ve el código de su óptica.
   useEffect(() => {
@@ -47,6 +49,21 @@ export function AccountPage() {
       .then(setOptica)
       .catch(() => undefined);
   }, [isOwner]);
+
+  // El ZIP lo baja el navegador del teléfono con un boleto de corta vida.
+  const exportData = async () => {
+    if (exporting) return;
+    setExporting(true);
+    try {
+      const { ticket } = await api.requestExport();
+      await Linking.openURL(`${API_URL}/export/download?ticket=${encodeURIComponent(ticket)}`);
+      toasts.success(t('account.export.started'));
+    } catch (reason) {
+      toasts.error(apiErrorMessage(reason));
+    } finally {
+      setExporting(false);
+    }
+  };
 
   const nameInvalid = name.trim().length < 2;
   const changed = name.trim() !== user.name || phone.trim() !== (user.phone ?? '');
@@ -220,6 +237,23 @@ export function AccountPage() {
             </AppText>
           </View>
 
+          {isOwner ? (
+            <Card style={styles.card}>
+              <AppText weight="semibold">{t('account.export.title')}</AppText>
+              <AppText variant="small" style={styles.muted}>
+                {t('account.export.hint')}
+              </AppText>
+              <Button
+                style={styles.exportButton}
+                variant="secondary"
+                icon="arrow-down-tray"
+                label={exporting ? t('account.export.preparing') : t('account.export.download')}
+                disabled={exporting}
+                onPress={exportData}
+              />
+            </Card>
+          ) : null}
+
           <Button
             style={styles.logout}
             variant="secondary"
@@ -239,6 +273,7 @@ export function AccountPage() {
 
 const styles = themed(() =>
   StyleSheet.create({
+    exportButton: { marginTop: 12 },
     screen: { flex: 1 },
     flex: { flex: 1 },
     scroll: { flexGrow: 1, paddingHorizontal: gutter, paddingTop: 8, paddingBottom: 32 },

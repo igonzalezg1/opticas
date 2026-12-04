@@ -18,6 +18,7 @@ import {
   FollowUp,
   FollowUpQuery,
   Patient,
+  PatientConsent,
   PatientDetail,
   PatientListQuery,
   PatientPayload,
@@ -47,6 +48,9 @@ export class ClinicApi {
     this.client.patch<Patient>(`/patients/${id}`, payload);
 
   readonly deletePatient = (id: number) => this.client.delete<null>(`/patients/${id}`);
+
+  readonly patientConsent = (id: number) =>
+    this.client.get<PatientConsent | null>(`/patients/${id}/consent`);
 
   readonly patientTimeline = (id: number) =>
     this.client.get<TimelineItem[]>(`/patients/${id}/timeline`);

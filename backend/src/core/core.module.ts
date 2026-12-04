@@ -19,6 +19,7 @@ import { MediaService } from '../media/media.service';
 import { Message } from '../notifications/message.entity';
 import { NotificationsService } from '../notifications/notifications.service';
 import { Optica } from '../opticas/optica.entity';
+import { PatientConsent } from '../patients/patient-consent.entity';
 import { Patient } from '../patients/patient.entity';
 import { Lead } from '../portal/lead.entity';
 import { ReservationMessage } from '../portal/reservation-message.entity';
@@ -44,6 +45,7 @@ const ENTITIES = TypeOrmModule.forFeature([
   Message,
   Optica,
   Patient,
+  PatientConsent,
   Payment,
   Product,
   RealtimeTicketUse,

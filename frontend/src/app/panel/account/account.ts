@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { environment } from '../../../environments/environment';
 import { Optica } from '../../core/models/models';
 import { Api } from '../../core/services/api';
 import { Auth } from '../../core/services/auth';
@@ -36,6 +37,7 @@ export class AccountPage {
   protected readonly phone = signal(this.user().phone ?? '');
   protected readonly saving = signal(false);
   protected readonly error = signal('');
+  protected readonly exporting = signal(false);
 
   protected readonly nameInvalid = computed(() => this.name().trim().length < 2);
   protected readonly changed = computed(
@@ -98,6 +100,21 @@ export class AccountPage {
       this.toasts.success(done);
     } catch {
       this.toasts.error(t('account.toast.copyFailed'));
+    }
+  }
+
+  /** Pide el boleto y deja que el navegador baje el ZIP: es una descarga, no cambia de página. */
+  protected async exportData(): Promise<void> {
+    if (this.exporting()) return;
+    this.exporting.set(true);
+    try {
+      const { ticket } = await this.api.requestExport();
+      location.assign(`${environment.apiUrl}/export/download?ticket=${encodeURIComponent(ticket)}`);
+      this.toasts.success(t('account.export.started'));
+    } catch (reason) {
+      this.toasts.error(apiErrorMessage(reason));
+    } finally {
+      this.exporting.set(false);
     }
   }
 

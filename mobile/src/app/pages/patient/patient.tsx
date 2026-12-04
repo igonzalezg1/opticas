@@ -61,6 +61,7 @@ export function PatientPage() {
   const canSell = canOpenSection(role, 'sales');
 
   const [patient, setPatient] = useState<PatientDetail | null>(null);
+  const [signing, setSigning] = useState(false);
   const [branches, setBranches] = useState<Branch[]>([]);
   const [exams, setExams] = useState<Exam[] | null>(null);
   const [timeline, setTimeline] = useState<TimelineItem[] | null>(null);
@@ -159,7 +160,11 @@ export function PatientPage() {
           style={styles.screen}
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
-          <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+          <ScrollView
+            contentContainerStyle={styles.scroll}
+            keyboardShouldPersistTaps="handled"
+            scrollEnabled={!signing}
+          >
             <ErrorNote message={error} />
             {loading ? (
               <View style={styles.block}>
@@ -446,6 +451,7 @@ export function PatientPage() {
                       patient={patient}
                       mode="data"
                       onSaved={onSaved}
+                      onSigning={setSigning}
                       onCancel={() => setTab('exams')}
                       onOpenPatient={(other) => navigation.push('Patient', { id: other })}
                     />

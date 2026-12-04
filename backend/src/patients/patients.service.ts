@@ -26,6 +26,7 @@ import {
   ListPatientsQueryDto,
   UpdatePatientDto,
 } from './dto/patient.dto';
+import { PatientConsent } from './patient-consent.entity';
 import { Patient } from './patient.entity';
 import {
   ageOn,
@@ -74,6 +75,8 @@ export class PatientsService {
     private readonly appointments: Repository<Appointment>,
     @InjectRepository(FollowUp)
     private readonly followUps: Repository<FollowUp>,
+    @InjectRepository(PatientConsent)
+    private readonly consents: Repository<PatientConsent>,
     private readonly branches: BranchesService,
   ) {}
 
@@ -166,9 +169,10 @@ export class PatientsService {
       fiscal: null,
       phone,
       privacyAcceptedAt: null,
+      privacySignedAt: null,
     });
     this.applyChanges(patient, dto, today);
-    return toPatientView(await this.patients.save(patient), today);
+    return toPatientView(await this.saveWithConsent(user, patient, dto), today);
   }
 
   async update(
@@ -187,7 +191,55 @@ export class PatientsService {
       patient.phone = phone;
     }
     this.applyChanges(patient, dto, today);
-    return toPatientView(await this.patients.save(patient), today);
+    return toPatientView(await this.saveWithConsent(user, patient, dto), today);
+  }
+
+  /** La firma más reciente del aviso de privacidad, o `null` si no ha firmado en el sistema. */
+  async consent(user: AuthUser, id: number) {
+    const patient = await this.findOwned(user, id);
+    const consent = await this.consents.findOne({
+      where: { patientId: patient.id },
+      order: { signedAt: 'DESC', id: 'DESC' },
+    });
+    if (!consent) return null;
+    return {
+      id: consent.id,
+      text: consent.text,
+      signature: consent.signature,
+      signatureWidth: consent.signatureWidth,
+      signatureHeight: consent.signatureHeight,
+      signedBy: consent.signedBy,
+      signedAt: consent.signedAt,
+    };
+  }
+
+  private saveWithConsent(
+    user: AuthUser,
+    patient: Patient,
+    dto: CreatePatientDto | UpdatePatientDto,
+  ): Promise<Patient> {
+    const { consent } = dto;
+    if (!consent) return this.patients.save(patient);
+    return this.patients.manager.transaction(async (manager) => {
+      const now = new Date();
+      patient.privacyAcceptedAt ??= now;
+      patient.privacySignedAt = now;
+      const saved = await manager.save(patient);
+      await manager.save(
+        manager.create(PatientConsent, {
+          opticaId: saved.opticaId,
+          patientId: saved.id,
+          text: consent.text.trim(),
+          signature: consent.signature.trim(),
+          signatureWidth: consent.signatureWidth,
+          signatureHeight: consent.signatureHeight,
+          signedBy: blank(consent.signedBy),
+          collectedById: user.id,
+          signedAt: now,
+        }),
+      );
+      return saved;
+    });
   }
 
   async detail(user: AuthUser, id: number) {

@@ -37,6 +37,7 @@ interface Patient {
   source: 'walk_in' | 'portal' | 'referral' | 'campaign' | 'other';
   isProspect: boolean; history: PatientHistory; fiscal: FiscalData | null;
   notes: string | null; privacyAcceptedAt: string | null; marketingConsent: boolean;
+  privacySignedAt: string | null;  // firmó el aviso en el sistema
   active: boolean; createdAt: string; updatedAt: string;
 }
 ```
@@ -55,15 +56,28 @@ Query: `q?` (nombre completo, correo o teléfono; sin acentos ni mayúsculas; el
 Todo el personal. 201 → `Patient`.
 Body: `firstName` (obligatorio), `lastName?`, `phone?`, `email?`, `birthDate?` (no futura), `gender?`, `occupation?`,
 `street?`, `neighborhood?`, `city?`, `state?`, `postalCode?` (5 dígitos), `source?` (omisión `walk_in`),
-`history?`, `fiscal?` (`FiscalData`), `notes?`, `marketingConsent?` (omisión `true`), `acceptPrivacy?`, `allowDuplicate?`,
+`history?`, `fiscal?` (`FiscalData`), `notes?`, `marketingConsent?` (omisión `true`), `acceptPrivacy?`, `consent?`, `allowDuplicate?`,
 `branchId?` (sucursal de alta; omisión la del usuario o la primera activa).
 - El teléfono se normaliza a 10 dígitos (acepta `+52`, espacios, guiones). Si no es válido: 400.
-- `acceptPrivacy: true` llena `privacyAcceptedAt` (si ya tenía fecha, la conserva).
+- `acceptPrivacy: true` llena `privacyAcceptedAt` (si ya tenía fecha, la conserva). Es para quien firmó en papel.
+- `consent: { text, signature, signatureWidth, signatureHeight, signedBy? }` guarda la firma del aviso hecha en pantalla y llena
+  `privacySignedAt` (y `privacyAcceptedAt` si estaba vacío). `text` es lo que leyó el paciente (100–5000 caracteres); `signature`, el
+  atributo `d` de un `<path>` SVG (solo comandos de trazo y números) sobre un lienzo de `signatureWidth` × `signatureHeight`;
+  `signedBy`, el nombre del padre, madre o tutor cuando no firma el paciente.
 - Errores: 409 `PHONE_TAKEN` `{ patientId }` si ya hay un paciente activo con ese teléfono en la óptica (quien tiene sucursal, solo en la suya), salvo `allowDuplicate: true`.
 
 ### `PATCH /patients/:id`
 Todo el personal. Mismo body que el alta, todo opcional y sin `branchId`. `history` se mezcla con la existente;
 `fiscal: null` la borra. Cambiar el teléfono repite la validación de `PHONE_TAKEN`. 200 → `Patient`.
+
+### `GET /patients/:id/consent`
+Todo el personal. La firma más reciente del aviso de privacidad, o vacío si no ha firmado en el sistema.
+```ts
+interface PatientConsent {
+  id: number; text: string; signature: string; signatureWidth: number; signatureHeight: number;
+  signedBy: string | null; signedAt: string;
+}
+```
 
 ### `GET /patients/:id`
 Todo el personal.

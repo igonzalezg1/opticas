@@ -17,6 +17,7 @@ import {
   FollowUp,
   FollowUpQuery,
   Patient,
+  PatientConsent,
   PatientDetail,
   PatientListQuery,
   PatientPayload,
@@ -41,6 +42,8 @@ export const clinicApi = {
     apiClient.patch<Patient>(`/patients/${id}`, payload),
 
   deletePatient: (id: number) => apiClient.delete<null>(`/patients/${id}`),
+
+  patientConsent: (id: number) => apiClient.get<PatientConsent | null>(`/patients/${id}/consent`),
 
   patientTimeline: (id: number) => apiClient.get<TimelineItem[]>(`/patients/${id}/timeline`),
 

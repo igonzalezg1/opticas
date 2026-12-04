@@ -13,9 +13,10 @@ import { UserRole } from '../users/user.entity';
 import { BillingService } from './billing.service';
 
 const READS = new Set(['GET', 'HEAD', 'OPTIONS']);
-/** Lo que se puede hacer sin plan vigente: pagar, entrar y la propia cuenta. */
+/** Lo que se puede hacer sin plan vigente: pagar, entrar, la propia cuenta y llevarse sus datos. */
 const ALWAYS = [
   '/api/billing',
+  '/api/export',
   '/api/auth',
   '/api/webhooks',
   '/api/users/me',

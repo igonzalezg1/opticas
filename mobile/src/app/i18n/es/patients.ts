@@ -129,10 +129,26 @@ export const patients = {
       cfdiUse: 'Uso de CFDI (clave)',
       postalCode: 'Código postal fiscal',
     },
-    privacyAccepted: 'Aceptó el aviso de privacidad el {{ date }}.',
-    acceptPrivacy: 'Aceptó el aviso de privacidad',
-    acceptPrivacyHint:
-      'Su graduación y su salud visual son datos sensibles. Dale a conocer el aviso de tu óptica y conserva su firma; la plantilla está en Mi cuenta.',
+    privacySigned: 'Firmó el aviso de privacidad el {{ date }}.',
+    privacySignedBy: 'Firmó {{ name }}, como su padre, madre o tutor.',
+    privacyAccepted: 'Aceptó el aviso de privacidad el {{ date }}, sin firma en el sistema.',
+    viewSignature: 'Ver firma',
+    hideSignature: 'Ocultar firma',
+    consentText:
+      'Recibí y leí el aviso de privacidad de {{ optica }}. Otorgo mi consentimiento expreso para que trate mis datos personales, incluidos los datos sensibles de mi salud visual (antecedentes, examen de la vista, graduación y recetas), para atenderme, elaborar mis lentes y llevar mi historial, conforme a ese aviso.',
+    signatureTitle: 'Firma del paciente',
+    signatureHint:
+      'Su graduación y su salud visual son datos sensibles. Dale a leer el aviso de tu óptica y pídele que firme aquí; la plantilla del aviso está en Mi cuenta.',
+    signedBy: 'Nombre de quien firma, si es su padre, madre o tutor',
+    signaturePad: {
+      label: 'Recuadro para firmar',
+      hint: 'Firma con el dedo dentro del recuadro.',
+      placeholder: 'Firma aquí',
+      clear: 'Borrar',
+      clearLabel: 'Borrar la firma',
+    },
+    acceptPrivacy: 'Firmó el aviso en papel',
+    acceptPrivacyHint: 'Márcalo solo si no puede firmar aquí y guardas la hoja firmada.',
     marketingConsent: 'Acepta recibir mensajes',
     marketingConsentHint: 'Recordatorios de revisión, promociones y felicitaciones por WhatsApp.',
     history: {

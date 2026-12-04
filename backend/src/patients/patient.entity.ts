@@ -123,6 +123,10 @@ export class Patient {
   @Column({ type: 'timestamptz', nullable: true })
   privacyAcceptedAt: Date | null;
 
+  /** Cuándo firmó el aviso en el sistema; la firma está en `patient_consents`. */
+  @Column({ type: 'timestamptz', nullable: true })
+  privacySignedAt: Date | null;
+
   /** Acepta recibir recordatorios y promociones por WhatsApp o correo. */
   @Column({ default: true })
   marketingConsent: boolean;

@@ -14,13 +14,16 @@ import { RouterLink } from '@angular/router';
 import { t } from '../../../core/i18n/i18n';
 import {
   Patient,
+  PatientConsent,
   PatientGender,
   PatientHistory,
   PatientPayload,
   PatientSource,
+  Signature,
 } from '../../../core/models/clinic';
 import { FiscalData, MexicoState } from '../../../core/models/models';
 import { Api } from '../../../core/services/api';
+import { Auth } from '../../../core/services/auth';
 import { ClinicApi } from '../../../core/services/clinic-api';
 import { deviceToday } from '../../../core/utils/calendar';
 import { trimmed } from '../../../core/utils/clinic';
@@ -31,6 +34,7 @@ import { normalizePhone } from '../../../core/utils/mexico';
 import { addressFromPostalCode, cleanPostalCode, isPostalCode } from '../../../core/utils/postal';
 import { Checkbox } from '../checkbox/checkbox';
 import { ErrorNote } from '../error-note/error-note';
+import { SignaturePad } from '../signature-pad/signature-pad';
 
 const SOURCES: PatientSource[] = ['walk_in', 'portal', 'referral', 'campaign', 'other'];
 const GENDERS: PatientGender[] = ['female', 'male', 'other'];
@@ -52,6 +56,7 @@ interface FormState {
   notes: string;
   marketingConsent: boolean;
   acceptPrivacy: boolean;
+  signedBy: string;
   history: {
     diabetes: boolean;
     hypertension: boolean;
@@ -86,6 +91,7 @@ const emptyForm = (): FormState => ({
   notes: '',
   marketingConsent: true,
   acceptPrivacy: false,
+  signedBy: '',
   history: {
     diabetes: false,
     hypertension: false,
@@ -150,7 +156,7 @@ function formFrom(patient: Patient): FormState {
  */
 @Component({
   selector: 'patient-form',
-  imports: [FormsModule, RouterLink, Checkbox, ErrorNote],
+  imports: [FormsModule, RouterLink, Checkbox, ErrorNote, SignaturePad],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' },
   templateUrl: './patient-form.html',
@@ -158,6 +164,7 @@ function formFrom(patient: Patient): FormState {
 export class PatientForm {
   private readonly api = inject(ClinicApi);
   private readonly catalog = inject(Api);
+  private readonly auth = inject(Auth);
   protected readonly t = t;
   protected readonly sources = SOURCES;
   protected readonly genders = GENDERS;
@@ -184,6 +191,14 @@ export class PatientForm {
   protected readonly showData = computed(() => this.mode() !== 'history');
   protected readonly showHistory = computed(() => this.mode() !== 'data');
   protected readonly privacyDate = computed(() => this.patient()?.privacyAcceptedAt ?? null);
+  protected readonly signedDate = computed(() => this.patient()?.privacySignedAt ?? null);
+  protected readonly signature = signal<Signature | null>(null);
+  protected readonly consentText = computed(() =>
+    t('patients.form.consentText', { optica: this.auth.user()?.optica?.name ?? '' }),
+  );
+  /** La firma guardada, cuando se pide verla. */
+  protected readonly consent = signal<PatientConsent | null>(null);
+  protected readonly consentOpen = signal(false);
 
   constructor() {
     void this.loadStates();
@@ -195,6 +210,9 @@ export class PatientForm {
         this.postalNote.set('');
         if (isPostalCode(this.form.postalCode)) void this.lookUp(this.form.postalCode, false);
         this.withFiscal.set(!!patient?.fiscal);
+        this.signature.set(null);
+        this.consent.set(null);
+        this.consentOpen.set(false);
         this.errors.set({});
         this.error.set('');
         this.phoneTakenId.set(null);
@@ -231,6 +249,21 @@ export class PatientForm {
       this.states.set(await this.catalog.states());
     } catch {
       this.states.set([]);
+    }
+  }
+
+  protected async toggleConsent(): Promise<void> {
+    if (this.consentOpen()) {
+      this.consentOpen.set(false);
+      return;
+    }
+    const patient = this.patient();
+    if (!patient) return;
+    try {
+      if (!this.consent()) this.consent.set(await this.api.patientConsent(patient.id));
+      this.consentOpen.set(true);
+    } catch (reason) {
+      this.error.set(apiErrorMessage(reason));
     }
   }
 
@@ -307,6 +340,16 @@ export class PatientForm {
         payload.fiscal = null;
       }
       if (form.acceptPrivacy) payload.acceptPrivacy = true;
+      const signature = this.signature();
+      if (signature) {
+        payload.consent = {
+          text: this.consentText(),
+          signature: signature.path,
+          signatureWidth: signature.width,
+          signatureHeight: signature.height,
+          signedBy: trimmed(form.signedBy),
+        };
+      }
       if (allowDuplicate) payload.allowDuplicate = true;
     }
     if (this.showHistory()) {

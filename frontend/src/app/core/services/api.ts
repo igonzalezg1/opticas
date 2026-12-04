@@ -62,6 +62,10 @@ export class Api {
     password?: string;
   }) => this.client.patch<User>('/users/me', changes);
 
+  /** Boleto para bajar la copia de datos de la óptica (`/export/download?ticket=`). Solo el dueño. */
+  readonly requestExport = () =>
+    this.client.post<{ ticket: string; expiresIn: number }>('/export', {});
+
   readonly states = () => this.client.get<MexicoState[]>('/catalogs/states');
   readonly postalCode = (postalCode: string) =>
     this.client.get<PostalCodeInfo>(`/catalogs/postal-codes/${postalCode}`);

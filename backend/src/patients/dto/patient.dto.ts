@@ -80,6 +80,36 @@ export class PatientHistoryDto {
   notes?: string;
 }
 
+/** Aviso de privacidad firmado por el paciente en pantalla. */
+export class PatientConsentDto {
+  @IsString()
+  @MinLength(100)
+  @MaxLength(5000)
+  text: string;
+
+  /** Solo comandos de trazo y números: nada que se pueda interpretar como marcado. */
+  @IsString()
+  @MinLength(10)
+  @MaxLength(100_000)
+  @Matches(/^[MLQCZ0-9.,\s-]+$/, { message: 'La firma no es válida' })
+  signature: string;
+
+  @IsInt()
+  @Min(50)
+  @Max(2000)
+  signatureWidth: number;
+
+  @IsInt()
+  @Min(50)
+  @Max(2000)
+  signatureHeight: number;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  signedBy?: string;
+}
+
 export class CreatePatientDto {
   @IsString()
   @MinLength(1)
@@ -165,6 +195,11 @@ export class CreatePatientDto {
   @IsOptional()
   @IsBoolean()
   acceptPrivacy?: boolean;
+
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => PatientConsentDto)
+  consent?: PatientConsentDto;
 
   @IsOptional()
   @IsBoolean()

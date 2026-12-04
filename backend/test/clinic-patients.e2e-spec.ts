@@ -87,6 +87,43 @@ describe('Pacientes y exámenes (e2e)', () => {
       expect(res.body.age).toBeGreaterThanOrEqual(30);
     });
 
+    it('guarda la firma del aviso de privacidad y la devuelve', async () => {
+      const consent = {
+        text: 'Recibí y leí el aviso de privacidad de la óptica. Otorgo mi consentimiento expreso para que trate mis datos personales, incluidos los de mi salud visual.',
+        signature: 'M10 20 L30 40 L50 20',
+        signatureWidth: 320,
+        signatureHeight: 180,
+        signedBy: ' María Pérez ',
+      };
+      await http()
+        .get(`/api/patients/${patientId}/consent`)
+        .set(bearer(seller.token))
+        .expect(200)
+        .expect((res) => expect(res.body).toEqual({}));
+      await http()
+        .patch(`/api/patients/${patientId}`)
+        .set(bearer(seller.token))
+        .send({ consent: { ...consent, signature: '<script>' } })
+        .expect(400);
+      const res = await http()
+        .patch(`/api/patients/${patientId}`)
+        .set(bearer(seller.token))
+        .send({ consent })
+        .expect(200);
+      expect(res.body.privacySignedAt).not.toBeNull();
+      const saved = await http()
+        .get(`/api/patients/${patientId}/consent`)
+        .set(bearer(seller.token))
+        .expect(200);
+      expect(saved.body).toMatchObject({
+        text: consent.text,
+        signature: consent.signature,
+        signatureWidth: 320,
+        signatureHeight: 180,
+        signedBy: 'María Pérez',
+      });
+    });
+
     it('rechaza teléfonos inválidos y propiedades desconocidas', async () => {
       await http()
         .post('/api/patients')

@@ -5,6 +5,7 @@ import {
   PatientHistory,
   PatientPayload,
   PatientSource,
+  Signature,
 } from '../../../core/models/clinic';
 import { FiscalData } from '../../../core/models/models';
 import { trimmed } from '../../../core/utils/clinic';
@@ -32,6 +33,8 @@ export interface PatientFormState {
   notes: string;
   marketingConsent: boolean;
   acceptPrivacy: boolean;
+  signature: Signature | null;
+  signedBy: string;
   withFiscal: boolean;
   history: {
     diabetes: boolean;
@@ -67,6 +70,8 @@ export const emptyPatientForm = (): PatientFormState => ({
   notes: '',
   marketingConsent: true,
   acceptPrivacy: false,
+  signature: null,
+  signedBy: '',
   withFiscal: false,
   history: {
     diabetes: false,
@@ -172,7 +177,8 @@ export function patientFormPayload(
   form: PatientFormState,
   mode: PatientFormMode,
   current: Patient | null,
-  allowDuplicate: boolean
+  allowDuplicate: boolean,
+  optica = ''
 ): PatientPayload {
   const editing = current !== null;
   const payload: PatientPayload = {};
@@ -208,6 +214,15 @@ export function patientFormPayload(
       payload.fiscal = null;
     }
     if (form.acceptPrivacy) payload.acceptPrivacy = true;
+    if (form.signature) {
+      payload.consent = {
+        text: t('patients.form.consentText', { optica }),
+        signature: form.signature.path,
+        signatureWidth: form.signature.width,
+        signatureHeight: form.signature.height,
+        signedBy: trimmed(form.signedBy),
+      };
+    }
     if (allowDuplicate) payload.allowDuplicate = true;
   }
   if (mode !== 'data') {

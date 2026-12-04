@@ -145,3 +145,19 @@ interface BranchSchedule {
 `400` si faltan días, un tramo cierra antes de abrir, dos tramos se enciman o ningún día abre. Con horario, el API escribe
 `hours` (el texto que ve el público) a partir de él y las citas solo caben dentro (ver `clinica.md` y `portal.md`); sin
 horario, `hours` es texto libre y la agenda ofrece de 9:00 a 19:00.
+
+## Copia de datos
+
+### `POST /export`
+Solo el dueño; funciona aunque la suscripción haya terminado. Máximo 6 por hora.
+201 → `{ ticket: string; expiresIn: number }` (segundos; el boleto vive 2 minutos).
+
+### `GET /export/download?ticket=…`
+Sin sesión y sin cifrado: lo abre el navegador (en la app, `Linking.openURL`). Responde un ZIP
+(`nitido-<slug>-<fecha>.zip`) con un CSV por tabla de la óptica, `archivos/` (recetas y documentos),
+`imagenes/` (fotos de productos y logotipo), `firmas/` (firma del aviso de cada paciente, en SVG) y
+`LEEME.txt`. No salen contraseñas ni datos de otras ópticas. 403 si el boleto no es válido, venció,
+la sesión se cerró o la cuenta ya no es la del dueño.
+
+Para agregar una tabla a la copia: `backend/src/export/export-tables.ts`.
+

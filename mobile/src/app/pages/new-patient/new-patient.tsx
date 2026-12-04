@@ -1,4 +1,5 @@
 import { useNavigation } from '@react-navigation/native';
+import { useState } from 'react';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -16,6 +17,7 @@ export function NewPatientPage() {
   const t = useT();
   const toasts = useToasts();
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const [signing, setSigning] = useState(false);
 
   return (
     <Screen tone="surface">
@@ -25,7 +27,11 @@ export function NewPatientPage() {
           style={styles.screen}
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
-          <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+          <ScrollView
+            contentContainerStyle={styles.scroll}
+            keyboardShouldPersistTaps="handled"
+            scrollEnabled={!signing}
+          >
             <View style={styles.lead}>
               <AppText style={styles.muted}>{t('patients.newLead')}</AppText>
             </View>
@@ -36,6 +42,7 @@ export function NewPatientPage() {
               }}
               onCancel={() => navigation.goBack()}
               onOpenPatient={(id) => navigation.replace('Patient', { id })}
+              onSigning={setSigning}
             />
           </ScrollView>
         </KeyboardAvoidingView>

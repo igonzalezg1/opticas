@@ -64,6 +64,9 @@ export const api = {
     password?: string;
   }) => apiClient.patch<User>('/users/me', changes),
 
+  /** Boleto para bajar la copia de datos de la óptica (`/export/download?ticket=`). Solo el dueño. */
+  requestExport: () => apiClient.post<{ ticket: string; expiresIn: number }>('/export', {}),
+
   states: () => apiClient.get<MexicoState[]>('/catalogs/states'),
   postalCode: (postalCode: string) =>
     apiClient.get<PostalCodeInfo>(`/catalogs/postal-codes/${postalCode}`),

@@ -46,6 +46,15 @@ export class PatientsController {
   }
 
   @OpticaStaff()
+  @Get(':id/consent')
+  consent(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseIntPipe) id: number,
+  ) {
+    return this.patients.consent(user, id);
+  }
+
+  @OpticaStaff()
   @Get(':id/timeline')
   timeline(
     @CurrentUser() user: AuthUser,

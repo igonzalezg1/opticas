@@ -27,6 +27,13 @@ export const account = {
   terms: 'Términos y Condiciones',
   privacy: 'Aviso de Privacidad',
   patientNotice: 'Plantilla de aviso de privacidad para tus pacientes',
+  export: {
+    title: 'Copia de tus datos',
+    hint: 'Descarga un archivo ZIP con todo lo que tu óptica tiene en Nítido: pacientes, exámenes, ventas, inventario, archivos y firmas. Contiene datos de salud: guárdalo en un lugar seguro.',
+    download: 'Descargar copia',
+    preparing: 'Preparando…',
+    started: 'Tu copia se está descargando.',
+  },
   logout: 'Cerrar sesión',
   toast: {
     saved: 'Guardamos tus datos.',

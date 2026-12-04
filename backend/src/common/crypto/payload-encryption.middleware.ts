@@ -23,12 +23,14 @@ interface Options {
 
 /**
  * Rutas que aceptan peticiones sin cifrar aunque el cifrado sea obligatorio: la revisión de
- * salud (la usan Docker y Caddy), las imágenes (las pide una etiqueta `<img>`) y los webhooks,
- * que mandan servicios externos que no conocen la llave.
+ * salud (la usan Docker y Caddy), las imágenes (las pide una etiqueta `<img>`), la descarga de
+ * la copia de datos (la abre el navegador) y los webhooks, que mandan servicios externos que no
+ * conocen la llave.
  */
 const isExempt = (path: string) =>
   !path.startsWith('/api/') ||
   path === '/api/health' ||
+  path === '/api/export/download' ||
   (path.startsWith('/api/media/') && path.length > '/api/media/'.length) ||
   path.startsWith('/api/webhooks/');
 

@@ -45,10 +45,38 @@ export interface Patient {
   fiscal: FiscalData | null;
   notes: string | null;
   privacyAcceptedAt: string | null;
+  /** Cuándo firmó el aviso en el sistema; `null` si solo se marcó como aceptado. */
+  privacySignedAt: string | null;
   marketingConsent: boolean;
   active: boolean;
   createdAt: string;
   updatedAt: string;
+}
+
+/** Firma dibujada en pantalla: el atributo `d` de un `<path>` SVG y el tamaño de su lienzo. */
+export interface Signature {
+  path: string;
+  width: number;
+  height: number;
+}
+
+export interface PatientConsentPayload {
+  text: string;
+  signature: string;
+  signatureWidth: number;
+  signatureHeight: number;
+  signedBy?: string;
+}
+
+export interface PatientConsent {
+  id: number;
+  text: string;
+  signature: string;
+  signatureWidth: number;
+  signatureHeight: number;
+  /** Quien firmó cuando no fue el paciente: su padre, madre o tutor. */
+  signedBy: string | null;
+  signedAt: string;
 }
 
 export interface PatientPayload {
@@ -70,6 +98,7 @@ export interface PatientPayload {
   notes?: string;
   marketingConsent?: boolean;
   acceptPrivacy?: boolean;
+  consent?: PatientConsentPayload;
   allowDuplicate?: boolean;
   branchId?: number;
 }
