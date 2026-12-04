@@ -356,14 +356,14 @@ export const legal = {
     title: 'Términos y Condiciones',
     updated: 'Última actualización: 3 de diciembre de 2026.',
     summary:
-      'En corto: Nítido es la herramienta; la venta, el cobro, la entrega, los exámenes y las facturas los hace cada óptica y ella responde por ellos.',
+      '',
     sections: termsSections,
   },
   privacy: {
     title: 'Aviso de Privacidad',
     updated: 'Última actualización: 3 de diciembre de 2026.',
     summary:
-      'En corto: usamos los datos de tu cuenta para darte el servicio y no los vendemos. Los datos de pacientes y clientes los registra cada óptica, que responde por ellos; Nítido solo los guarda y procesa por cuenta de ella.',
+      '',
     sections: privacySections,
   },
 };
