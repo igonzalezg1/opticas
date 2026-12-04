@@ -11,7 +11,6 @@ import { es } from '../../i18n/es';
       <p class="eyebrow">{{ t('legal.eyebrow') }}</p>
       <h1 class="h1 mt-3">{{ t('legal.' + doc() + '.title') }}</h1>
       <p class="mt-6 text-muted">{{ t('legal.' + doc() + '.updated') }}</p>
-      <p class="lead mt-4">{{ t('legal.' + doc() + '.summary') }}</p>
       @for (section of sections(); track section.title) {
         <section class="mt-12">
           <h2 class="h3">{{ section.title }}</h2>

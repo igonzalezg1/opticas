@@ -355,15 +355,11 @@ export const legal = {
   terms: {
     title: 'Términos y Condiciones',
     updated: 'Última actualización: 3 de diciembre de 2026.',
-    summary:
-      '',
     sections: termsSections,
   },
   privacy: {
     title: 'Aviso de Privacidad',
     updated: 'Última actualización: 3 de diciembre de 2026.',
-    summary:
-      '',
     sections: privacySections,
   },
 };
