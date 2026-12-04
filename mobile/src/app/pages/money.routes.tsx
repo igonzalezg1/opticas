@@ -27,18 +27,18 @@ export type MoneyParamList = {
 };
 
 const invoiceScreens: AppScreen[] = [
-  { name: 'Invoices', component: InvoicesPage },
-  { name: 'Invoice', component: InvoicePage },
+  { name: 'Invoices', getComponent: () => InvoicesPage },
+  { name: 'Invoice', getComponent: () => InvoicePage },
 ];
 
 export const moneyScreens: AppScreen[] = [
-  { name: 'Sales', component: SalesPage },
-  { name: 'NewSale', component: NewSalePage },
-  { name: 'Sale', component: SalePage },
-  { name: 'Lab', component: LabPage },
-  { name: 'LabOrder', component: LabOrderPage },
-  { name: 'Cash', component: CashPage },
-  { name: 'CashSession', component: CashSessionPage },
+  { name: 'Sales', getComponent: () => SalesPage },
+  { name: 'NewSale', getComponent: () => NewSalePage },
+  { name: 'Sale', getComponent: () => SalePage },
+  { name: 'Lab', getComponent: () => LabPage },
+  { name: 'LabOrder', getComponent: () => LabOrderPage },
+  { name: 'Cash', getComponent: () => CashPage },
+  { name: 'CashSession', getComponent: () => CashSessionPage },
   ...(INVOICING_ENABLED ? invoiceScreens : []),
-  { name: 'Reports', component: ReportsPage },
+  { name: 'Reports', getComponent: () => ReportsPage },
 ];

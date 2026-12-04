@@ -52,7 +52,7 @@ export function initials(name: string): string {
   },
   template: `
     @if (photo()) {
-      <img [src]="photo()" alt="" class="size-full object-cover" />
+      <img [src]="photo()" alt="" class="size-full object-cover" loading="lazy" decoding="async" />
     } @else {
       {{ letters() }}
     }

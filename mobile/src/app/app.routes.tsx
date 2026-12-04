@@ -35,7 +35,7 @@ const Tab = createBottomTabNavigator<TabParamList>();
 const SCREENS: AppScreen[] = [...clinicScreens, ...catalogScreens, ...moneyScreens];
 
 /** Las pantallas de las áreas llegan tipadas por parámetros propios; aquí solo se registran. */
-const asScreen = (component: AppScreen['component']) => component as ComponentType;
+const asScreen = (getComponent: AppScreen['getComponent']) => getComponent as () => ComponentType;
 
 /** Pantallas con barra: solo la flecha para regresar, sobre el fondo de la pantalla. */
 const plainHeader = () =>
@@ -80,7 +80,7 @@ function Tabs() {
           <Tab.Screen
             key={name}
             name={name}
-            component={asScreen(screen.component)}
+            getComponent={asScreen(screen.getComponent)}
             options={{
               title: t(`nav.panel.${section.label}`),
               tabBarIcon: tabIcon(section.icon),
@@ -90,7 +90,7 @@ function Tabs() {
       })}
       <Tab.Screen
         name="More"
-        component={MorePage}
+        getComponent={() => MorePage}
         options={{ title: t('nav.panel.more'), tabBarIcon: tabIcon('ellipsis-horizontal') }}
       />
     </Tab.Navigator>
@@ -118,17 +118,17 @@ export function AppRoutes() {
       {user ? (
         <>
           <Stack.Screen name="Tabs" component={Tabs} />
-          <Stack.Screen name="Account" component={AccountPage} />
-          <Stack.Screen name="Billing" component={BillingPage} />
-          <Stack.Screen name="OpticaProfile" component={OpticaProfilePage} />
-          <Stack.Screen name="Branches" component={BranchesPage} />
-          <Stack.Screen name="Staff" component={StaffPage} />
-          <Stack.Screen name="Notifications" component={NotificationsPage} />
+          <Stack.Screen name="Account" getComponent={() => AccountPage} />
+          <Stack.Screen name="Billing" getComponent={() => BillingPage} />
+          <Stack.Screen name="OpticaProfile" getComponent={() => OpticaProfilePage} />
+          <Stack.Screen name="Branches" getComponent={() => BranchesPage} />
+          <Stack.Screen name="Staff" getComponent={() => StaffPage} />
+          <Stack.Screen name="Notifications" getComponent={() => NotificationsPage} />
           {SCREENS.filter((screen) => !tabNames.has(screen.name)).map((screen) => (
             <Stack.Screen
               key={screen.name}
               name={screen.name}
-              component={asScreen(screen.component)}
+              getComponent={asScreen(screen.getComponent)}
               options={screen.options}
             />
           ))}
@@ -137,17 +137,21 @@ export function AppRoutes() {
         <>
           <Stack.Screen
             name="Login"
-            component={LoginPage}
+            getComponent={() => LoginPage}
             // Al cerrar sesión el login aparece desvaneciéndose, no como si se regresara.
             options={{ animationTypeForReplace: 'pop' }}
           />
           <Stack.Screen
             name="ForgotPassword"
-            component={ForgotPasswordPage}
+            getComponent={() => ForgotPasswordPage}
             options={plainHeader()}
           />
-          <Stack.Screen name="Register" component={RegisterPage} options={plainHeader()} />
-          <Stack.Screen name="VerifyEmail" component={VerifyEmailPage} options={plainHeader()} />
+          <Stack.Screen name="Register" getComponent={() => RegisterPage} options={plainHeader()} />
+          <Stack.Screen
+            name="VerifyEmail"
+            getComponent={() => VerifyEmailPage}
+            options={plainHeader()}
+          />
         </>
       )}
     </Stack.Navigator>

@@ -10,7 +10,10 @@ import type { MoneyParamList } from '../../pages/money.routes';
  * declara sus parámetros en el tipo `<Área>ParamList` y agrégalas a la lista que exporta:
  *
  *   export type ClinicParamList = { PatientRecord: { id: number } };
- *   export const clinicScreens: AppScreen[] = [{ name: 'PatientRecord', component: RecordPage }];
+ *   export const clinicScreens: AppScreen[] = [{ name: 'PatientRecord', getComponent: () => RecordPage }];
+ *
+ * `getComponent` deja que Metro (inline requires) evalúe el módulo de la pantalla hasta que se abre
+ * por primera vez, no al arrancar la app.
  *
  * `app.routes.tsx` registra esas listas y este archivo combina los tipos, así que ningún área
  * toca archivos de otra. Una pantalla cuyo nombre es una sección con `tab: true` de
@@ -18,7 +21,7 @@ import type { MoneyParamList } from '../../pages/money.routes';
  */
 export interface AppScreen {
   name: keyof ScreenParamList;
-  component: (props: never) => ReactNode;
+  getComponent: () => (props: never) => ReactNode;
   options?: NativeStackNavigationOptions;
 }
 

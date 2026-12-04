@@ -27,14 +27,14 @@ export type ClinicParamList = {
 };
 
 export const clinicScreens: AppScreen[] = [
-  { name: 'Today', component: TodayPage },
-  { name: 'Patients', component: PatientsPage },
-  { name: 'NewPatient', component: NewPatientPage },
-  { name: 'Patient', component: PatientPage },
-  { name: 'NewExam', component: NewExamPage },
-  { name: 'Exam', component: ExamPage },
-  { name: 'EditExam', component: EditExamPage },
-  { name: 'Agenda', component: AgendaPage },
-  { name: 'NewAppointment', component: NewAppointmentPage },
-  { name: 'FollowUps', component: FollowUpsPage },
+  { name: 'Today', getComponent: () => TodayPage },
+  { name: 'Patients', getComponent: () => PatientsPage },
+  { name: 'NewPatient', getComponent: () => NewPatientPage },
+  { name: 'Patient', getComponent: () => PatientPage },
+  { name: 'NewExam', getComponent: () => NewExamPage },
+  { name: 'Exam', getComponent: () => ExamPage },
+  { name: 'EditExam', getComponent: () => EditExamPage },
+  { name: 'Agenda', getComponent: () => AgendaPage },
+  { name: 'NewAppointment', getComponent: () => NewAppointmentPage },
+  { name: 'FollowUps', getComponent: () => FollowUpsPage },
 ];

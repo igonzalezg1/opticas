@@ -21,11 +21,11 @@ export type CatalogParamList = {
 };
 
 export const catalogScreens: AppScreen[] = [
-  { name: 'Reservations', component: ReservationsPage },
-  { name: 'Inventory', component: InventoryPage },
-  { name: 'Product', component: ProductPage },
-  { name: 'InventoryMovements', component: MovementsPage },
-  { name: 'Reservation', component: ReservationPage },
-  { name: 'ReservationChat', component: ReservationChatPage },
-  { name: 'Leads', component: LeadsPage },
+  { name: 'Reservations', getComponent: () => ReservationsPage },
+  { name: 'Inventory', getComponent: () => InventoryPage },
+  { name: 'Product', getComponent: () => ProductPage },
+  { name: 'InventoryMovements', getComponent: () => MovementsPage },
+  { name: 'Reservation', getComponent: () => ReservationPage },
+  { name: 'ReservationChat', getComponent: () => ReservationChatPage },
+  { name: 'Leads', getComponent: () => LeadsPage },
 ];

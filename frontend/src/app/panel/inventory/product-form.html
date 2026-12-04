@@ -394,6 +394,8 @@
                         [src]="src"
                         [alt]="t('inventory.form.photoAlt', { number: index + 1, name: form.name })"
                         class="size-full object-cover"
+                        loading="lazy"
+                        decoding="async"
                       />
                     }
                     @if (index === 0) {
