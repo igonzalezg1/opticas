@@ -466,6 +466,7 @@ export class AppointmentsService implements OnModuleInit, OnModuleDestroy {
       ).map((optica) => [optica.id, optica]),
     );
     let sent = 0;
+    const unsent: number[] = [];
     for (const appointment of due) {
       const branch = branches.get(appointment.branchId);
       const optica = opticas.get(appointment.opticaId);
@@ -474,12 +475,13 @@ export class AppointmentsService implements OnModuleInit, OnModuleDestroy {
           ? await this.sendReminder(appointment, branch, optica)
           : null;
       if (message) sent += 1;
-      else {
-        await this.appointments.update(
-          { id: appointment.id },
-          { reminderSentAt: null },
-        );
-      }
+      else unsent.push(appointment.id);
+    }
+    if (unsent.length) {
+      await this.appointments.update(
+        { id: In(unsent) },
+        { reminderSentAt: null },
+      );
     }
     await this.remindCustomersInApp(due);
     return sent;

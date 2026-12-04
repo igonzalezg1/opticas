@@ -298,6 +298,20 @@ export class ReservationsService implements OnModuleInit, OnModuleDestroy {
         })
       ).map((product) => [product.id, product.name]),
     );
+    const staffByBranch = new Map<string, Promise<number[]>>();
+    const staffOf = (row: ExpiredRow) => {
+      const key = `${row.opticaId}:${row.branchId}`;
+      let staff = staffByBranch.get(key);
+      if (!staff) {
+        staff = this.inbox.staffIds(manager, {
+          opticaId: row.opticaId,
+          branchId: row.branchId,
+          roles: FRONT_DESK,
+        });
+        staffByBranch.set(key, staff);
+      }
+      return staff;
+    };
     for (const row of rows) {
       announceReservation(this.realtime, manager, row, 'expired');
       const productName = products.get(row.productId) ?? 'el producto';
@@ -312,16 +326,14 @@ export class ReservationsService implements OnModuleInit, OnModuleDestroy {
         title: 'Apartado vencido',
         body: `Tu apartado ${row.code} de ${productName} venció sin recogerse y la pieza se liberó.`,
       });
-      await this.inbox.notifyStaff(
-        manager,
-        { opticaId: row.opticaId, branchId: row.branchId, roles: FRONT_DESK },
-        {
-          ...ref,
-          type: 'reservation.expired',
-          title: `Apartado vencido ${row.code}`,
-          body: `El apartado ${row.code} de ${row.customerName} (${productName}) venció sin recogerse.`,
-        },
-      );
+      await this.inbox.notify(manager, {
+        ...ref,
+        userIds: await staffOf(row),
+        opticaId: row.opticaId,
+        type: 'reservation.expired',
+        title: `Apartado vencido ${row.code}`,
+        body: `El apartado ${row.code} de ${row.customerName} (${productName}) venció sin recogerse.`,
+      });
     }
     for (const pickup of pickups) {
       announceAppointment(this.realtime, manager, pickup);

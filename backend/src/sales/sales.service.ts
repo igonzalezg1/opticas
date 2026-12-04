@@ -862,16 +862,22 @@ export class SalesService {
     dtos: SaleItemDto[],
   ): Promise<ItemDraft[]> {
     const opticaId = opticaOf(user);
+    const productIds = [
+      ...new Set(dtos.flatMap((dto) => (dto.productId ? [dto.productId] : []))),
+    ];
+    const products = new Map(
+      (productIds.length
+        ? await manager.findBy(Product, { id: In(productIds), opticaId })
+        : []
+      ).map((product) => [product.id, product]),
+    );
     const drafts: ItemDraft[] = [];
     for (const dto of dtos) {
       let kind = dto.kind;
       let description = dto.description?.trim();
       let unitPrice = dto.unitPrice;
       if (dto.productId) {
-        const product = await manager.findOneBy(Product, {
-          id: dto.productId,
-          opticaId,
-        });
+        const product = products.get(dto.productId);
         if (!product) throw new NotFoundException('Producto no encontrado');
         if (!product.active) {
           throw conflict(
