@@ -12,6 +12,7 @@ export const nav = {
   browse: 'Lentes',
   myReservations: 'Mis apartados',
   forOpticas: 'Tengo una óptica',
+  forCustomers: 'Soy cliente',
   customerLogin: 'Entrar',
   customerRegister: 'Crear cuenta',
   myAccount: 'Mi cuenta',

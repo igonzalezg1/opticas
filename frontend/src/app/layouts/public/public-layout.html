@@ -35,10 +35,10 @@
 
     <div class="hidden items-center gap-2 lg:flex">
       <a
-        [routerLink]="auth.isLoggedIn() ? '/panel' : '/para-opticas'"
+        [routerLink]="audienceSwitch().path"
         class="px-2 text-[14px] font-medium opacity-70 transition-opacity duration-150 hover:opacity-100"
       >
-        {{ t(auth.isLoggedIn() ? 'nav.goToOptica' : 'nav.forOpticas') }}
+        {{ t(audienceSwitch().label) }}
       </a>
       <app-theme-toggle [onDark]="overHero()" />
       @if (customer.isLoggedIn()) {
@@ -75,13 +75,13 @@
         </div>
       } @else {
         <a
-          routerLink="/cuenta/entrar"
+          [routerLink]="loginPath()"
           class="btn"
           [class]="overHero() ? 'text-white hover:bg-white/10' : 'text-fg hover:bg-surface'"
         >
           {{ t('nav.customerLogin') }}
         </a>
-        <a routerLink="/cuenta/registro" class="btn btn-primary">{{ t('nav.customerRegister') }}</a>
+        <a [routerLink]="registerPath()" class="btn btn-primary">{{ t('nav.customerRegister') }}</a>
       }
     </div>
 
@@ -152,14 +152,14 @@
             </button>
           } @else {
             <a
-              routerLink="/cuenta/registro"
+              [routerLink]="registerPath()"
               class="btn btn-primary w-full"
               (click)="mobileOpen.set(false)"
             >
               {{ t('nav.customerRegister') }}
             </a>
             <a
-              routerLink="/cuenta/entrar"
+              [routerLink]="loginPath()"
               class="btn btn-secondary w-full"
               (click)="mobileOpen.set(false)"
             >
@@ -169,11 +169,11 @@
         </li>
         <li class="mt-1 border-t border-line pt-1">
           <a
-            [routerLink]="auth.isLoggedIn() ? '/panel' : '/para-opticas'"
+            [routerLink]="audienceSwitch().path"
             class="flex min-h-12 items-center text-[15px] text-muted"
             (click)="mobileOpen.set(false)"
           >
-            {{ t(auth.isLoggedIn() ? 'nav.goToOptica' : 'nav.forOpticas') }}
+            {{ t(audienceSwitch().label) }}
           </a>
         </li>
       </ul>

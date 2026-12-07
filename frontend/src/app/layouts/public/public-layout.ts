@@ -56,8 +56,20 @@ export class PublicLayout {
     { initialValue: this.router.url },
   );
 
-  protected readonly isHome = computed(() =>
-    ['/', '/para-opticas'].includes(this.url().split(/[?#]/)[0]),
+  private readonly path = computed(() => this.url().split(/[?#]/)[0]);
+  protected readonly isHome = computed(() => ['/', '/para-opticas'].includes(this.path()));
+  private readonly forOpticas = computed(() => this.path() === '/para-opticas');
+  protected readonly audienceSwitch = computed(() => {
+    if (this.auth.isLoggedIn()) return { path: '/panel', label: 'nav.goToOptica' };
+    return this.forOpticas()
+      ? { path: '/', label: 'nav.forCustomers' }
+      : { path: '/para-opticas', label: 'nav.forOpticas' };
+  });
+  protected readonly loginPath = computed(() =>
+    this.forOpticas() ? '/panel/login' : '/cuenta/entrar',
+  );
+  protected readonly registerPath = computed(() =>
+    this.forOpticas() ? '/panel/register' : '/cuenta/registro',
   );
   protected readonly overHero = computed(
     () => this.isHome() && !this.scrolled() && !this.mobileOpen(),
