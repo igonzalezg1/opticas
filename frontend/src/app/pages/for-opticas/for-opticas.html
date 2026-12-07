@@ -12,6 +12,9 @@
       </p>
       <div class="mt-8 flex flex-col gap-3 sm:flex-row">
         <a routerLink="/panel/register" class="btn btn-primary">Crear la cuenta de mi óptica</a>
+        @if (billingEnabled()) {
+          <a routerLink="/para-opticas" fragment="precios" class="btn btn-on-dark">Ver planes</a>
+        }
         <a routerLink="/panel/login" class="btn btn-on-dark">Ya tengo cuenta</a>
       </div>
     </div>
@@ -148,6 +151,75 @@
     </ol>
   </div>
 </section>
+
+@if (billingEnabled()) {
+  <section id="precios" class="section scroll-mt-16">
+    <div class="container-z">
+      <div class="flex flex-wrap items-end justify-between gap-6">
+        <div class="section-head">
+          <p class="eyebrow">Precios</p>
+          <h2 class="h2">Un precio por óptica, sin comisiones por apartado.</h2>
+          <p>En pesos mexicanos, con IVA incluido. Pagando anual te llevas dos meses gratis.</p>
+        </div>
+        <app-segmented
+          class="w-full sm:w-[340px]"
+          [options]="intervals"
+          [(value)]="interval"
+          label="Periodo de pago"
+        />
+      </div>
+
+      <ul class="mt-10 grid gap-6 lg:grid-cols-3">
+        @for (plan of plans(); track plan.key) {
+          <li
+            class="card flex flex-col p-6 lg:p-8"
+            [class]="plan.key === 'optica' ? 'border-brand ring-1 ring-brand' : ''"
+          >
+            <div class="flex items-center justify-between gap-3">
+              <h3 class="h3">{{ plan.name }}</h3>
+              @if (plan.key === 'optica') {
+                <span class="badge badge-dark">Más elegido</span>
+              }
+            </div>
+            <p class="mt-1 text-[15px] text-muted">{{ plan.tagline }}</p>
+            <p class="mt-6 flex items-baseline gap-2">
+              <span class="text-[40px] leading-none font-extrabold tracking-[-0.03em]">
+                {{ money(plan.prices[chosenInterval()]) }}
+              </span>
+              <span class="text-[15px] text-muted">{{ intervalWord(chosenInterval()) }}</span>
+            </p>
+            <p class="mt-2 min-h-5 text-sm font-medium text-success-strong">
+              @if (chosenInterval() === 'year') {
+                Ahorras {{ money(yearlySaving(plan)) }} al año
+              }
+            </p>
+            <ul class="mt-6 flex-1 space-y-3 text-[15px]">
+              @for (feature of plan.features; track feature) {
+                <li class="flex items-start gap-3">
+                  <app-icon name="check" class="mt-0.5 size-5 text-success" />
+                  {{ feature }}
+                </li>
+              }
+            </ul>
+            <a
+              [routerLink]="auth.isLoggedIn() ? '/panel/billing' : '/panel/register'"
+              class="btn mt-8 w-full"
+              [class]="plan.key === 'optica' ? 'btn-primary' : 'btn-secondary'"
+              (click)="pick(plan)"
+            >
+              Elegir {{ plan.name }}
+            </a>
+          </li>
+        }
+      </ul>
+      <p class="mt-6 max-w-[760px] text-sm text-muted">
+        Eliges tu plan, creas la cuenta de tu óptica y registras tu tarjeta. Todas las ópticas
+        empiezan con {{ trialDays() }} días de prueba: el primer cobro llega cuando termina. Si
+        prefieres probar sin tarjeta, cierra el pago y elige plan después en «Plan y pagos».
+      </p>
+    </div>
+  </section>
+}
 
 <section id="mexico" class="section">
   <div class="container-z grid gap-12 lg:grid-cols-2 lg:gap-16">

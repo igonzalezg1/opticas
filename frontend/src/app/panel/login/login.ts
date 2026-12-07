@@ -11,6 +11,7 @@ import {
   firstName,
   safeReturnUrl,
 } from '../../core/utils/format';
+import { hasPendingPlan } from '../../core/utils/pending-plan';
 import { ErrorNote } from '../../shared/components/error-note/error-note';
 import { Icon } from '../../shared/components/icon/icon';
 import { AuthShell, EMAIL } from './auth-shell';
@@ -61,7 +62,8 @@ export class LoginPage {
     try {
       const user = await this.auth.login(this.cleanEmail(), this.password(), this.remember());
       this.toasts.success(t('auth.login.welcomeBack', { name: firstName(user) }));
-      void this.router.navigateByUrl(safeReturnUrl(this.returnUrl()));
+      const planUrl = user.role === 'owner' && hasPendingPlan() ? '/panel/billing' : undefined;
+      void this.router.navigateByUrl(safeReturnUrl(this.returnUrl() ?? planUrl));
     } catch (reason) {
       this.loading.set(false);
       // Contraseña correcta pero falta confirmar el correo: el API ya mandó un código.

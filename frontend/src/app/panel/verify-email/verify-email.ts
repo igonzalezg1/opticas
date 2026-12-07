@@ -13,6 +13,7 @@ import { t } from '../../core/i18n/i18n';
 import { Api } from '../../core/services/api';
 import { Auth } from '../../core/services/auth';
 import { Toasts } from '../../core/services/toast';
+import { hasPendingPlan } from '../../core/utils/pending-plan';
 import { apiErrorMessage, firstName } from '../../core/utils/format';
 import { ErrorNote } from '../../shared/components/error-note/error-note';
 import { Icon } from '../../shared/components/icon/icon';
@@ -72,7 +73,9 @@ export class VerifyEmailPage {
       if ('user' in response) {
         const user = this.auth.startSession(response, true);
         this.toasts.success(t('auth.verify.welcome', { name: firstName(user) }));
-        void this.router.navigateByUrl('/panel');
+        void this.router.navigateByUrl(
+          user.role === 'owner' && hasPendingPlan() ? '/panel/billing' : '/panel',
+        );
         return;
       }
       this.loading.set(false);

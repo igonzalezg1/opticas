@@ -17,6 +17,7 @@ import {
   seatsLabel,
 } from '../../core/utils/billing';
 import { longDate } from '../../core/utils/dates';
+import { takePendingPlan } from '../../core/utils/pending-plan';
 import { apiErrorMessage } from '../../core/utils/format';
 import { BillingNotice } from '../../shared/components/billing-notice/billing-notice';
 import { ConektaCard } from '../../shared/components/conekta-card/conekta-card';
@@ -212,9 +213,18 @@ export class BillingPage {
       this.catalog.set(plans);
       this.status.set(billing);
       this.interval.set(billing.nextInterval);
+      this.openPendingPlan();
     } catch (reason) {
       this.loadError.set(apiErrorMessage(reason));
     }
+  }
+
+  private openPendingPlan(): void {
+    const pending = takePendingPlan();
+    if (!pending || this.view()?.free) return;
+    this.interval.set(pending.interval);
+    const card = this.planCards().find((item) => item.plan.key === pending.plan);
+    if (card?.canChoose) this.choose(card.plan);
   }
 
   private async run(action: () => Promise<BillingStatus>, done: string): Promise<void> {
